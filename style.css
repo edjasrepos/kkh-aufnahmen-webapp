@@ -16,8 +16,8 @@ input[type=checkbox] { width: 22px; height: 22px; min-height: 0; margin: 0; acce
 :focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
 #meldung { margin: 0; padding: 10px max(16px, calc(50vw - 400px)); background: light-dark(#fdf0d0, #3b3015); }
 #willkommen { padding: 24px 0 8px; }
-#suchTeil { position: sticky; top: 0; z-index: 2; background: var(--grund); padding: 12px 0 8px; border-bottom: 1px solid var(--linie); }
-.reihe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; } #suchTeil .reihe { margin: 0; }
+#suchTeil { display: contents; } #qFeld { position: sticky; top: 0; z-index: 2; background: var(--grund); padding: 12px 0 10px; }
+.reihe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; } 
 #jahr { width: auto; } .haken { display: flex; align-items: center; gap: 8px; min-height: 44px; } #anzahl { margin-left: auto; color: var(--leise); font-size: 15px; }
 .leise { color: var(--leise); font-size: 15px; margin: 4px 0; }
 .video { padding-top: 24px; } .video ul { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -40,25 +40,22 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .knoepfe svg, .punkte svg { width: 26px; height: 26px; fill: currentColor; } .punkte { color: var(--leise); } .kapitel .spielknopf { color: var(--link); }
 .spielknopf.an .iPlay, .spielknopf:not(.an) .iPause { display: none; } .aktiv .spielknopf { background: var(--akzent); color: #1d1500 !important; } .aktiv strong { color: var(--link); }
 #dMenue { margin: auto auto calc(12px + env(safe-area-inset-bottom)); } #dMenue button, #dMenue .knopf { display: flex; width: 100%; justify-content: flex-start; margin-top: 8px; } #dMenue > button { justify-content: center; border-color: transparent; }
-#treffer button { flex: 1 1 150px; }
-.pl { border-top: 1px solid var(--linie); } .pl ol { list-style: none; margin: 10px 0; padding: 0; } .pl .reihe { margin-top: 0; }
-.pl li { display: flex; gap: 6px; align-items: center; border-top: 1px solid var(--linie); padding: 6px 0; } .pl li button { flex: none; min-width: 44px; padding: 6px; } .pl .lied { flex: 1; display: block; border: 0; text-align: left; overflow-wrap: anywhere; } .lied strong, .lied span { display: block; }
-#spieler { background: var(--kopf); color: #fff; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: center; }
-#sBild { width: 356px; max-width: 100%; height: 200px; background: #000; } #sBild iframe { width: 100%; height: 100%; border: 0; display: block; }
-#sText { flex: 0 1 400px; } #sTitel, #sInfo { display: block; overflow-wrap: anywhere; } #sInfo { font-size: 15px; opacity: .85; } #sText .reihe { gap: 8px; margin-top: 8px; } #sText button { width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; } #sText svg { width: 30px; height: 30px; fill: currentColor; } #sText #sPause { width: 56px; height: 56px; } #sPause.an .iPlay, #sPause:not(.an) .iPause { display: none; }
-body.spielt #sendeleiste { display: none; }
-body.spielt #suchTeil { position: static; }
+#treffer { flex-wrap: nowrap; margin-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--linie); } #tKnoepfe { display: flex; gap: 8px; }
+.pille { border-radius: 24px; padding: 6px 18px 6px 12px; gap: 6px; font-size: 17px; flex: none; } .pille svg { width: 26px; height: 26px; fill: currentColor; }
+.zufall { width: 46px; height: 46px; padding: 0; border-radius: 50%; flex: none; border-color: transparent; color: var(--leise); } .zufall svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .zufall[aria-pressed=true] { background: var(--akzent); color: #1d1500; }
+.pl { border-top: 1px solid var(--linie); } .plkopf { display: flex; align-items: center; gap: 4px; padding: 10px 0; } .plname { flex: 1; display: block; border: 0; padding: 4px 0; text-align: left; overflow-wrap: anywhere; } .plname strong { font-size: 19px; } .plname strong::after { content: ' ▾'; color: var(--leise); } .plname[aria-expanded=true] strong::after { content: ' ▴'; } .plname span, .lied strong, .lied span { display: block; }
+.pl ol { list-style: none; margin: 0 0 12px; padding: 0 0 0 14px; } .pl li { display: flex; gap: 6px; align-items: center; border-top: 1px solid var(--linie); padding: 8px 0; } .lied { flex: 1; overflow-wrap: anywhere; }
+#spieler { background: var(--kopf); color: #fff; padding: 10px 16px; display: flex; gap: 14px; align-items: center; justify-content: center; }
+#sBild { width: 142px; height: 80px; flex: none; background: #000; } #sBild iframe, #sBild img { width: 100%; height: 100%; border: 0; display: block; object-fit: cover; }
+#sText { flex: 0 1 420px; } #sTitel, #sInfo { display: block; } #sTitel { line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } #sInfo, #sZeit { font-size: 14px; opacity: .85; } #sText .reihe { gap: 8px; margin-top: 2px; flex-wrap: nowrap; } #sText button { width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; } #sText svg { width: 30px; height: 30px; fill: currentColor; } #sPause.an .iPlay, #sPause:not(.an) .iPause { display: none; }
 .tab { max-width: 832px; margin: auto; padding: 20px 16px; } .hinweis { margin: 8px 0 16px; padding: 10px 14px; border-radius: 8px; background: light-dark(#fdf0d0, #3b3015); font-size: 15px; }
 #unten { position: fixed; inset: auto 0 0; z-index: 4; background: var(--kopf); color: #fff; } #unten > * + * { border-top: 1px solid #ffffff40; }
 nav { display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); } nav button { flex: 0 1 200px; flex-direction: column; gap: 2px; border: 0; border-radius: 0; border-top: 3px solid transparent; padding: 6px 4px 8px; font-size: 14px; } nav [aria-current] { border-top-color: var(--akzent); font-weight: 700; }
 nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 #filter { position: relative; } #filter summary { border: 1px solid var(--leise); border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 16px; font-weight: 400; }
 #fFeld { position: absolute; z-index: 3; top: calc(100% + 6px); left: 0; width: min(340px, calc(100vw - 32px)); max-height: 60vh; overflow: auto; background: var(--grund); border: 1px solid var(--leise); border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px #0004; } #fFeld button { padding: 6px 10px; font-size: 15px; } #fFeld .reihe { gap: 6px; margin-bottom: 6px; } #kats small { margin-left: auto; }
-#suchTeil > .reihe { margin-top: 10px; }
-#sGriff { flex: 0 0 100%; min-height: 32px; margin: -10px 0 -8px; border: 0; padding: 0; touch-action: none; cursor: grab; } #sGriff::before { content: ''; width: 48px; height: 5px; border-radius: 3px; background: #ffffffa0; }
-#sZeit { font-size: 15px; opacity: .85; font-variant-numeric: tabular-nums; } nav { position: relative; z-index: 1; background: var(--kopf); }
-.klein { flex-wrap: wrap; justify-content: flex-start !important; } .klein #sBild { width: 142px; height: 80px; flex: none; } .klein #sText { flex: 1 1 0; } .klein #sTitel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .klein #sInfo { display: none; } .klein #sText .reihe { margin-top: 4px; flex-wrap: nowrap; }
+#sZeit { font-variant-numeric: tabular-nums; } nav { position: relative; z-index: 1; background: var(--kopf); }
 #zuNeu { width: 44px; padding: 0 0 3px; font-size: 28px; line-height: 1; }
 .nurText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#spieler:not(.klein) #sText { text-align: center; } #spieler:not(.klein) #sText .reihe { justify-content: center; gap: 20px; }
-.klein #sText #sPause { width: 48px; height: 48px; }
+#sText .reihe { gap: 4px; } #sText .zufall { color: #ffffffb0; } #sText .zufall svg { width: 26px; height: 26px; fill: none; } #sText .zufall[aria-pressed=true] { background: none; color: var(--akzent); box-shadow: inset 0 0 0 2px var(--akzent); }
+@media (max-width: 380px) { #sBild { width: 112px; height: 63px; } #sText .reihe { gap: 0; } }

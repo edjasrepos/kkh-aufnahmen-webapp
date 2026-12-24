@@ -140,6 +140,22 @@
       $('dMenue').showModal(); };
     return b;
   }
+  const PLAY = 'M8 4.500v15L20 12z';
+  function spielknopf(video, kid, name, starte) {
+    const p = el('button', null, 'spielknopf'); p.type = 'button'; Object.assign(p.dataset, { video, kid, name }); p.append(symbol(PLAY, 'iPlay'), symbol('M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', 'iPause'));
+    p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === video && s.kid === kid) Spieler.umschalten(); else starte(); }; return p;
+  }
+  // Play mit Anzahl und Zufallsknopf, gleich für Suche und Playlists
+  let zufall = lies('zufall') === '1'; Spieler.setzeZufall(zufall);
+  const zeigeZufall = () => document.querySelectorAll('.zufall').forEach(b => b.setAttribute('aria-pressed', zufall));
+  function zufallsknopf() {
+    const z = el('button', null, 'zufall'); z.type = 'button';     z.append(symbol('M4 7h3.500c5 0 5 10 10 10H20M4 17h3.500c1.800 0 3-1.300 4-3M13 9.500c.900-1.500 2.200-2.500 4.500-2.500H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500')); z.title = 'Zufällige Reihenfolge'; z.setAttribute('aria-label', 'Zufällige Reihenfolge'); z.setAttribute('aria-pressed', zufall);
+    z.onclick = () => { zufall = !zufall; schreib('zufall', zufall ? '1' : ''); Spieler.setzeZufall(zufall); zeigeZufall(); }; return z;
+  }
+  function starter(anzahl, name, los) {
+    const p = el('button', null, 'pille haupt'); p.type = 'button'; p.append(symbol(PLAY), el('span', anzahl)); p.setAttribute('aria-label', name); p.disabled = !anzahl; p.onclick = los; return [p, zufallsknopf()];
+  }
+  $('sText').querySelector('.reihe').append(zufallsknopf());
   function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && s.kid === b.dataset.kid, an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', spielknoepfe);
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
@@ -166,10 +182,9 @@
         d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
         const info = [k.titel ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
         if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu'));
-        a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe'), p = el('button', null, 'spielknopf'); p.type = 'button';
-        p.dataset.video = v.id; p.dataset.kid = k.id; p.dataset.name = name; p.append(symbol('M8 4.500v15L20 12z', 'iPlay'), symbol('M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', 'iPause'));
-        p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && s.kid === k.id) return Spieler.umschalten();
-          const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); }; // Lieder: danach geht es mit den nächsten gefundenen weiter
+        a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe');
+        // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
+        const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
         const extern = el('a', 'Auf YouTube öffnen'); setzeLink(extern, v.id, k.t);
         kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(k.t), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], [extern]]));
         li.append(a, kn); ul.append(li);
@@ -179,7 +194,7 @@
     if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
-    $('treffer').hidden = !gefunden.length; $('alleSpielen').textContent = gefunden.length === 1 ? '1 Lied abspielen' : gefunden.length + ' Lieder abspielen';
+    $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').setAttribute('aria-label', zahlLieder(gefunden.length) + ' abspielen'); Spieler.bereit(gefunden);
     if (!$('dListen').hidden) zeigeListen();
     sendeleiste(); spielknoepfe();
   }
@@ -223,7 +238,8 @@
   const zahlLieder = n => n + (n === 1 ? ' Lied' : ' Lieder');
   // merkt: ein Lied (Haken setzen und entfernen) oder alle gefundenen (nur hinzufügen, nie entfernen)
   const oeffneMerken = (v, k) => zeigeMerken([{ v: v.id, k: k.id }], k.titel || k.art);
-  $('alleMerken').onclick = () => zeigeMerken(gefunden.map(s => ({ v: s.video, k: s.kid })), zahlLieder(gefunden.length) + ' hinzufügen', true);
+  $('tKnoepfe').append(...starter(0, '', () => Spieler.spiele(gefunden, undefined, melde)));
+  $('treffer').append(punkte('Gefundene Lieder', 'Gilt für alle Lieder der aktuellen Suche', () => [[gefunden.length ? 'Alle ' + gefunden.length + ' zur Playlist hinzufügen' : 'Keine Lieder gefunden', () => { if (gefunden.length) zeigeMerken(gefunden.map(s => ({ v: s.video, k: s.kid })), zahlLieder(gefunden.length) + ' hinzufügen', true); }]]));
   function zeigeMerken(l, titel, alle) {
     merkt = l; merkt.alle = !!alle; $('mTitel').textContent = titel; $('mName').value = ''; $('mFehler').textContent = '';
     $('mListen').replaceChildren(...listen.map(l => { const z = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.value = l.id; c.checked = !merkt.alle && drin(l, merkt[0]); z.append(c, l.name + ' (' + l.lieder.length + ')'); return z; })); $('dMerken').showModal();
@@ -236,26 +252,28 @@
     if (name) listen.push({ id: 'p' + Date.now().toString(36), name, lieder: merkt.map(s => ({ ...s })) }); if (name) dazu += merkt.length;
     merkeListen(); $('dMerken').close(); if (merkt.alle) melde(dazu ? zahlLieder(dazu) + ' hinzugefügt.' : 'Alle Lieder waren schon in der Playlist.'); };
   const aufloesen = s => { const v = daten.videos.find(x => x.id === s.v), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.k); return k ? stueck(v, k, alle) : null; };
+  const offene = new Set();
   function zeigeListen(auf) {
-    const offene = [...$('lInhalt').querySelectorAll('details[open]')].map(d => d.dataset.id);
-    const knopf = (t, f, b, aus) => { const x = el('button', t); x.type = 'button'; x.onclick = f; if (b) x.setAttribute('aria-label', b); x.disabled = !!aus; return x; };
-    const neu = id => { merkeListen(); zeigeListen(id); };
+    if (auf) offene.add(auf);
+    const neu = () => { merkeListen(); zeigeListen(); };
     $('lInhalt').replaceChildren(...(listen.length ? listen.map(l => {
-      const d = el('details', null, 'pl'), st = l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'reihe'), ol = el('ol'); d.dataset.id = l.id; d.open = l.id === auf || offene.includes(l.id);
-      d.append(el('summary', l.name + ' (' + l.lieder.length + ')'));
-      const los = ab => { Spieler.spiele(da, ab, melde); };
-      const p = knopf('Abspielen', () => los(0), 'Abspielen: ' + l.name, !da.length); p.className = 'haupt';
-      const x = knopf('Playlist löschen', () => { if (confirm('Playlist „' + l.name + '“ löschen?')) { listen = listen.filter(y => y !== l); neu(); } }, 'Löschen: ' + l.name); x.className = 'gefahr';
-      r.append(p, knopf('Umbenennen', () => { const n = prompt('Name der Playlist', l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 60); neu(l.id); } }), x);
+      const d = el('section', null, 'pl'), st = l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'plkopf'), ol = el('ol'), n = el('button', null, 'plname'); n.type = 'button';
+      n.append(el('strong', l.name), el('span', zahlLieder(l.lieder.length), 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); };
+      r.append(n, ...starter(da.length, 'Abspielen: ' + l.name, () => Spieler.spiele(da, undefined, melde)), punkte(l.name, zahlLieder(l.lieder.length), () => [
+        ['Umbenennen', () => { const x = prompt('Name der Playlist', l.name); if (x && x.trim()) { l.name = x.trim().slice(0, 60); neu(); } }],
+        ['Playlist löschen', () => { if (confirm('Playlist „' + l.name + '“ löschen?')) { listen = listen.filter(y => y !== l); neu(); } }, 'gefahr']]));
       l.lieder.forEach((s, i) => {
-        const li = el('li'), k = st[i], name = k ? k.titel : 'Nicht mehr vorhanden', b = knopf('', () => los(da.indexOf(k)), 'Ab hier abspielen: ' + name, !k); b.className = 'lied'; b.append(el('strong', name), el('span', k ? k.info : '', 'leise'));
-        const tausche = j => { [l.lieder[i], l.lieder[j]] = [l.lieder[j], l.lieder[i]]; neu(l.id); };
-        li.append(b, knopf('↑', () => tausche(i - 1), 'Nach oben: ' + name, i === 0), knopf('↓', () => tausche(i + 1), 'Nach unten: ' + name, i === l.lieder.length - 1), knopf('×', () => { l.lieder.splice(i, 1); neu(l.id); }, 'Entfernen: ' + name)); ol.append(li);
+        const li = el('li'), k = st[i], name = k ? k.titel : 'Nicht mehr vorhanden', t = el('div', null, 'lied'), kn = el('div', null, 'knoepfe'), schiebe = j => { l.lieder.splice(j, 0, ...l.lieder.splice(i, 1)); neu(); };
+        t.append(el('strong', name), el('span', k ? k.info : '', 'leise')); if (k) kn.append(spielknopf(k.video, k.kid, name, () => Spieler.spiele(da, da.indexOf(k), melde)));
+        kn.append(punkte(name, l.name, () => { const extern = el('a', 'Auf YouTube öffnen'); if (k) setzeLink(extern, k.video, k.t);
+          return [i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)], k && [extern], ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']]; }));
+        li.append(t, kn); ol.append(li);
       });
-      d.append(r, ol); return d;
-    }) : [el('p', 'Noch keine Playlist. Tippe bei einem Lied auf „Merken“.')]));
+      zu(); d.append(r, ol); return d;
+    }) : [el('p', 'Noch keine Playlist. Tippe bei einem Lied auf die drei Punkte und dann auf „In Playlist merken“.')]));
+    spielknoepfe();
   }
-  $('alleSpielen').onclick = () => Spieler.spiele(gefunden, 0, melde);
+
 
   // ---------- Vorschläge ----------
   const merke = () => schreib('vorschlaege', vorschlaege.length ? JSON.stringify(vorschlaege) : '');

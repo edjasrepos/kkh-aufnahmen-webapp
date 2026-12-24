@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://www.googleapis.com; frame-src https://www.youtube.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://i.ytimg.com; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://www.googleapis.com; frame-src https://www.youtube.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#81353b">
@@ -27,9 +27,9 @@
     <p>Du verwaltest die App? Dann trage den GitHub-Schlüssel in den Einstellungen ein.</p>
   </section>
   <div id="suchTeil" role="search">
-    <input type="search" id="q" placeholder="Lied, Bibelstelle, Chor oder Datum" aria-label="Aufnahmen durchsuchen" autocomplete="off">
-    <div class="reihe"><details id="filter"><summary id="fText"></summary><div id="fFeld"><div class="reihe"><button type="button" id="fAlle">Alles auswählen</button><button type="button" id="fLieder">Nur Lieder</button><button type="button" id="fNichts">Nichts</button></div><div id="kats" role="group" aria-label="Inhalte anzeigen"></div></div></details><select id="jahr" aria-label="Jahr"></select><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label><span id="anzahl"></span></div>
-    <div id="treffer" class="reihe" hidden><button type="button" id="alleSpielen"></button><button type="button" id="alleMerken">Alle zur Playlist</button></div>
+    <div id="qFeld"><input type="search" id="q" placeholder="Lied, Bibelstelle, Chor oder Datum" aria-label="Aufnahmen durchsuchen" autocomplete="off"></div>
+    <div class="reihe"><details id="filter"><summary id="fText"></summary><div id="fFeld"><div class="reihe"><button type="button" id="fAlle">Alles auswählen</button><button type="button" id="fLieder">Nur Lieder</button><button type="button" id="fNichts">Nichts</button></div><div id="kats" role="group" aria-label="Inhalte anzeigen"></div></div></details><select id="jahr" aria-label="Jahr"></select><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label></div>
+    <div id="treffer" class="reihe"><span id="tKnoepfe"></span><span id="anzahl"></span></div>
   </div>
   <div id="videos"></div>
 </main>
@@ -91,7 +91,7 @@
 <dialog id="dOeffnen" aria-labelledby="oTitel"><h2 id="oTitel">Brave wurde nicht gefunden</h2><p>Womit soll das Video öffnen? Ab jetzt wird direkt die YouTube-App versucht.</p>
   <div class="reihe"><a class="knopf haupt" id="oYt">YouTube-App</a><a class="knopf" id="oWeb" target="_blank" rel="noopener">Browser</a><button type="button" data-zu>Schließen</button></div></dialog>
 
-<div id="unten"><section id="spieler" aria-label="Player" hidden><button type="button" id="sGriff" aria-label="Player verkleinern" aria-expanded="true"></button><div id="sBild"></div><div id="sText"><strong id="sTitel"></strong><span id="sInfo"></span><span id="sZeit"></span>
+<div id="unten"><section id="spieler" aria-label="Player" hidden><div id="sBild"></div><div id="sText"><strong id="sTitel"></strong><span id="sInfo"></span><span id="sZeit"></span>
   <div class="reihe"><button type="button" id="sVor" title="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.500v14H6zM19 5v14L9.500 12z"/></svg><span class="nurText">Zurück</span></button><button type="button" id="sPause" class="haupt"><svg viewBox="0 0 24 24" aria-hidden="true" class="iPause"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="iPlay"><path d="M8 4.500v15L20 12z"/></svg><span class="nurText">Pause</span></button><button type="button" id="sNach" title="Nächstes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.500 5H18v14h-2.500zM5 5v14l9.500-7z"/></svg><span class="nurText">Nächstes</span></button></div></div></section>
 <div id="sendeleiste" hidden><span id="sendeText"></span><button type="button" id="verwerfen">Verwerfen</button><a id="senden" class="knopf haupt" target="_blank" rel="noopener">Per WhatsApp senden</a></div>
 <nav aria-label="Bereiche"><button type="button" data-tab="liste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9v6l5-3z"/></svg>Aufnahmen</button><button type="button" data-tab="dListen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h6M17 18V7l4 1M17 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0"/></svg>Playlists</button><button type="button" data-tab="dEinst"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>Einstellungen</button></nav></div>
