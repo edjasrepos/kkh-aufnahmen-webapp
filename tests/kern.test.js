@@ -5,6 +5,12 @@ test('Kapitel', () => {
   a.deepEqual(k.map(x => [x.t, x.art, x.titel, x.kat]), [[0, 'Gemeinsamer Gesang', '', 'Gemeinsamer Gesang'], [1080, 'Orchester', '', 'Orchester'], [1215, 'Psalm', 'Psalm 102, 13-14', 'Psalm/Lesung'], [1636, '1. Predigt', 'Johannes 1, 19-28', 'Predigt'], [3125, 'Kinderchor', '', 'Kinder'], [3351, 'Chorlied', 'Das ist der Tag', 'Chorlied'], [4933, 'Gruppenlied', 'Kinder Gottes', 'Gruppenlied'], [5775, 'Gemeinsamer Gesang & Abschluss Gebet', '', 'Gemeinsamer Gesang']]);
   a.deepEqual(K.kapitelAus('Beginn um 10:00 Uhr'), []);
 });
+test('Titel in Anführungszeichen', () => {
+  const k = K.kapitelAus('57:40 Chorlied "In das Dunkel dieser Welt"\n1:38:20 Gruppenlied „König Jesus“ (Jugend)\n1:40:00 Kinderchor - "Herr: Du"\n1:41:00 Chorlied: Das ist "der" Tag');
+  a.deepEqual(k.map(x => [x.art, x.titel, x.kat]), [['Chorlied', 'In das Dunkel dieser Welt', 'Chorlied'], ['Gruppenlied', 'König Jesus (Jugend)', 'Gruppenlied'], ['Kinderchor', 'Herr: Du', 'Kinder'], ['Chorlied', 'Das ist "der" Tag', 'Chorlied']]);
+  const alt = kat => K.sauberDaten({ v: 1, videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-01-01', kapitel: [{ id: 'k5', t: 5, art: 'Gruppenlied "Chor der Engel"', titel: '', kat, notiz: '' }] }], ohne: [] }).videos[0].kapitel[0];
+  a.deepEqual([alt('Chorlied').art, alt('Chorlied').titel, alt('Chorlied').kat, alt('Orchester').kat], ['Gruppenlied', 'Chor der Engel', 'Gruppenlied', 'Orchester']); a.ok(!K.titelFehlt(alt('Chorlied')));
+});
 test('Datum', () => { a.equal(K.datumAus('Hennef 20.12.2026 Gottesdienst'), '2026-12-20'); a.equal(K.datumAus('31.02.2026'), ''); });
 test('Suche', () => {
   const v = { titel: 'Gottesdienst', datum: '2026-12-13' }, k = { art: 'Predigt 1', titel: 'Matthäus 11, 2-10', notiz: '', kat: 'Predigt' };

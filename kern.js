@@ -39,6 +39,8 @@
     if (/gebet|segen/.test(a)) return 'Gebet';
     return 'Sonstiges';
   }
+  // Chorlied "Titel" oder Chorlied „Titel“ (Zusatz): Art und Titel trennen
+  function ausAnfuehrung(s) { const m = /^([^:"„“”«»]{2,40}?)[\s,–—-]*["„“”«»]\s*([^"„“”«»]+?)\s*["„“”«»]\s*(.*)$/.exec(s); return m && { art: m[1].trim(), titel: (m[2] + ' ' + m[3]).trim() }; }
   function kapitelAus(beschreibung) {
     const liste = [], da = new Set();
     for (const zeile of String(beschreibung || '').split(/\r?\n/)) {
@@ -47,7 +49,7 @@
       const t = sekunden(m[1]);
       if (t === null || da.has(t)) continue;
       da.add(t);
-      const p = /^([^:]{2,40}):\s+(.+)$/.exec(m[2]);
+      const q = ausAnfuehrung(m[2]), p = q ? [0, q.art, q.titel] : /^([^:]{2,40}):\s+(.+)$/.exec(m[2]);
       let art = p ? p[1].trim() : m[2], titel = p ? p[2] : '';
       if (!p && /^psalm\s*\d/i.test(art)) { titel = art; art = 'Psalm'; }
       liste.push({ id: 'k' + t, t, art, titel, kat: kategorie(art), notiz: '' });
@@ -61,8 +63,10 @@
   const text = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n) : '';
   function sauberKapitel(k) {
     if (!k || typeof k.id !== 'string' || !/^[\w-]{1,40}$/.test(k.id) || !Number.isInteger(k.t) || k.t < 0 || k.t > 359999) return null;
-    const kat = KATEGORIEN.includes(k.kat) ? k.kat : kategorie(text(k.art, 100));
-    return { id: k.id, t: k.t, art: text(k.art, 100), titel: text(k.titel, 200), kat, notiz: text(k.notiz, 500) };
+    let art = text(k.art, 100), titel = text(k.titel, 200), kat = KATEGORIEN.includes(k.kat) ? k.kat : kategorie(art);
+    const q = !titel && ausAnfuehrung(art); // auch bei schon gespeicherten Einträgen; eine selbst gewählte Kategorie bleibt
+    if (q) { if (kat === kategorie(art)) kat = kategorie(q.art); art = q.art; titel = q.titel; }
+    return { id: k.id, t: k.t, art, titel, kat, notiz: text(k.notiz, 500) };
   }
   function sauberVideo(v) {
     if (!v || !ID.test(v.id) || !Array.isArray(v.kapitel)) return null;
