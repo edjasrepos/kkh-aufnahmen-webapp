@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://www.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#81353b">
+<title>KKH Aufnahmen</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>KKH Aufnahmen</h1>
+  <button type="button" id="zuNeu" hidden>Hinzufügen</button>
+  <button type="button" id="zuEinst">Einstellungen</button>
+</header>
+<p id="meldung" role="status" hidden></p>
+
+<main id="liste">
+  <section id="willkommen" hidden>
+    <h2>Zugang fehlt</h2>
+    <p>Öffne den Einladungslink, den du bekommen hast. Danach merkt sich dieses Gerät den Zugang.</p>
+    <p>Du verwaltest die App? Dann trage den GitHub-Schlüssel in den Einstellungen ein.</p>
+  </section>
+  <div id="suchTeil" role="search">
+    <input type="search" id="q" placeholder="Lied, Bibelstelle, Chor oder Datum" aria-label="Aufnahmen durchsuchen" autocomplete="off">
+    <div id="kats" role="group" aria-label="Nach Inhalt filtern"></div>
+    <div class="reihe"><select id="jahr" aria-label="Jahr"></select><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label><span id="anzahl"></span></div>
+  </div>
+  <div id="videos"></div>
+</main>
+<div id="sendeleiste" hidden><span id="sendeText"></span><button type="button" id="verwerfen">Verwerfen</button><a id="senden" class="knopf haupt" target="_blank" rel="noopener">Per WhatsApp senden</a></div>
+
+<dialog id="dKapitel" aria-labelledby="kTitel"><form id="fKapitel">
+  <h2 id="kTitel"></h2><p id="kVideo" class="leise"></p>
+  <label for="iTitel">Titel oder Bibelstelle</label><input id="iTitel" list="bekannt" maxlength="200" autocomplete="off"><datalist id="bekannt"></datalist>
+  <details id="finden"><summary>Titel finden</summary><label for="iWorte">Ein paar gehörte Worte</label><input id="iWorte" maxlength="200" autocomplete="off"><a id="websuche" class="knopf" target="_blank" rel="noopener">Im Web suchen</a></details>
+  <label for="iArt">Bezeichnung (z. B. Chorlied, Predigt 1)</label><input id="iArt" maxlength="100" autocomplete="off">
+  <label for="iZeit">Beginn (z. B. 7:30 oder 1:33:12)</label><input id="iZeit" maxlength="9" autocomplete="off">
+  <fieldset id="iKat"><legend>Inhalt</legend></fieldset>
+  <label for="iNotiz">Notiz</label><input id="iNotiz" maxlength="500" autocomplete="off">
+  <p class="fehler" id="kFehler" role="alert"></p>
+  <div class="reihe"><button class="haupt" id="kSpeichern"></button><button type="button" data-zu>Abbrechen</button><button type="button" id="kLoeschen" class="gefahr">Löschen</button></div>
+</form></dialog>
+
+<dialog id="dNeu" aria-labelledby="nTitel"><form id="fNeu">
+  <h2 id="nTitel">Videos hinzufügen</h2>
+  <label for="nLinks">YouTube-Links, gern mehrere auf einmal</label><textarea id="nLinks" rows="4"></textarea>
+  <label for="nDatei">Oder eine Datei: WhatsApp-Export (.txt) oder Startliste (.json)</label><input type="file" id="nDatei" accept=".txt,.json,text/plain,application/json">
+  <p class="leise">Aus einem WhatsApp-Export werden nur die YouTube-Links übernommen.</p>
+  <div id="nHand" hidden><p>Ohne YouTube-Schlüssel: Kopiere Titel und Beschreibung dieses Videos aus YouTube.</p>
+    <label for="nName">Titel des Videos</label><input id="nName" maxlength="200" autocomplete="off">
+    <label for="nText">Beschreibung mit den Zeitangaben</label><textarea id="nText" rows="6"></textarea></div>
+  <p class="fehler" id="nFehler" role="alert"></p>
+  <div class="reihe"><button class="haupt" id="nLos">Hinzufügen</button><button type="button" data-zu>Schließen</button></div>
+  <div id="ohne"></div>
+</form></dialog>
+
+<dialog id="dVorschlag" aria-labelledby="vTitel"><h2 id="vTitel">Vorgeschlagene Änderungen</h2><div id="vListe"></div>
+  <p class="fehler" id="vFehler" role="alert"></p>
+  <div class="reihe"><button type="button" class="haupt" id="vJa">Ausgewählte übernehmen</button><button type="button" data-zu>Ablehnen</button></div></dialog>
+
+<dialog id="dOeffnen" aria-labelledby="oTitel"><h2 id="oTitel">Brave wurde nicht gefunden</h2><p>Womit soll das Video öffnen? Ab jetzt wird direkt die YouTube-App versucht.</p>
+  <div class="reihe"><a class="knopf haupt" id="oYt">YouTube-App</a><a class="knopf" id="oWeb" target="_blank" rel="noopener">Browser</a><button type="button" data-zu>Schließen</button></div></dialog>
+
+<dialog id="dEinst" aria-labelledby="eTitel"><form id="fEinst">
+  <h2 id="eTitel">Einstellungen</h2>
+  <label for="eOeffnen">Videos öffnen mit</label>
+  <select id="eOeffnen"><option value="auto">Automatisch: Brave, YouTube-App, Browser</option><option value="brave">Brave</option><option value="yt">YouTube-App</option><option value="web">Browser</option></select>
+  <p class="leise">Die Auswahl von Brave und YouTube-App wirkt auf Android. Andere Geräte öffnen den normalen YouTube-Link.</p>
+  <details id="verwalten"><summary>Verwalten</summary>
+    <p class="leise">Nur nötig, wenn du Videos hinzufügst. Schlüssel bleiben in diesem Browser.</p>
+    <label for="ePat">GitHub-Schlüssel <span id="patStand"></span></label><input type="password" id="ePat" autocomplete="new-password" placeholder="github_pat_…">
+    <label for="eYt">YouTube-Schlüssel (empfohlen) <span id="ytStand"></span></label><input type="password" id="eYt" autocomplete="new-password">
+    <label for="eCode">Zugangscode <span id="codeStand"></span></label><input type="password" id="eCode" autocomplete="new-password" placeholder="Nur auf einem neuen Gerät nötig">
+    <div id="einladung" hidden><h3>Einladung</h3><p class="leise">Wer diesen Link hat, kann alle Aufnahmen sehen. Bewahre ihn auch für dich sicher auf: Er enthält den Zugangscode.</p>
+      <div class="reihe"><button type="button" id="kopieren">Einladungslink kopieren</button><button type="button" id="neuerCode" class="gefahr">Zugangscode ändern</button></div></div>
+    <div class="reihe"><button type="button" id="abmelden" class="gefahr">Schlüssel von diesem Gerät löschen</button></div>
+  </details>
+  <p class="fehler" id="eFehler" role="alert"></p>
+  <div class="reihe"><button class="haupt" id="eSpeichern">Speichern</button><button type="button" data-zu>Schließen</button></div>
+</form></dialog>
+<script src="kern.js"></script><script src="app.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+:root { color-scheme: light dark; --marke: #81353b; --grund: light-dark(#fff, #1e1013); --text: light-dark(#2b1418, #f7ecee); --leise: light-dark(#6d5257, #cbb0b5); --linie: light-dark(#e8dbdd, #45292e); --kopf: light-dark(var(--marke), #5c2429); --link: light-dark(var(--marke), #f2a3ae); --feld: light-dark(#fff, #2b171b); --akzent: #f0c060; --rot: light-dark(#c0261c, #ff9d94); }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--grund); color: var(--text); font: 17px/1.45 system-ui, sans-serif; overflow-x: clip; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--kopf); color: #fff; padding: calc(12px + env(safe-area-inset-top)) max(16px, calc(50vw - 400px)) 12px; }
+h1 { flex: 1 1 auto; margin: 0; font-size: 24px; line-height: 1.1; }
+h2 { font-size: 21px; line-height: 1.2; margin: 0 0 4px; } h3 { font-size: 17px; margin: 18px 0 4px; }
+main { max-width: 832px; margin: auto; padding: 0 16px; }
+button, .knopf, input, select, textarea { font: inherit; font-size: 16px; min-height: 44px; border-radius: 8px; }
+button, .knopf { display: inline-flex; align-items: center; justify-content: center; border: 1px solid currentColor; background: none; color: inherit; padding: 8px 14px; cursor: pointer; text-decoration: none; }
+button:disabled { opacity: .5; }
+.haupt, [aria-pressed=true] { background: var(--akzent); border-color: var(--akzent); color: #1d1500; font-weight: 600; }
+.gefahr { color: var(--rot); }
+input:not([type=checkbox]), select, textarea { width: 100%; border: 1px solid var(--leise); background: var(--feld); color: var(--text); padding: 8px 12px; }
+input[type=checkbox] { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--link); flex: none; }
+:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+#meldung { margin: 0; padding: 10px max(16px, calc(50vw - 400px)); background: light-dark(#fdf0d0, #3b3015); }
+#willkommen { padding: 24px 0 8px; }
+#suchTeil { position: sticky; top: 0; z-index: 2; background: var(--grund); padding: 12px 0 8px; border-bottom: 1px solid var(--linie); }
+#kats { display: flex; gap: 8px; overflow-x: auto; padding: 10px 3px; margin: 0 -3px; scrollbar-width: none; } #kats button { flex: none; }
+.reihe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; } #suchTeil .reihe { margin: 0; }
+#jahr { width: auto; } .haken { display: flex; align-items: center; gap: 8px; min-height: 44px; } #anzahl { margin-left: auto; color: var(--leise); font-size: 15px; }
+.leise { color: var(--leise); font-size: 15px; margin: 4px 0; }
+.video { padding-top: 24px; } .video ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.vkopf { display: flex; gap: 10px; align-items: flex-start; } .vkopf > div { flex: 1; }
+.kapitel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; border-top: 1px solid var(--linie); }
+.kapitel > a { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 10px; padding: 12px 0; color: inherit; text-decoration: none; }
+.kapitel time { color: var(--link); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kapitel strong { display: block; overflow-wrap: anywhere; } .kapitel a:hover strong { text-decoration: underline; }
+.kapitel button { font-size: 15px; padding: 6px 10px; }
+.neu { color: var(--link); font-weight: 600; }
+.mehr { margin-top: 8px; }
+dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: 14px; background: var(--grund); color: var(--text); padding: 20px; } dialog::backdrop { background: #1a0509b8; }
+label, legend { display: block; margin: 14px 0 4px; font-weight: 500; } label.haken { display: flex; margin: 0; font-weight: 400; }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; } summary { min-height: 44px; padding: 10px 0; cursor: pointer; color: var(--link); font-weight: 600; }
+.fehler { color: var(--rot); margin: 12px 0 0; } .fehler:empty { display: none; }
+#websuche { margin-top: 8px; }
+.vor { border-top: 1px solid var(--linie); padding: 12px 0; } .vor p { margin: 4px 0 0 30px; overflow-wrap: anywhere; } .vor del { color: var(--leise); }
+#sendeleiste { position: fixed; inset: auto 0 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; background: var(--kopf); color: #fff; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); } body.sammelt { padding-bottom: 150px; }

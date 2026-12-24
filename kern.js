@@ -1,0 +1,127 @@
+// Reine Logik ohne Oberfläche: Links, Kapitel, Kategorien, Suche, Verschlüsselung. Läuft im Browser und in Node (Tests).
+'use strict';
+(function (ziel) {
+  const KATEGORIEN = ['Lieder', 'Chor', 'Kinder', 'Orchester', 'Predigt', 'Psalm/Lesung', 'Gebet', 'Sonstiges'];
+  const MUSIK = ['Lieder', 'Chor', 'Orchester'];
+  const ID = /^[\w-]{11}$/;
+
+  // ---------- Links ----------
+  function videoIds(text) {
+    const r = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^\s#]*?&)?v=|live\/|embed\/|shorts\/))([\w-]{11})(?![\w-])/gi;
+    return [...new Set([...String(text).matchAll(r)].map(m => m[1]))];
+  }
+  const ytLink = (id, t) => 'https://www.youtube.com/watch?v=' + id + (t ? '&t=' + t + 's' : '');
+  // Android: Paket gezielt starten; fehlt es, öffnet der Browser die Ausweichadresse
+  const intent = (id, t, paket, ausweich) => 'intent://' + ytLink(id, t).slice(8) + '#Intent;scheme=https;action=android.intent.action.VIEW;package=' + paket + ';S.browser_fallback_url=' + encodeURIComponent(ausweich) + ';end';
+
+  // ---------- Zeit und Datum ----------
+  const zeit = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), z = x => String(x).padStart(2, '0'); return h ? h + ':' + z(m) + ':' + z(s % 60) : m + ':' + z(s % 60); };
+  const sekunden = v => /^\d{1,3}(:[0-5]\d){1,2}$/.test(v) ? v.split(':').reduce((a, b) => a * 60 + +b, 0) : null;
+  function datumAus(text) {
+    const m = /(?:^|\D)(\d{1,2})\.\s?(\d{1,2})\.\s?(20\d\d|\d\d)(?!\d)/.exec(text || '');
+    if (!m) return '';
+    const j = m[3].length === 2 ? '20' + m[3] : m[3], iso = j + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'), d = new Date(iso + 'T00:00:00Z');
+    return !isNaN(d) && d.toISOString().slice(0, 10) === iso ? iso : '';
+  }
+
+  // ---------- Kapitel ----------
+  function kategorien(art) {
+    const a = art.toLowerCase(), k = [], predigt = /predigt|andacht|botschaft/.test(a);
+    if (/lied|gesang|singen|hymne|chor(?!al)|choral|solo|duett/.test(a)) k.push('Lieder');
+    if (/chor(?!al)/.test(a)) k.push('Chor');
+    if (/kinder|jungschar|sonntagsschul/.test(a)) k.push('Kinder');
+    if (/orchester|bläser|posaune|instrumental|musikstück/.test(a)) k.push('Orchester');
+    if (predigt) k.push('Predigt');
+    if (!predigt && /psalm|lesung/.test(a)) k.push('Psalm/Lesung');
+    if (/gebet|segen/.test(a)) k.push('Gebet');
+    return k.length ? k : ['Sonstiges'];
+  }
+  function kapitelAus(beschreibung) {
+    const liste = [], da = new Set();
+    for (const zeile of String(beschreibung || '').split(/\r?\n/)) {
+      const m = /^\s*[([]?((?:\d{1,2}:)?\d{1,3}:[0-5]\d)[)\]]?\s*[-–—|:]?\s*(\S.*?)\s*$/.exec(zeile);
+      if (!m) continue;
+      const t = sekunden(m[1]);
+      if (t === null || da.has(t)) continue;
+      da.add(t);
+      const p = /^([^:]{2,40}):\s+(.+)$/.exec(m[2]);
+      let art = p ? p[1].trim() : m[2], titel = p ? p[2] : '';
+      if (!p && /^psalm\s*\d/i.test(art)) { titel = art; art = 'Psalm'; }
+      liste.push({ id: 'k' + t, t, art, titel, kat: kategorien(art), notiz: '' });
+    }
+    return liste.sort((a, b) => a.t - b.t);
+  }
+  const titelFehlt = k => !k.titel && k.kat.some(x => MUSIK.includes(x));
+
+  // ---------- Prüfung fremder oder geladener Daten ----------
+  const text = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n) : '';
+  function sauberKapitel(k) {
+    if (!k || typeof k.id !== 'string' || !/^[\w-]{1,40}$/.test(k.id) || !Number.isInteger(k.t) || k.t < 0 || k.t > 359999) return null;
+    const kat = KATEGORIEN.filter(x => Array.isArray(k.kat) && k.kat.includes(x));
+    return { id: k.id, t: k.t, art: text(k.art, 100), titel: text(k.titel, 200), kat: kat.length ? kat : ['Sonstiges'], notiz: text(k.notiz, 500) };
+  }
+  function sauberVideo(v) {
+    if (!v || !ID.test(v.id) || !Array.isArray(v.kapitel)) return null;
+    return { id: v.id, titel: text(v.titel, 200), datum: /^\d{4}-\d\d-\d\d$/.test(v.datum) ? v.datum : '', dauer: Number.isInteger(v.dauer) && v.dauer > 0 ? v.dauer : 0, kapitel: v.kapitel.map(sauberKapitel).filter(Boolean).sort((a, b) => a.t - b.t) };
+  }
+  function sauberDaten(d) {
+    if (!d || !Array.isArray(d.videos)) throw new Error('Die Daten sind beschädigt.');
+    const einmal = l => [...new Map(l.filter(Boolean).map(v => [v.id, v])).values()];
+    const videos = einmal(d.videos.map(sauberVideo));
+    const ohne = einmal((Array.isArray(d.ohne) ? d.ohne : []).map(v => sauberVideo({ ...v, kapitel: [] }))).filter(o => !videos.some(v => v.id === o.id)).map(({ id, titel, datum }) => ({ id, titel, datum }));
+    return { v: 1, videos: videos.sort((a, b) => b.datum.localeCompare(a.datum)), ohne };
+  }
+  // Vorschlag: { video, kapitel: { id, t, art, titel, kat, notiz } }
+  function sauberVorschlaege(l) {
+    return (Array.isArray(l) ? l : []).slice(0, 100).map(x => { const k = x && sauberKapitel(x.kapitel); return k && ID.test(x.video) ? { video: x.video, kapitel: k } : null; }).filter(Boolean);
+  }
+
+  // ---------- Suche ----------
+  const falte = s => String(s).toLowerCase().replace(/ß/g, 'ss').replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const woerter = s => falte(s).split(/[^a-z0-9]+/).filter(Boolean);
+  const KURZ = { mt: 'matthaus', mk: 'markus', lk: 'lukas', joh: 'johannes', apg: 'apostelgeschichte', rom: 'romer', kor: 'korinther', gal: 'galater', eph: 'epheser', phil: 'philipper', kol: 'kolosser', thess: 'thessalonicher', tim: 'timotheus', hebr: 'hebraer', jak: 'jakobus', petr: 'petrus', offb: 'offenbarung', ps: 'psalm', jes: 'jesaja', jer: 'jeremia', mo: 'mose' };
+  function abstand(a, b, max) { // Tippfehler; bricht über max ab
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let v = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const n = [i];
+      for (let j = 1; j <= b.length; j++) n[j] = Math.min(v[j] + 1, n[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (Math.min(...n) > max) return max + 1;
+      v = n;
+    }
+    return v[b.length];
+  }
+  function wortPasst(q, w) {
+    if (/^\d+$/.test(q)) return w === q;
+    if (w.includes(q)) return true;
+    if (KURZ[q]) return w === KURZ[q];
+    const max = q.length >= 9 ? 2 : q.length >= 5 ? 1 : 0;
+    return max > 0 && !/^\d/.test(w) && (abstand(q, w, max) <= max || (w.length > q.length && abstand(q, w.slice(0, q.length), max) <= max));
+  }
+  const deutsch = iso => iso ? iso.split('-').reverse().map(x => String(+x)).join('.') + ' ' + iso.split('-').reverse().join('.') : '';
+  function passt(anfrage, video, k) {
+    const w = woerter([k.art, k.titel, k.notiz, k.kat.join(' '), video.titel, deutsch(video.datum)].join(' '));
+    return woerter(anfrage).every(q => w.some(x => wortPasst(q, x)));
+  }
+
+  // ---------- Verschlüsselung (AES-GCM, 256 Bit; der Zugangscode ist der Schlüssel) ----------
+  const zu64 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const von64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const neuerCode = () => zu64(crypto.getRandomValues(new Uint8Array(32)));
+  const codeGueltig = c => /^[\w-]{43}$/.test(c);
+  const schluessel = c => crypto.subtle.importKey('raw', von64(c), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  async function verschluessle(obj, code) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const g = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await schluessel(code), new TextEncoder().encode(JSON.stringify(obj))));
+    return zu64(iv) + '.' + zu64(g);
+  }
+  async function entschluessle(t, code) {
+    try {
+      const [iv, g] = String(t).trim().split('.');
+      return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: von64(iv) }, await schluessel(code), von64(g))));
+    } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
+  }
+
+  const K = { KATEGORIEN, ID, videoIds, ytLink, intent, zeit, sekunden, datumAus, kategorien, kapitelAus, titelFehlt, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
+})(typeof self !== 'undefined' ? self : this);

@@ -1,0 +1,70 @@
+// Ganze App im Browser; GitHub und YouTube sind nachgebildet.
+const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), a = require('node:assert/strict');
+const wurzel = path.join(__dirname, '..'), art = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webmanifest: 'application/manifest+json' };
+const bilder = process.env.BILDER;
+(async () => {
+  const srv = http.createServer((q, r) => { let p = q.url.split('?')[0].replace(/^\/app\//, ''); p = p || 'index.html'; const f = path.join(wurzel, p); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': art[p.split('.').pop()] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0);
+  const url = 'http://localhost:' + srv.address().port + '/app/', b = await chromium.launch(), fehler = [];
+  let datei = null, sha = 0, konflikt = 0, nachrichten = [];
+  const yt = { AAAAAAAAAAA: ['Gottesdienst 13.12.2026', '00:00 Gemeinsamer Gesang\n21:10 Predigt 1: Matthäus 11, 2-10\n43:57 Chorlied: Das ist der Tag'], BBBBBBBBBBB: ['Gottesdienst 06.12.2026', 'Ohne Zeiten'], CCCCCCCCCCC: ['Gottesdienst 28.12.2025', '0:00 Orchester\n5:00 <img src=x onerror=window.xss=1>'] };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  async function geraet(opt) {
+    const c = await b.newContext(opt); c.setDefaultTimeout(5000); const p = await c.newPage();
+    p.on('pageerror', e => fehler.push(e.message)); p.on('dialog', d => d.accept());
+    p.on('console', m => { if (/Content Security/.test(m.text())) fehler.push(m.text()); });
+    await c.route(/^https:/, async r => {
+      const q = r.request(), u = new URL(q.url()), gib = (status, j) => r.fulfill({ status, headers: cors, body: typeof j === 'string' ? j : JSON.stringify(j) });
+      if (q.method() === 'OPTIONS') return gib(200, '');
+      if (u.host === 'raw.githubusercontent.com') return datei ? gib(200, datei) : gib(404, '');
+      if (u.host === 'api.github.com') {
+        if (q.headers().authorization !== 'Bearer pat') return gib(401, {});
+        if (q.method() === 'PUT') { const x = JSON.parse(q.postData()); if (konflikt-- > 0 || (x.sha || null) !== (datei ? 's' + sha : null)) return gib(409, {}); datei = Buffer.from(x.content, 'base64').toString(); sha++; nachrichten.push(x.message); return gib(200, {}); }
+        if (u.pathname.includes('/contents/')) return datei ? gib(200, { sha: 's' + sha, encoding: 'base64', content: Buffer.from(datei).toString('base64') }) : gib(404, {});
+        return gib(200, {});
+      }
+      if (u.host === 'www.googleapis.com') return gib(200, { items: u.searchParams.get('id').split(',').filter(i => yt[i]).map(id => ({ id, snippet: { title: yt[id][0], description: yt[id][1], publishedAt: '2026-01-01T00:00:00Z' }, contentDetails: { duration: 'PT1H40M5S' } })) });
+      return r.abort();
+    });
+    return p;
+  }
+  const warte = (p, sel, t) => p.waitForFunction(([s, x]) => document.querySelector(s).textContent.includes(x), [sel, t], { timeout: 5000 });
+  // Verwalten
+  const c = await geraet({ viewport: { width: 900, height: 900 } }); await c.goto(url);
+  a.ok(await c.isVisible('#willkommen')); a.ok(!await c.isVisible('#zuNeu'));
+  await c.click('#zuEinst'); await c.click('#verwalten summary'); await c.fill('#ePat', 'pat'); await c.fill('#eYt', 'yt'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
+  await c.click('#zuNeu'); await c.fill('#nLinks', 'https://m.youtube.com/watch?v=AAAAAAAAAAA https://youtu.be/BBBBBBBBBBB\nhttps://youtu.be/CCCCCCCCCCC'); konflikt = 1; await c.click('#nLos');
+  await warte(c, '#nFehler', 'Hinzugefügt: 2, ohne Kapitel übersprungen: 1'); await c.click('#dNeu [data-zu]');
+  a.equal(await c.locator('.video').count(), 2); a.equal(await c.evaluate(() => window.xss), undefined);
+  a.ok(!/Gottesdienst|AAAA/.test(datei), 'verschlüsselt'); a.ok(nachrichten.every(x => x === 'Aktualisiert'));
+  await c.fill('#q', 'mathäus 11'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.fill('#q', '');
+  await c.click('#kats >> text=Chor'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.click('#kats >> text=Alles');
+  await c.check('#fehlt'); a.equal(await c.textContent('#anzahl'), '2 Einträge'); await c.uncheck('#fehlt');
+  await c.selectOption('#jahr', '2025'); a.equal(await c.locator('.video').count(), 1); await c.selectOption('#jahr', '');
+  a.equal(await c.locator('.kapitel a').nth(1).getAttribute('href'), 'https://www.youtube.com/watch?v=AAAAAAAAAAA&t=1270s');
+  if (bilder) await c.screenshot({ path: bilder + '/pc.png' });
+  const code = await c.evaluate(() => localStorage['kkh:code']);
+  // Nur lesen, Android
+  const u = await geraet({ ...devices['Pixel 7'] }); await u.goto(url + '#e=' + code); await u.waitForSelector('.kapitel');
+  a.equal(new URL(u.url()).hash, ''); a.ok(!await u.isVisible('#zuNeu')); a.equal(await u.locator('text=Entfernen').count(), 0);
+  const link = () => u.locator('.kapitel a').nth(1).getAttribute('href');
+  a.match(await link(), /^intent:\/\/www\.youtube\.com\/watch\?v=AAAAAAAAAAA&t=1270s#Intent;.*package=com\.brave\.browser;.*%23o%3DAAAAAAAAAAA\.1270;end$/);
+  await u.evaluate(() => { location.hash = '#o=AAAAAAAAAAA.1270'; }); await u.waitForSelector('#dOeffnen[open]'); a.match(await u.getAttribute('#oYt', 'href'), /com\.google\.android\.youtube/); await u.click('#dOeffnen [data-zu]'); a.match(await link(), /com\.google\.android\.youtube/);
+  await u.click('#zuEinst'); await u.selectOption('#eOeffnen', 'web'); await u.click('#eSpeichern'); await u.waitForSelector('#dEinst', { state: 'hidden' }); a.match(await link(), /^https:/);
+  await u.locator('.kapitel button').first().click(); await u.fill('#iTitel', 'Neuer Titel'); a.equal(await u.textContent('#kSpeichern'), 'Änderung vorschlagen'); if (bilder) await u.screenshot({ path: bilder + '/dialog.png' });
+  const vorher = datei; await u.click('#kSpeichern'); await u.waitForSelector('#sendeleiste:not([hidden])'); a.equal(datei, vorher); await u.waitForFunction(() => document.querySelector('#senden').href.startsWith('https://wa.me/'));
+  a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (bilder) await u.screenshot({ path: bilder + '/handy.png' });
+  const nachricht = new URL(await u.getAttribute('#senden', 'href')).searchParams.get('text'), v = nachricht.slice(nachricht.indexOf('#v='));
+  // Vorschlag übernehmen
+  await c.evaluate(h => { location.hash = h; }, v); await c.waitForSelector('#dVorschlag[open]'); a.match(await c.textContent('#vListe'), /Neuer Titel/); await c.click('#vJa'); await c.waitForSelector('#dVorschlag', { state: 'hidden' }); a.match(await c.textContent('#videos'), /Neuer Titel/);
+  await u.reload(); await u.waitForSelector('text=Neuer Titel'); await u.waitForSelector('#sendeleiste', { state: 'hidden' });
+  // Codewechsel sperrt den alten Zugang, Abmelden lässt Lesen zu
+  await c.click('#zuEinst'); await c.click('#neuerCode'); await warte(c, '#eFehler', 'Neuer Code gilt'); a.notEqual(await c.evaluate(() => localStorage['kkh:code']), code); await c.click('#abmelden'); await c.click('#dEinst [data-zu]'); a.ok(!await c.isVisible('#zuNeu')); a.ok(await c.isVisible('.kapitel'));
+  await u.reload(); await warte(u, '#meldung', 'Zugang gilt nicht mehr');
+  // Ohne YouTube-Schlüssel von Hand, danach Entfernen
+  await c.click('#zuEinst'); await c.click('#verwalten summary'); await c.fill('#ePat', 'pat'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
+  await c.click('#zuNeu'); await c.fill('#nLinks', 'https://youtu.be/DDDDDDDDDDD'); await c.fill('#nName', 'Gottesdienst 1.11.2026'); await c.fill('#nText', '0:00 Lied: Test'); await c.click('#nLos'); await c.waitForSelector('#dNeu', { state: 'hidden' }); a.equal(await c.locator('.video').count(), 3);
+  await c.locator('text=Entfernen').first().click(); await warte(c, '#meldung', 'entfernt'); a.equal(await c.locator('.video').count(), 2);
+  // Startliste
+  if (process.env.START) { await c.click('#zuNeu'); await c.setInputFiles('#nDatei', process.env.START); await c.click('#nLos'); await c.waitForSelector('#dNeu', { state: 'hidden' }); a.equal(await c.locator('.video').count(), 4); a.match(await c.textContent('#videos'), /Niemals war die Nacht so dunkel/); }
+  a.deepEqual(fehler, []); console.log('App-Test bestanden'); await b.close(); srv.close();
+})().catch(e => { console.error(e.message.split('\n')[0], e.stack.match(/app.test.js:[0-9:]+/)); process.exit(1); });

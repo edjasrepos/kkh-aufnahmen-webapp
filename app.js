@@ -1,0 +1,281 @@
+// Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
+'use strict';
+(() => {
+  const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
+  const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
+  const $ = id => document.getElementById(id);
+  const lies = n => { try { return localStorage.getItem('kkh:' + n) || ''; } catch (e) { return ''; } };
+  const schreib = (n, w) => { try { if (w) localStorage.setItem('kkh:' + n, w); else localStorage.removeItem('kkh:' + n); return true; } catch (e) { return false; } };
+  const el = (n, text, klasse) => { const e = document.createElement(n); if (text != null) e.textContent = text; if (klasse) e.className = klasse; return e; };
+  const fehler = (text, art) => Object.assign(new Error(text), { art });
+  const LEER = () => ({ v: 1, videos: [], ohne: [] });
+  const verwaltet = () => !!lies('pat');
+  let daten = LEER(), kat = '', offen = null, eingang = null, beschaeftigt = false;
+  let vorschlaege = []; try { vorschlaege = K.sauberVorschlaege(JSON.parse(lies('vorschlaege') || '[]')); } catch (e) { /* leer lassen */ }
+  const melde = t => { $('meldung').textContent = t || ''; $('meldung').hidden = !t; };
+
+  // ---------- Netz ----------
+  async function hole(url, opt) {
+    const a = new AbortController(), uhr = setTimeout(() => a.abort(), 25000);
+    try { const r = await fetch(url, { cache: 'no-store', signal: a.signal, ...opt }); return { status: r.status, ok: r.ok, text: await r.text() }; }
+    catch (e) { throw fehler('Keine Verbindung. Bitte später noch einmal versuchen.', 'netz'); }
+    finally { clearTimeout(uhr); }
+  }
+  const json = t => { try { return JSON.parse(t); } catch (e) { return null; } };
+  const kopf = () => ({ Authorization: 'Bearer ' + lies('pat'), Accept: 'application/vnd.github+json' });
+  function pruefe(a) {
+    if (a.status === 401) throw fehler('Der GitHub-Schlüssel ist ungültig oder abgelaufen.', 'zugang');
+    if (a.status === 403 || a.status === 429) throw fehler('GitHub lehnt den Zugriff ab. Der Schlüssel braucht „Contents: Read and write“ für kkh-aufnahmen-daten.', 'zugang');
+    if (!a.ok) throw fehler('GitHub antwortet mit Fehler ' + a.status + '.', 'github');
+  }
+  // Verwalten: aktueller Stand mit SHA. sha null = Datei gibt es noch nicht.
+  async function holeStand() {
+    const a = await hole(API, { headers: kopf() });
+    if (a.status === 404) {
+      const r = await hole('https://api.github.com/repos/' + REPO, { headers: kopf() }); // Repo erreichbar, nur Datei fehlt?
+      if (r.status === 404) throw fehler('Das Repo kkh-aufnahmen-daten wurde nicht gefunden.', 'zugang');
+      pruefe(r); return { sha: null, d: LEER() };
+    }
+    pruefe(a);
+    const j = json(a.text);
+    if (!j || !j.sha || j.encoding !== 'base64') throw fehler('Die Datei auf GitHub konnte nicht gelesen werden.', 'github');
+    if (!lies('code')) throw fehler('Es gibt schon Daten. Trage in den Einstellungen den Zugangscode ein.', 'code');
+    const roh = atob(j.content.replace(/\s/g, ''));
+    let d;
+    try { d = await K.entschluessle(roh, lies('code')); } catch (e) { // Codewechsel kam an, nur die Antwort ging verloren
+      if (!lies('neucode')) throw e;
+      d = await K.entschluessle(roh, lies('neucode')); schreib('code', lies('neucode')); schreib('neucode', '');
+    }
+    return { sha: j.sha, roh, d: K.sauberDaten(d) };
+  }
+  // Änderung auf den neuesten Stand anwenden; hat ein anderes Gerät gespeichert, neu laden und wiederholen
+  async function speichere(aendere, neuerCode) {
+    for (let n = 0; n < 4; n++) {
+      const s = await holeStand();
+      const code = neuerCode || lies('code') || K.neuerCode();
+      const d = K.sauberDaten(aendere(structuredClone(s.d)) || s.d);
+      const roh = await K.verschluessle(d, code);
+      if (!schreib(neuerCode ? 'neucode' : 'code', code)) throw fehler('Dieser Browser erlaubt kein Speichern.'); // erst merken, dann senden: der Code darf nie verloren gehen
+      const body = { message: 'Aktualisiert', content: btoa(roh) }; // Text ist öffentlich: nichts Inhaltliches
+      if (s.sha) body.sha = s.sha;
+      let a; try { a = await hole(API, { method: 'PUT', headers: kopf(), body: JSON.stringify(body) }); } catch (e) { throw fehler('Verbindung unterbrochen. Bitte neu laden und nachsehen, ob gespeichert wurde.', 'netz'); }
+      if (a.status === 409 || a.status === 422) { await new Promise(w => setTimeout(w, 400 * (n + 1))); continue; }
+      if (a.status === 404) throw fehler('Der GitHub-Schlüssel darf hier nicht schreiben.', 'zugang');
+      pruefe(a); if (neuerCode) { schreib('code', code); schreib('neucode', ''); } daten = d; schreib('stand', roh); zeichne(); return;
+    }
+    throw fehler('Es wird gerade auf mehreren Geräten gespeichert. Bitte noch einmal versuchen.');
+  }
+  async function lade() {
+    const code = lies('code');
+    if (!code && !verwaltet()) { zeichne(); return; }
+    if (code && lies('stand')) try { daten = K.sauberDaten(await K.entschluessle(lies('stand'), code)); zeichne(); } catch (e) { /* alter Stand, wird ersetzt */ }
+    try {
+      let roh;
+      if (verwaltet()) { const s = await holeStand(); daten = s.d; roh = s.roh; }
+      else {
+        const a = await hole(ROH);
+        if (a.status === 404) throw fehler('Es sind noch keine Aufnahmen da.');
+        if (!a.ok) throw fehler('Die Aufnahmen konnten nicht geladen werden (Fehler ' + a.status + ').');
+        roh = a.text; daten = K.sauberDaten(await K.entschluessle(roh, code));
+      }
+      if (roh) schreib('stand', roh);
+      raeumeVorschlaege(); melde('');
+    } catch (e) { melde(e.art === 'code' && !verwaltet() ? 'Dein Zugang gilt nicht mehr. Bitte um einen neuen Einladungslink.' : e.message + (e.art === 'netz' && daten.videos.length ? ' Du siehst den letzten Stand.' : '')); }
+    zeichne();
+  }
+
+  // ---------- YouTube ----------
+  async function vonYoutube(ids) {
+    const gefunden = [];
+    for (let i = 0; i < ids.length; i += 50) {
+      const a = await hole('https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=' + ids.slice(i, i + 50).join(',') + '&key=' + encodeURIComponent(lies('yt')), { referrerPolicy: 'strict-origin-when-cross-origin' });
+      if (!a.ok) throw fehler(a.status === 400 || a.status === 403 ? 'YouTube nimmt den Schlüssel nicht an. Prüfe, ob „YouTube Data API v3“ aktiviert und die Website richtig eingetragen ist.' : 'YouTube antwortet mit Fehler ' + a.status + '.');
+      for (const x of (json(a.text) || {}).items || []) {
+        const s = x.snippet || {}, m = /^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec((x.contentDetails || {}).duration || '') || [];
+        gefunden.push({ id: x.id, titel: s.title || '', datum: K.datumAus(s.title) || String(s.publishedAt || '').slice(0, 10), dauer: (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0), kapitel: K.kapitelAus(s.description) });
+      }
+    }
+    return gefunden;
+  }
+  // vorhandene Videos (und Korrekturen) nie überschreiben
+  const fuegeEin = neue => d => {
+    for (const v of neue) {
+      if (d.videos.some(x => x.id === v.id)) continue;
+      d.ohne = d.ohne.filter(x => x.id !== v.id);
+      (v.kapitel.length ? d.videos : d.ohne).push(v);
+    }
+    return d;
+  };
+
+  // ---------- Öffnen ----------
+  const android = /Android/i.test(navigator.userAgent);
+  const heim = () => location.origin + location.pathname;
+  function setzeLink(a, id, t) {
+    let w = lies('oeffnen') || 'auto'; const web = K.ytLink(id, t);
+    if (w === 'auto') w = navigator.brave ? 'web' : lies('ohneBrave') ? 'yt' : 'brave';
+    if (!android || w === 'web') { a.href = web; a.target = '_blank'; a.rel = 'noopener'; }
+    else a.href = w === 'brave' ? K.intent(id, t, 'com.brave.browser', heim() + '#o=' + id + '.' + t) : K.intent(id, t, 'com.google.android.youtube', web);
+  }
+
+  // ---------- Anzeige ----------
+  const mitVorschlag = (v, k) => { const x = vorschlaege.find(s => s.video === v.id && s.kapitel.id === k.id); return x ? { ...x.kapitel, vor: true } : k; };
+  function sicht(v) {
+    const l = v.kapitel.map(k => mitVorschlag(v, k));
+    for (const s of vorschlaege) if (s.video === v.id && !v.kapitel.some(k => k.id === s.kapitel.id)) l.push({ ...s.kapitel, vor: true });
+    return l.sort((a, b) => a.t - b.t);
+  }
+  const tag = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Ohne Datum';
+  function zeichne() {
+    const zugang = !!lies('code') || verwaltet(), jahre = [...new Set(daten.videos.map(v => v.datum.slice(0, 4)).filter(Boolean))].sort().reverse(), j = $('jahr').value;
+    $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
+    $('jahr').replaceChildren(...['', ...jahre].map(x => new Option(x || 'Alle Jahre', x))); $('jahr').value = jahre.includes(j) ? j : '';
+    $('kats').replaceChildren(...['', ...K.KATEGORIEN].map(x => { const b = el('button', x || 'Alles'); b.type = 'button'; b.setAttribute('aria-pressed', x === kat); b.onclick = () => { kat = x; const s = $('kats').scrollLeft; zeichne(); $('kats').scrollLeft = s; }; return b; }));
+    let n = 0; const filtert = !!($('q').value.trim() || kat || $('fehlt').checked);
+    const bloecke = daten.videos.filter(v => !$('jahr').value || v.datum.startsWith($('jahr').value)).map(v => {
+      const alle = sicht(v), l = alle.filter(k => (!kat || k.kat.includes(kat)) && (!$('fehlt').checked || K.titelFehlt(k)) && K.passt($('q').value, v, k));
+      if (!l.length && filtert) return null;
+      n += l.length;
+      const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
+      t.append(el('h2', tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
+      if (verwaltet()) { const x = el('button', 'Entfernen', 'gefahr'); x.type = 'button'; x.onclick = () => entferne(v); kopfz.append(x); }
+      for (const k of l) {
+        const i = alle.findIndex(x => x.id === k.id), ende = alle[i + 1] ? alle[i + 1].t : v.dauer, li = el('li', null, 'kapitel'), a = el('a'), d = el('div'), z = el('time', K.zeit(k.t));
+        setzeLink(a, v.id, k.t);
+        d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
+        const info = [k.titel ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
+        if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu'));
+        a.append(z, d); const e = el('button', 'Ändern'); e.type = 'button'; e.setAttribute('aria-label', 'Ändern: ' + (k.titel || k.art)); e.onclick = () => oeffneKapitel(v, k);
+        li.append(a, e); ul.append(li);
+      }
+      const m = el('button', 'Eintrag ergänzen', 'mehr'); m.type = 'button'; m.onclick = () => oeffneKapitel(v, null);
+      b.append(kopfz, ul, m); return b;
+    }).filter(Boolean);
+    if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder einen anderen Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „Hinzufügen“.' : ''));
+    $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
+    sendeleiste();
+  }
+
+  // ---------- Eintrag ändern oder vorschlagen ----------
+  $('iKat').append(...K.KATEGORIEN.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'kat' + i; c.value = x; l.append(c, x); return l; }));
+  function oeffneKapitel(v, k) {
+    offen = { video: v.id, id: k ? k.id : 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), neu: !k };
+    $('kTitel').textContent = k ? 'Eintrag ändern' : 'Eintrag ergänzen'; $('kVideo').textContent = tag(v.datum);
+    $('iTitel').value = k ? k.titel : ''; $('iArt').value = k ? k.art : ''; $('iZeit').value = k ? K.zeit(k.t) : ''; $('iNotiz').value = k ? k.notiz : ''; $('iWorte').value = ''; websuche();
+    $('iKat').querySelectorAll('input').forEach(c => c.checked = !!k && k.kat.includes(c.value));
+    $('bekannt').replaceChildren(...[...new Set(daten.videos.flatMap(x => x.kapitel).filter(x => x.titel && x.kat.includes('Lieder')).map(x => x.titel))].sort().map(x => new Option(x)));
+    $('finden').open = !!k && K.titelFehlt(k); $('kFehler').textContent = '';
+    $('kSpeichern').textContent = verwaltet() ? 'Speichern' : 'Änderung vorschlagen'; $('kLoeschen').hidden = !verwaltet() || !k;
+    $('dKapitel').showModal();
+  }
+  const websuche = () => { $('websuche').href = 'https://www.google.com/search?q=' + encodeURIComponent('"' + $('iWorte').value.trim().replace(/"/g, '') + '" Liedtext christlich'); };
+  $('iWorte').oninput = websuche; $('websuche').onclick = e => { if (!$('iWorte').value.trim()) { e.preventDefault(); $('iWorte').focus(); } };
+  const setzeKapitel = l => d => { for (const s of l) { const v = d.videos.find(x => x.id === s.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== s.kapitel.id).concat(s.kapitel); } return d; };
+  async function mach(knopf, feld, arbeit) {
+    if (beschaeftigt) return; beschaeftigt = true; $(knopf).disabled = true; $(feld).textContent = '';
+    try { await arbeit(); } catch (e) { $(feld).textContent = e.message; } finally { beschaeftigt = false; $(knopf).disabled = false; }
+  }
+  $('fKapitel').onsubmit = e => { e.preventDefault(); mach('kSpeichern', 'kFehler', async () => {
+    const t = K.sekunden($('iZeit').value.trim()), art = $('iArt').value.trim(), titel = $('iTitel').value.trim();
+    if (t === null) throw fehler('Bitte den Beginn als 7:30 oder 1:33:12 eintragen.');
+    if (!art && !titel) throw fehler('Bitte einen Titel oder eine Bezeichnung eintragen.');
+    let kats = [...$('iKat').querySelectorAll('input:checked')].map(c => c.value); if (!kats.length) kats = K.kategorien(art);
+    const s = K.sauberVorschlaege([{ video: offen.video, kapitel: { id: offen.id, t, art, titel, kat: kats, notiz: $('iNotiz').value } }]);
+    if (verwaltet()) await speichere(setzeKapitel(s));
+    else { vorschlaege = vorschlaege.filter(x => x.video !== offen.video || x.kapitel.id !== offen.id).concat(s); merke(); zeichne(); }
+    $('dKapitel').close();
+  }); };
+  $('kLoeschen').onclick = () => { if (confirm('Diesen Eintrag für alle löschen?')) mach('kLoeschen', 'kFehler', async () => { await speichere(d => { const v = d.videos.find(x => x.id === offen.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== offen.id); return d; }); $('dKapitel').close(); }); };
+  async function entferne(v) { if (!confirm('Aufnahme vom ' + tag(v.datum) + ' für alle entfernen? Auch deine Ergänzungen gehen verloren.')) return; try { await speichere(d => { d.videos = d.videos.filter(x => x.id !== v.id); return d; }); melde('Aufnahme entfernt.'); } catch (e) { melde(e.message); } }
+
+  // ---------- Vorschläge ----------
+  const merke = () => schreib('vorschlaege', vorschlaege.length ? JSON.stringify(vorschlaege) : '');
+  function raeumeVorschlaege() { // übernommene verschwinden von selbst
+    vorschlaege = vorschlaege.filter(s => { const v = daten.videos.find(x => x.id === s.video), k = v && v.kapitel.find(x => x.id === s.kapitel.id); return v && JSON.stringify(k) !== JSON.stringify(s.kapitel); }); merke();
+  }
+  let zaehler = 0;
+  async function sendeleiste() {
+    const n = vorschlaege.length, zeig = n > 0 && !verwaltet() && !!lies('code'), meine = ++zaehler;
+    $('sendeleiste').hidden = !zeig; document.body.classList.toggle('sammelt', zeig); if (!zeig) return;
+    $('sendeText').textContent = n === 1 ? '1 Vorschlag' : n + ' Vorschläge';
+    const link = heim() + '#v=' + await K.verschluessle(vorschlaege, lies('code'));
+    if (meine === zaehler) $('senden').href = 'https://wa.me/?text=' + encodeURIComponent('Vorschläge für KKH Aufnahmen (' + n + '): ' + link);
+  }
+  $('verwerfen').onclick = () => { if (confirm('Alle eigenen Vorschläge verwerfen?')) { vorschlaege = []; merke(); zeichne(); } };
+  function zeigeEingang() {
+    if (!eingang) return;
+    if (!verwaltet()) { melde('Dieser Link enthält Vorschläge. Übernehmen kann sie nur, wer die App verwaltet.'); eingang = null; return; }
+    const bekannte = eingang.filter(s => daten.videos.some(v => v.id === s.video));
+    const was = k => k ? [K.zeit(k.t), k.art, k.titel, k.kat.join(' + '), k.notiz].filter(Boolean).join(' | ') : '';
+    $('vListe').replaceChildren(...bekannte.map((s, i) => {
+      const v = daten.videos.find(x => x.id === s.video), alt = v.kapitel.find(k => k.id === s.kapitel.id), d = el('div', null, 'vor'), l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.checked = true; c.dataset.i = i; l.append(c, tag(v.datum)); d.append(l);
+      const p = el('p', 'Bisher: '); p.append(alt ? el('del', was(alt)) : 'kein Eintrag'); const q = el('p', 'Neu: '); q.append(el('strong', was(s.kapitel))); d.append(p, q); return d;
+    }));
+    if (!bekannte.length) $('vListe').append(el('p', 'Diese Vorschläge gehören zu keiner vorhandenen Aufnahme.'));
+    eingang = bekannte; $('vJa').hidden = !bekannte.length; $('vFehler').textContent = ''; $('dVorschlag').showModal();
+  }
+  $('vJa').onclick = () => mach('vJa', 'vFehler', async () => { const l = [...$('vListe').querySelectorAll('input:checked')].map(c => eingang[+c.dataset.i]); if (l.length) await speichere(setzeKapitel(l)); eingang = null; $('dVorschlag').close(); melde(l.length ? 'Übernommen: ' + l.length : ''); });
+
+  // ---------- Hinzufügen ----------
+  function zeigeOhne() {
+    $('ohne').replaceChildren(); if (!daten.ohne.length) return;
+    $('ohne').append(el('h3', 'Übersprungen, weil ohne Kapitel'), ...daten.ohne.map(v => el('p', [v.titel || v.id, v.titel.includes('20') ? '' : v.datum].filter(Boolean).join(', '), 'leise')));
+    if (lies('yt')) { const b = el('button', 'Erneut prüfen'); b.type = 'button'; b.onclick = () => { $('nLinks').value = daten.ohne.map(v => K.ytLink(v.id)).join('\n'); $('fNeu').requestSubmit(); }; $('ohne').append(b); }
+  }
+  const handModus = () => { $('nHand').hidden = !!lies('yt') || K.videoIds($('nLinks').value).length !== 1; };
+  $('zuNeu').onclick = () => { $('fNeu').reset(); $('nFehler').textContent = ''; handModus(); zeigeOhne(); $('dNeu').showModal(); };
+  $('nLinks').oninput = handModus;
+  $('nDatei').onchange = async () => { const f = $('nDatei').files[0]; if (!f || /\.json$/i.test(f.name)) return; const ids = K.videoIds(await f.text()); $('nLinks').value = ids.map(i => K.ytLink(i)).join('\n'); $('nFehler').textContent = ids.length ? '' : 'In dieser Datei sind keine YouTube-Links.'; $('nDatei').value = ''; handModus(); };
+  $('fNeu').onsubmit = e => { e.preventDefault(); mach('nLos', 'nFehler', async () => {
+    const f = $('nDatei').files[0]; let neue;
+    if (f) { const d = json(await f.text()); if (!d) throw fehler('Diese Datei ist keine Startliste.'); const s = K.sauberDaten(d); neue = [...s.videos, ...s.ohne.map(v => ({ ...v, kapitel: [] }))]; }
+    else {
+      const alle = K.videoIds($('nLinks').value), ids = alle.filter(i => !daten.videos.some(v => v.id === i));
+      if (!alle.length) throw fehler('Bitte einen YouTube-Link einfügen.');
+      if (!ids.length) throw fehler('Schon vorhanden.');
+      if (lies('yt')) { neue = await vonYoutube(ids); if (!neue.length) throw fehler('YouTube kennt diese Links nicht. Vielleicht ist das Video privat oder gelöscht.'); }
+      else if (ids.length > 1) throw fehler('Mehrere Links auf einmal gehen nur mit YouTube-Schlüssel.');
+      else { const titel = $('nName').value.trim(), text = $('nText').value; if (!titel || !text.trim()) throw fehler('Bitte Titel und Beschreibung einfügen.'); neue = [{ id: ids[0], titel, datum: K.datumAus(titel), dauer: 0, kapitel: K.kapitelAus(text) }]; if (!neue[0].datum) throw fehler('Im Titel fehlt das Datum, zum Beispiel 20.12.2026.'); }
+      neue.fehlt = ids.length - neue.length;
+    }
+    const da = new Set(daten.videos.map(v => v.id)), mit = neue.filter(v => v.kapitel.length && !da.has(v.id)).length, ohne = neue.filter(v => !v.kapitel.length).length;
+    await speichere(fuegeEin(neue)); $('fNeu').reset(); handModus(); zeigeOhne();
+    const text = ['Hinzugefügt: ' + mit, ohne ? 'ohne Kapitel übersprungen: ' + ohne : '', neue.fehlt ? 'bei YouTube nicht gefunden: ' + neue.fehlt : ''].filter(Boolean).join(', ') + '.';
+    melde(text); if (!ohne && !neue.fehlt) $('dNeu').close(); else $('nFehler').textContent = text;
+  }); };
+
+  // ---------- Einstellungen ----------
+  const einladung = () => heim() + '#e=' + lies('code');
+  function zeigeEinst() {
+    $('eOeffnen').value = lies('oeffnen') || 'auto'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
+    $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
+    $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt'); $('verwalten').open = verwaltet();
+  }
+  $('zuEinst').onclick = () => { zeigeEinst(); $('dEinst').showModal(); };
+  $('fEinst').onsubmit = e => { e.preventDefault(); mach('eSpeichern', 'eFehler', async () => {
+    const w = $('eOeffnen').value, c = $('eCode').value.trim().replace(/^.*#e=/, '');
+    if (c && !K.codeGueltig(c)) throw fehler('Der Zugangscode ist unvollständig.');
+    if (w === 'auto' && lies('oeffnen')) schreib('ohneBrave', ''); // neu versuchen
+    schreib('oeffnen', w === 'auto' ? '' : w); if (c) schreib('code', c);
+    for (const [f, n] of [['ePat', 'pat'], ['eYt', 'yt']]) if ($(f).value.trim() && !schreib(n, $(f).value.trim())) throw fehler('Dieser Browser erlaubt kein Speichern.');
+    if ($('ePat').value.trim() || c) { if (verwaltet()) { const s = await holeStand(); if (!s.sha && !lies('code')) await speichere(d => d); } }
+    zeigeEinst(); $('dEinst').close(); await lade();
+  }); };
+  $('kopieren').onclick = async () => { try { await navigator.clipboard.writeText(einladung()); $('kopieren').textContent = 'Kopiert'; } catch (e) { prompt('Einladungslink:', einladung()); } setTimeout(() => { $('kopieren').textContent = 'Einladungslink kopieren'; }, 2500); };
+  $('neuerCode').onclick = () => { if (confirm('Alle brauchen danach einen neuen Einladungslink. Fortfahren?')) mach('neuerCode', 'eFehler', async () => { await speichere(d => d, K.neuerCode()); zeigeEinst(); $('eFehler').textContent = 'Neuer Code gilt. Verschicke jetzt den neuen Einladungslink.'; }); };
+  $('abmelden').onclick = () => { if (confirm('GitHub- und YouTube-Schlüssel von diesem Gerät löschen? Lesen geht weiter.')) { schreib('pat', ''); schreib('yt', ''); zeigeEinst(); zeichne(); } };
+
+  // ---------- Start ----------
+  async function anker() {
+    const h = location.hash; if (!h) return; const e = /^#e=([\w-]{43})$/.exec(h), v = /^#v=([\w.-]+)$/.exec(h), o = /^#o=([\w-]{11})\.(\d{1,6})$/.exec(h);
+    history.replaceState(null, '', location.pathname); // Code nicht in der Adresse stehen lassen
+    if (e) { if (verwaltet() && lies('code') && lies('code') !== e[1]) melde('Dieser Einladungslink passt nicht zu deinem Zugang und wurde ignoriert.'); else { schreib('code', e[1]); return true; } }
+    if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
+    if (o) { schreib('ohneBrave', '1'); $('oYt').href = K.intent(o[1], +o[2], 'com.google.android.youtube', K.ytLink(o[1], +o[2])); $('oWeb').href = K.ytLink(o[1], +o[2]); zeichne(); $('dOeffnen').showModal(); }
+  }
+  addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu) await lade(); zeigeEingang(); });
+  document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
+  $('q').oninput = $('jahr').onchange = $('fehlt').onchange = zeichne;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !beschaeftigt && !document.querySelector('dialog[open]')) lade(); });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  (async () => { await anker(); await lade(); zeigeEingang(); })();
+})();
