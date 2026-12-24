@@ -10,7 +10,7 @@ const Spieler = (() => {
   }
   function zeige() {
     const s = liste[nr]; $('sTitel').textContent = s.titel; $('sInfo').textContent = (nr + 1) + ' von ' + liste.length + (s.info ? ', ' + s.info : '');
-    $('sPause').textContent = laeuft ? 'Pause' : 'Weiter'; $('sVor').disabled = nr === 0; $('sNach').disabled = nr >= liste.length - 1;
+    $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sNach').disabled = nr >= liste.length - 1;
   }
   function starte(n) {
     nr = n; dran = false; spielt = false; $('sZeit').textContent = ''; const s = liste[nr];
