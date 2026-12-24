@@ -121,6 +121,7 @@
   }
 
   // ---------- Anzeige ----------
+  if (verwaltet()) vorschlaege = []; // Verwalter speichern direkt
   const mitVorschlag = (v, k) => { const x = vorschlaege.find(s => s.video === v.id && s.kapitel.id === k.id); return x ? { ...x.kapitel, vor: true } : k; };
   function sicht(v) {
     const l = v.kapitel.map(k => mitVorschlag(v, k));
@@ -130,7 +131,7 @@
   const tag = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Ohne Datum';
   // Eintrag für den Player; Ende = Beginn des nächsten Kapitels
   function stueck(v, k, alle) { const n = alle[alle.findIndex(x => x.id === k.id) + 1], e = n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, t = k.von && (!e || k.von < e) ? k.von : k.t;
-    return { video: v.id, kid: k.id, anfang: k.t, t, ende: k.bis > t && (!e || k.bis < e) ? k.bis : e, titel: k.titel || k.art || 'Ohne Titel', info: v.datum.split('-').reverse().join('.') }; }
+    return { video: v.id, kid: k.id, t, ende: k.bis > t && (!e || k.bis < e) ? k.bis : e, titel: k.titel || k.art || 'Ohne Titel', info: v.datum.split('-').reverse().join('.') }; }
   let gefunden = [];
   function symbol(pfad, klasse) { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (klasse) s.setAttribute('class', klasse); p.setAttribute('d', pfad); s.append(p); return s; }
   // Drei Punkte: öffnet ein Menü. eintraege() liefert [Text, Aktion, Klasse] oder [Link]
@@ -181,8 +182,8 @@
         const i = alle.findIndex(x => x.id === k.id), ende = alle[i + 1] ? alle[i + 1].t : v.dauer, li = el('li', null, 'kapitel'), a = el('a'), d = el('div'), z = el('time', K.zeit(k.t));
         setzeLink(a, v.id, k.von || k.t);
         d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
-        const info = [k.titel ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.von || k.bis ? 'Beginn/Ende markiert' : '', k.notiz].filter(Boolean).join(', ');
-        if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', verwaltet() ? ' ungespeichert' : ' vorgeschlagen', 'neu'));
+        const info = [k.titel ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
+        if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu'));
         a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe');
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
@@ -224,12 +225,11 @@
     if (t === null) throw fehler('Bitte den Beginn als 7:30 oder 1:33:12 eintragen.');
     if (!art && !titel) throw fehler('Bitte einen Titel oder eine Bezeichnung eintragen.');
     const s = K.sauberVorschlaege([{ video: offen.video, kapitel: { id: offen.id, t, art, titel, kat: $('iKat').value || K.kategorie(art), notiz: $('iNotiz').value, von: offen.von, bis: offen.bis } }]);
-    if (verwaltet()) { await speichere(setzeKapitel(s)); ohneVorschlag(offen.video, offen.id); } else { ohneVorschlag(offen.video, offen.id); vorschlaege = vorschlaege.concat(s); }
-    merke(); zeichne();
+    if (verwaltet()) await speichere(setzeKapitel(s));
+    else { vorschlaege = vorschlaege.filter(x => x.video !== offen.video || x.kapitel.id !== offen.id).concat(s); merke(); zeichne(); }
     $('dKapitel').close();
   }); };
-  const ohneVorschlag = (video, id) => { vorschlaege = vorschlaege.filter(x => x.video !== video || x.kapitel.id !== id); };
-  $('kLoeschen').onclick = () => { if (confirm('Diesen Eintrag für alle löschen?')) mach('kLoeschen', 'kFehler', async () => { await speichere(d => { const v = d.videos.find(x => x.id === offen.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== offen.id); return d; }); ohneVorschlag(offen.video, offen.id); merke(); zeichne(); $('dKapitel').close(); }); };
+  $('kLoeschen').onclick = () => { if (confirm('Diesen Eintrag für alle löschen?')) mach('kLoeschen', 'kFehler', async () => { await speichere(d => { const v = d.videos.find(x => x.id === offen.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== offen.id); return d; }); $('dKapitel').close(); }); };
   async function entferne(v) { if (!confirm('Aufnahme vom ' + tag(v.datum) + ' für alle entfernen? Auch deine Ergänzungen gehen verloren.')) return; try { await speichere(d => { d.videos = d.videos.filter(x => x.id !== v.id); return d; }); melde('Aufnahme entfernt.'); } catch (e) { melde(e.message); } }
 
   // ---------- Playlists (nur auf diesem Gerät) ----------
@@ -284,44 +284,18 @@
   }
   let zaehler = 0;
   async function sendeleiste() {
-    const n = vorschlaege.length, verw = verwaltet(), zeig = n > 0 && !!lies('code'), meine = ++zaehler;
+    const n = vorschlaege.length, zeig = n > 0 && !verwaltet() && !!lies('code'), meine = ++zaehler;
     $('sendeleiste').hidden = !zeig; document.body.classList.toggle('sammelt', zeig); if (!zeig) return;
-    $('senden').hidden = verw; $('alleSpeichern').hidden = !verw; $('sendeText').textContent = verw ? (n === 1 ? '1 Änderung' : n + ' Änderungen') : n === 1 ? '1 Vorschlag' : n + ' Vorschläge'; if (verw) return;
+    $('sendeText').textContent = n === 1 ? '1 Vorschlag' : n + ' Vorschläge';
     const link = heim() + '#v=' + await K.verschluessle(vorschlaege, lies('code'));
     if (meine === zaehler) $('senden').href = 'https://wa.me/?text=' + encodeURIComponent('Vorschläge für KKH Aufnahmen (' + n + '): ' + link);
   }
-  $('verwerfen').onclick = () => { if (confirm(verwaltet() ? 'Alle ungespeicherten Änderungen verwerfen?' : 'Alle eigenen Vorschläge verwerfen?')) { vorschlaege = []; merke(); neuGezeichnet(); } };
-  $('alleSpeichern').onclick = () => mach('alleSpeichern', 'meldung', async () => { const l = vorschlaege; try { await speichere(setzeKapitel(l)); vorschlaege = vorschlaege.filter(s => !l.includes(s)); merke(); zeichne(); melde('Für alle gespeichert.'); } catch (e) { melde(e.message); } });
-
-  // ---------- Beginn und Ende beim Hören markieren ----------
-  // Markierungen sammeln sich wie Vorschläge auf dem Gerät und wirken hier sofort; gespeichert wird gebündelt.
-  function neuGezeichnet() {
-    zeichne(); if (!$('dListen').hidden) zeigeListen();
-    for (const v of daten.videos) { const alle = sicht(v); for (const k of alle) if (K.istMusik(k) || k.von || k.bis) Spieler.setze(stueck(v, k, alle)); }
-  }
-  const imPlayer = () => { const j = Spieler.aktuell(), v = j && daten.videos.find(x => x.id === j.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === j.kid); return k ? { v, k, alle } : null; };
-  function zeigeSchnitt() {
-    if ($('schnitt').hidden) return; const p = imPlayer(), k = p && p.k;
-    $('cStand').textContent = !k ? 'Starte zuerst ein Lied.' : k.von || k.bis ? [k.von ? 'Beginnt nach ' + K.zeit(k.von - k.t) : '', k.bis ? 'endet nach ' + K.zeit(k.bis - k.t) : ''].filter(Boolean).join(', ') : 'Tippe, sobald es beginnt und sobald es endet.';
-    $('cWeg').hidden = !k || !(k.von || k.bis); for (const x of ['cVon', 'cBis', 'cVor', 'cZurueck']) $(x).disabled = !k;
-  }
-  function markiere(was) {
-    const p = imPlayer(), j = Spieler.jetzt(); if (!p || (was && !j)) return; melde(''); const k = { ...p.k };
-    if (!was) { delete k.von; delete k.bis; }
-    if (was === 'von') { k.von = Math.max(k.t, Math.floor(j.zeit) - 2); if (k.bis <= k.von) delete k.bis; } // Reaktionszeit
-    if (was === 'bis') { k.bis = Math.ceil(j.zeit) + 1; if (k.bis <= (k.von || k.t) + 5) return melde('Das Ende liegt zu nah am Beginn.'); }
-    ohneVorschlag(p.v.id, k.id); vorschlaege = vorschlaege.concat(K.sauberVorschlaege([{ video: p.v.id, kapitel: k }])); raeumeVorschlaege(); zeichne(); if (!$('dListen').hidden) zeigeListen();
-    const alle = sicht(p.v); Spieler.setze(stueck(p.v, alle.find(x => x.id === k.id), alle)); zeigeSchnitt();
-  }
-  $('cVon').onclick = () => markiere('von'); $('cBis').onclick = () => markiere('bis'); $('cWeg').onclick = () => markiere('');
-  $('cZurueck').onclick = () => Spieler.springe(-10); $('cVor').onclick = () => Spieler.springe(10);
-  $('sSchere').onclick = () => { $('schnitt').hidden = !$('schnitt').hidden; $('sSchere').setAttribute('aria-expanded', !$('schnitt').hidden); zeigeSchnitt(); };
-  document.addEventListener('spieler', () => setTimeout(zeigeSchnitt));
+  $('verwerfen').onclick = () => { if (confirm('Alle eigenen Vorschläge verwerfen?')) { vorschlaege = []; merke(); zeichne(); } };
   function zeigeEingang() {
     if (!eingang) return;
     if (!verwaltet()) { melde('Dieser Link enthält Vorschläge. Übernehmen kann sie nur, wer die App verwaltet.'); eingang = null; return; }
     const bekannte = eingang.filter(s => daten.videos.some(v => v.id === s.video));
-    const was = k => k ? [K.zeit(k.t), k.art, k.titel, k.kat, k.von && 'beginnt ' + K.zeit(k.von), k.bis && 'endet ' + K.zeit(k.bis), k.notiz].filter(Boolean).join(' | ') : '';
+    const was = k => k ? [K.zeit(k.t), k.art, k.titel, k.kat, k.notiz].filter(Boolean).join(' | ') : '';
     $('vListe').replaceChildren(...bekannte.map((s, i) => {
       const v = daten.videos.find(x => x.id === s.video), alt = v.kapitel.find(k => k.id === s.kapitel.id), d = el('div', null, 'vor'), l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.checked = true; c.dataset.i = i; l.append(c, tag(v.datum)); d.append(l);
       const p = el('p', 'Bisher: '); p.append(alt ? el('del', was(alt)) : 'kein Eintrag'); const q = el('p', 'Neu: '); q.append(el('strong', was(s.kapitel))); d.append(p, q); return d;
