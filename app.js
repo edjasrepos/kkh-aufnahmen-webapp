@@ -14,7 +14,7 @@
   let zeigen = SEITE, daten = LEER(), offen = null, eingang = null, beschaeftigt = false;
   let vorschlaege = []; try { vorschlaege = K.sauberVorschlaege(JSON.parse(lies('vorschlaege') || '[]')); } catch (e) { /* leer lassen */ }
   // abgewählte Inhalte; Gemeinsamer Gesang ist anfangs ausgeblendet
-  let aus = [K.GESANG]; try { const x = JSON.parse(localStorage.getItem('kkh:aus')); if (Array.isArray(x)) aus = x.filter(k => K.KATEGORIEN.includes(k)); } catch (e) { /* Vorgabe */ }
+  let aus = [K.GESANG]; try { const x = JSON.parse(localStorage.getItem('kkh:aus')); if (Array.isArray(x)) aus = x.filter(k => K.KATEGORIEN.includes(k)); if (aus.includes('Sonstiges') && !aus.includes('Gedicht') && !lies('gedicht')) aus.push('Gedicht'); } catch (e) { /* Vorgabe */ }
   const melde = t => { $('meldung').textContent = t || ''; $('meldung').hidden = !t; };
 
   // ---------- Netz ----------
@@ -110,6 +110,21 @@
     return d;
   };
 
+  // ---------- Zeitfilter ----------
+  const kurz = d => d.split('-').reverse().join('.');
+  let zStand = '';
+  function fuelleZeit() { // nur Tage, Monate und Jahre anbieten, zu denen es Aufnahmen gibt
+    const tage = [...new Set(daten.videos.map(v => v.datum).filter(Boolean))].sort().reverse(); if (zStand === tage.join()) return; zStand = tage.join();
+    const am = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', o), setze = (id, n, name) => { const alt = $(id).value, l = [...new Set(tage.map(d => d.slice(0, n)))]; $(id).replaceChildren(...l.map(x => new Option(name(x), x))); if (l.includes(alt)) $(id).value = alt; };
+    setze('zJahr', 4, x => x); setze('zMonat', 7, x => am(x + '-01', { month: 'long', year: 'numeric' })); setze('zTag', 10, x => am(x, { weekday: 'short' }) + ' ' + kurz(x));
+  }
+  function zeitraum() { // [ab, bis, Text]; Vergleich als ISO-Text, ~ steht hinter allen Ziffern
+    const art = document.querySelector('[name=zArt]:checked').value, feld = { jahr: 'zJahr', monat: 'zMonat', tag: 'zTag' }[art];
+    if (feld) { const x = $(feld).value; return x ? [x, x + '~', $(feld).selectedOptions[0].text] : ['', '', 'alle']; }
+    let a = $('zVon').value, b = $('zBis').value; if (art !== 'raum' || (!a && !b)) return ['', '', 'alle']; if (a && b && a > b) [a, b] = [b, a];
+    return [a, b, a && b ? (a === b ? kurz(a) : kurz(a) + ' bis ' + kurz(b)) : a ? 'ab ' + kurz(a) : 'bis ' + kurz(b)];
+  }
+
   // ---------- Öffnen ----------
   const android = /Android/i.test(navigator.userAgent);
   const heim = () => location.origin + location.pathname;
@@ -169,15 +184,15 @@
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
   function zeichne() {
     gefunden = [];
-    const zugang = !!lies('code') || verwaltet(), jahre = [...new Set(daten.videos.map(v => v.datum.slice(0, 4)).filter(Boolean))].sort().reverse(), j = $('jahr').value;
+    const zugang = !!lies('code') || verwaltet();
     $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
-    $('jahr').replaceChildren(...['', ...jahre].map(x => new Option(x || 'Alle Jahre', x))); $('jahr').value = jahre.includes(j) ? j : '';
+    fuelleZeit(); const [ab, bis, ztext] = zeitraum(); $('zText').textContent = 'Zeit: ' + ztext;
     if (!$('kats').children.length) $('kats').append(...K.KATEGORIEN.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'f' + i; c.value = x; c.onchange = () => setzeAus(c.checked ? aus.filter(y => y !== x) : [...aus, x]); l.append(c, el('span'), el('small', '', 'leise')); return l; }));
     const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1;
     for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = x; l.children[2].textContent = zahl[x] || 0; }
     $('fText').textContent = aus.length ? 'Inhalte: ' + (K.KATEGORIEN.length - aus.length) + ' von ' + K.KATEGORIEN.length : 'Inhalte: alle';
     let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked);
-    const bloecke = daten.videos.filter(v => !$('jahr').value || v.datum.startsWith($('jahr').value)).map(v => {
+    const bloecke = daten.videos.filter(v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis))).map(v => {
       const alle = sicht(v), l = alle.filter(k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && K.passt($('q').value, v, k));
       if (!l.length && (filtert || alle.length)) return null;
       n += l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
@@ -199,7 +214,7 @@
       }
       b.append(kopfz, ul); return b;
     }).filter(Boolean);
-    if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
+    if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ und „Zeit“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').setAttribute('aria-label', zahlLieder(gefunden.length) + ' abspielen'); Spieler.bereit(gefunden);
@@ -378,16 +393,18 @@
     if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
     if (o) waehle(o[1], +o[2], 'Brave wurde nicht gefunden.');
   }
-  const setzeAus = l => { aus = l; schreib('aus', JSON.stringify(aus)); zeigen = SEITE; zeichne(); };
+  const setzeAus = l => { aus = l; schreib('gedicht', '1'); schreib('aus', JSON.stringify(aus)); zeigen = SEITE; zeichne(); };
   $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...K.KATEGORIEN]); $('fLieder').onclick = () => setzeAus(K.KATEGORIEN.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
-  document.addEventListener('click', e => { if (!e.target.closest('#filter')) $('filter').open = false; });
+  document.addEventListener('click', e => { for (const d of document.querySelectorAll('.klapp[open]')) if (!d.contains(e.target)) d.open = false; });
   // Filterfenster endet immer über dem Player und scrollt in sich
-  const passeFilter = () => { if ($('filter').open) $('fFeld').style.maxHeight = Math.max(120, $('unten').getBoundingClientRect().top - $('fFeld').getBoundingClientRect().top - 8) + 'px'; };
-  $('filter').addEventListener('toggle', passeFilter); addEventListener('scroll', passeFilter, { passive: true }); addEventListener('resize', passeFilter);
+  const passeFilter = () => { for (const f of document.querySelectorAll('.klapp[open] .klappfeld')) f.style.maxHeight = Math.max(120, $('unten').getBoundingClientRect().top - f.getBoundingClientRect().top - 8) + 'px'; };
+  document.querySelectorAll('.klapp').forEach(d => d.addEventListener('toggle', passeFilter)); addEventListener('scroll', passeFilter, { passive: true }); addEventListener('resize', passeFilter);
   new ResizeObserver(() => { document.body.style.setProperty('--unten', $('unten').offsetHeight + 'px'); passeFilter(); }).observe($('unten'));
   addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu) await lade(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
-  $('q').oninput = $('jahr').onchange = $('fehlt').onchange = () => { zeigen = SEITE; zeichne(); };
+  $('q').oninput = $('fehlt').onchange = () => { zeigen = SEITE; zeichne(); };
+  // eine Auswahl oder ein Datum anfassen wählt die passende Zeile gleich mit
+  $('zeit').addEventListener('change', e => { const art = e.target.dataset.art; if (art) document.querySelector('[name=zArt][value=' + art + ']').checked = true; zeigen = SEITE; zeichne(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !beschaeftigt && !document.querySelector('dialog[open]')) lade(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   (async () => { await anker(); await lade(); zeigeEingang(); })();

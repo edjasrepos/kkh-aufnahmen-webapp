@@ -1,7 +1,7 @@
 // Reine Logik ohne Oberfläche: Links, Kapitel, Kategorien, Suche, Verschlüsselung. Läuft im Browser und in Node (Tests).
 'use strict';
 (function (ziel) {
-  const KATEGORIEN = ['Chorlied', 'Gruppenlied', 'Kinder', 'Orchester', 'Weitere Lieder', 'Gemeinsamer Gesang', 'Predigt', 'Psalm/Lesung', 'Gebet', 'Sonstiges'];
+  const KATEGORIEN = ['Chorlied', 'Gruppenlied', 'Kinder', 'Orchester', 'Weitere Lieder', 'Gemeinsamer Gesang', 'Predigt', 'Psalm/Lesung', 'Gebet', 'Gedicht', 'Sonstiges'];
   const MUSIK = KATEGORIEN.slice(0, 6), GESANG = 'Gemeinsamer Gesang';
   const ID = /^[\w-]{11}$/;
 
@@ -32,7 +32,8 @@
     const a = art.toLowerCase(), chor = /chor(?!al)/.test(a), lied = chor || /lied|gesang|singen|hymne|choral|solo|duett/.test(a);
     if (/predigt|andacht|botschaft/.test(a)) return 'Predigt';
     if (lied && /gemeinsam|gemeinde/.test(a)) return 'Gemeinsamer Gesang';
-    if (!lied && /gedicht|einsegnung/.test(a)) return 'Sonstiges'; // kein Lied, soll nicht in der Musik laufen
+    if (!lied && /gedicht/.test(a)) return 'Gedicht'; // auch von Kindern: kein Lied, soll nicht in der Musik laufen
+    if (!lied && /einsegnung/.test(a)) return 'Sonstiges';
     if (/kinder|jungschar|sonntagsschul/.test(a)) return 'Kinder';
     if (/orchester|bläser|posaune|instrumental|musikstück/.test(a)) return 'Orchester';
     if (chor) return 'Chorlied';
@@ -92,6 +93,7 @@
   function sauberKapitel(k) {
     if (!k || typeof k.id !== 'string' || !/^[\w-]{1,40}$/.test(k.id) || !Number.isInteger(k.t) || k.t < 0 || k.t > 359999) return null;
     let art = text(k.art, 100), titel = text(k.titel, 200), kat = KATEGORIEN.includes(k.kat) ? k.kat : kategorie(art);
+    if (kat === 'Sonstiges' && kategorie(art) === 'Gedicht') kat = 'Gedicht'; // vor Einführung dieser Kategorie gespeichert
     const q = !titel && ausAnfuehrung(art); // auch bei schon gespeicherten Einträgen; eine selbst gewählte Kategorie bleibt
     if (q) { if (kat === kategorie(art)) kat = kategorie(q.art); art = q.art; titel = q.titel; }
     const r = { id: k.id, t: k.t, art, titel, kat, notiz: text(k.notiz, 500) };
