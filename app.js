@@ -381,7 +381,10 @@
   const setzeAus = l => { aus = l; schreib('aus', JSON.stringify(aus)); zeigen = SEITE; zeichne(); };
   $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...K.KATEGORIEN]); $('fLieder').onclick = () => setzeAus(K.KATEGORIEN.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
   document.addEventListener('click', e => { if (!e.target.closest('#filter')) $('filter').open = false; });
-  new ResizeObserver(() => document.body.style.setProperty('--unten', $('unten').offsetHeight + 'px')).observe($('unten'));
+  // Filterfenster endet immer über dem Player und scrollt in sich
+  const passeFilter = () => { if ($('filter').open) $('fFeld').style.maxHeight = Math.max(120, $('unten').getBoundingClientRect().top - $('fFeld').getBoundingClientRect().top - 8) + 'px'; };
+  $('filter').addEventListener('toggle', passeFilter); addEventListener('scroll', passeFilter, { passive: true }); addEventListener('resize', passeFilter);
+  new ResizeObserver(() => { document.body.style.setProperty('--unten', $('unten').offsetHeight + 'px'); passeFilter(); }).observe($('unten'));
   addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu) await lade(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
   $('q').oninput = $('jahr').onchange = $('fehlt').onchange = () => { zeigen = SEITE; zeichne(); };
