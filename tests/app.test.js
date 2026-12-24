@@ -10,7 +10,7 @@ const bilder = process.env.BILDER;
   // Nachgebildeter YouTube-Player, 1000-mal so schnell. Wie das Original beachtet er keine Endzeit; „spielt“ meldet er absichtlich nie.
   // STUMMVIDEO1 meldet dagegen nur einmal die Zeit und danach nur noch „spielt“.
   const PLAYER = `<script>let q=new URLSearchParams(location.search),v=location.pathname.slice(7),t=+q.get('start'),z=1,ok=0,einmal=0;const m=o=>parent.postMessage(JSON.stringify(o),'*'),i=o=>m({event:'infoDelivery',info:o});
-    addEventListener('message',x=>{const d=JSON.parse(x.data);if(d.event==='listening'&&!ok){ok=1;m({event:'onReady'})}if(d.func==='loadVideoById'){i({currentTime:t,playerState:3});({videoId:v,startSeconds:t}=d.args[0]);z=1;einmal=0;m({event:'onStateChange',info:-1})}if(d.func==='pauseVideo'){z=2;m({event:'onStateChange',info:2})}if(d.func==='playVideo')z=1});
+    addEventListener('message',x=>{const d=JSON.parse(x.data);if(d.event==='listening'&&!ok){ok=1;m({event:'onReady'})}if(d.func==='loadVideoById'){i({currentTime:t,playerState:3});({videoId:v,startSeconds:t}=d.args[0]);z=1;einmal=0;m({event:'onStateChange',info:-1})}if(d.func==='pauseVideo'){z=2;m({event:'onStateChange',info:2})}if(d.func==='seekTo'){t=d.args[0];i({currentTime:t})}if(d.func==='playVideo')z=1});
     setInterval(()=>{if(!ok)return;if(v==='STUMMVIDEO1'){if(!einmal++)i({currentTime:t});m({event:'onStateChange',info:z});return}if(z===1){t+=t%100?3:4;i({currentTime:t})}},4)<\/script>`;
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   async function geraet(opt) {
@@ -89,6 +89,20 @@ const bilder = process.env.BILDER;
   await menue(u, '#treffer', 0, 'zur Playlist'); if (bilder) await u.screenshot({ path: bilder + '/alle.png' }); await u.click('#fMerken .haupt'); await warte(u, '#mFehler', 'auswählen'); await u.locator('#mListen input').first().check(); await u.click('#fMerken .haupt'); await warte(u, '#meldung', 'schon in der Playlist');
   await u.click('#fText'); await u.click('#fLieder'); await u.click('h1'); if (bilder) await u.screenshot({ path: bilder + '/treffer.png' }); await menue(u, '#treffer', 0, 'zur Playlist'); await u.fill('#mName', 'Alles'); await u.click('#fMerken .haupt'); await warte(u, '#meldung', '2 Lieder hinzugefügt');
   a.deepEqual(await u.evaluate(() => JSON.parse(localStorage['kkh:listen']).map(l => [l.name, l.lieder.length, Object.keys(l.lieder[0]).join()])), [['Chorlieder', 3, 'v,k'], ['Alles', 2, 'v,k']]); await u.click('#fText'); await u.click('#fAlle'); await u.click('h1');
+  // Beginn und Ende markieren: Verwalter sammelt und speichert gebündelt, Leser schlagen vor
+  for (const s of [c, u]) {
+    await s.evaluate(() => { document.querySelector('[data-tab=liste]').click(); }); await s.locator('.kapitel:has-text("Das ist der Tag") .spielknopf').click(); await warte(s, '#sPause', 'Pause'); await s.waitForFunction(() => Spieler.jetzt()); await s.click('#sPause'); await warte(s, '#sPause', 'Weiter');
+    await s.click('#sSchere'); const da = await s.evaluate(() => Math.floor(Spieler.jetzt().zeit)); await s.click('#cVor'); a.equal(await s.evaluate(() => Math.floor(Spieler.jetzt().zeit)), da + 10); await s.click('#cVon'); a.match(await s.textContent('#cStand'), /^Beginnt nach /);
+    await s.click('#cBis'); await warte(s, '#meldung', 'zu nah'); for (let i = 0; i < 3; i++) await s.click('#cVor'); await s.click('#cBis'); if (bilder && s === c) await s.screenshot({ path: bilder + '/schnitt.png' }); a.match(await s.textContent('#cStand'), /, endet nach /); a.match(await s.textContent('#sendeText'), s === c ? /1 Änderung/ : /Vorschl/);
+    if (s === u) { const alt = s.viewportSize(); for (const width of [320, 360, 412]) { await s.setViewportSize({ width, height: 740 }); a.deepEqual(await s.evaluate(() => [...document.querySelectorAll('#schnitt button, #spieler button, #sendeleiste button, #sendeleiste a')].filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth || b.scrollWidth > b.clientWidth + 1); }).map(b => b.id || b.className)), [], 'Breite ' + width); if (bilder && width === 360) await s.screenshot({ path: bilder + '/schnitt360.png' }); } await s.setViewportSize(alt); }
+    a.ok(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const k = await s.evaluate(() => JSON.parse(localStorage['kkh:vorschlaege']).at(-1).kapitel); a.equal(k.von, da + 8); a.equal(k.bis, da + 41);
+    if (s === c) { await s.click('#alleSpeichern'); await warte(s, '#meldung', 'Für alle gespeichert'); a.ok(!await s.isVisible('#sendeleiste')); }
+    await s.click('#sSchere'); a.ok(!await s.isVisible('#schnitt'));
+    // startet beim nächsten Mal an der Markierung und endet dort
+    await s.evaluate(() => { window.los = []; const f = HTMLIFrameElement.prototype, w = Object.getOwnPropertyDescriptor(f, 'contentWindow').get; Object.defineProperty(f, 'contentWindow', { configurable: true, get() { const x = w.call(this); return new Proxy({}, { get: (_, n) => n === 'postMessage' ? (m, o) => { if (m.includes('loadVideoById')) window.los.push(JSON.parse(m).args[0].startSeconds); x.postMessage(m, o); } : x[n] }); } }); });
+    await s.evaluate(() => { document.querySelector('#sVor').click(); document.querySelector('#sNach').click(); }); a.ok((await s.evaluate(() => window.los)).includes(k.von), 'Start an der Markierung'); await s.evaluate(() => { delete window.los; });
+  }
   // Prüfliste: nur für Verwalter, ohne Zwischenablage als Textfeld
   await c.click('[data-tab=dEinst]'); await c.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('x')); }); await c.click('#pKopieren'); await c.waitForSelector('#pText:visible'); a.match(await c.inputValue('#pText'), /^KKH Prüfliste\n\d+ Aufnahmen/); await c.click('[data-tab=liste]');
   a.ok(await u.evaluate(() => document.querySelector('#pruefen').hidden));

@@ -78,5 +78,9 @@ const Spieler = (() => {
   const gehe = n => { if (n >= 0 && n < liste.length) (rahmen ? starte : zeigeBereit)(n); };
   $('sVor').onclick = () => gehe(nr - 1); $('sNach').onclick = () => gehe(nr + 1);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
-  return { spiele, bereit, umschalten, aktuell, setzeZufall };
+  // Für Markierungen: genaue Stelle im Video, Springen, geänderte Grenzen übernehmen ohne neu zu starten
+  const jetzt = () => rahmen && dran ? { video: liste[nr].video, kid: liste[nr].kid, zeit: zeit + (spielt ? Math.min(5, (Date.now() - gemeldet) / 1000) : 0) } : null;
+  function springe(um) { const j = jetzt(), s = liste[nr]; if (!j) return; zeit = Math.max(s.anfang === undefined ? s.t : s.anfang, Math.min(j.zeit + um, s.ende ? s.ende - 2 : Infinity)); gemeldet = Date.now(); befehl('seekTo', zeit, true); uhrzeit(); }
+  function setze(neu) { for (const l of [basis, liste]) for (const s of l) if (s.video === neu.video && s.kid === neu.kid) Object.assign(s, neu); if (rahmen) uhrzeit(); }
+  return { jetzt, springe, setze, spiele, bereit, umschalten, aktuell, setzeZufall };
 })();

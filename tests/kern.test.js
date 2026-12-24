@@ -20,6 +20,11 @@ test('Schreibweisen', () => {
   a.deepEqual(['Gruppenlied:Ganz tief', 'Chor Christus hält mich fest', 'Gruppenlied O Herr, wer darf zu dir?', '2. PredigtJohannes 12,37-43', '1. Samuel 16, 1-13', '1.Predigt: 1.Korinther 9,24', 'Predigt2.: Jeremia 9, 22-23', 'Gemnsamer Gesang', 'Geminsamer Gesang', 'Gemeinsamer Gessang', 'Gemeinsame Gesang', 'Gemeinsamer GEsang + Abschlus', 'Kindergedichte', 'Kinderchor + Kindergedichte', 'Psalm 73, 1-3', 'Gruppenlied Schwarzach', 'Orchester', 'Chor und Orchester', 'Beginn 10:30'].map(e),
     ['Gruppenlied|Ganz tief|Gruppenlied', 'Chor|Christus hält mich fest|Chorlied', 'Gruppenlied|O Herr, wer darf zu dir?|Gruppenlied', '2. Predigt|Johannes 12, 37-43|Predigt', 'Predigt|1. Samuel 16, 1-13|Predigt', '1. Predigt|1. Korinther 9, 24|Predigt', 'Predigt 2|Jeremia 9, 22-23|Predigt', ...Array(4).fill('Gemeinsamer Gesang||Gemeinsamer Gesang'), 'Gemeinsamer Gesang + Abschluss||Gemeinsamer Gesang', 'Kindergedichte||Sonstiges', 'Kinderchor + Kindergedichte||Kinder', 'Psalm|Psalm 73, 1-3|Psalm/Lesung', 'Gruppenlied Schwarzach||Gruppenlied', 'Orchester||Orchester', 'Chor und Orchester||Orchester', 'Beginn 10:30||Sonstiges']);
 });
+test('Beginn und Ende', () => {
+  const s = x => { const k = K.sauberKapitel({ id: 'a', t: 100, art: 'Chor', titel: 'X', kat: 'Chorlied', notiz: '', ...x }); return [k.von, k.bis]; };
+  a.deepEqual([s({}), s({ von: 130, bis: 300 }), s({ von: 90, bis: 95 }), s({ von: 130, bis: 120 }), s({ bis: 200 }), s({ von: '130', bis: 1e9 })], [[undefined, undefined], [130, 300], [undefined, undefined], [130, undefined], [undefined, 200], [undefined, undefined]]);
+  a.ok(!('von' in K.sauberKapitel({ id: 'a', t: 1, art: 'Chor', titel: '', kat: '', notiz: '' })));
+});
 test('Datum', () => { a.equal(K.datumAus('Hennef 20.12.2026 Gottesdienst'), '2026-12-20'); a.equal(K.datumAus('31.02.2026'), ''); });
 test('Suche', () => {
   const v = { titel: 'Gottesdienst', datum: '2026-12-13' }, k = { art: 'Predigt 1', titel: 'Matthäus 11, 2-10', notiz: '', kat: 'Predigt' };

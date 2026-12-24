@@ -92,7 +92,11 @@
     let art = text(k.art, 100), titel = text(k.titel, 200), kat = KATEGORIEN.includes(k.kat) ? k.kat : kategorie(art);
     const q = !titel && ausAnfuehrung(art); // auch bei schon gespeicherten Einträgen; eine selbst gewählte Kategorie bleibt
     if (q) { if (kat === kategorie(art)) kat = kategorie(q.art); art = q.art; titel = q.titel; }
-    return { id: k.id, t: k.t, art, titel, kat, notiz: text(k.notiz, 500) };
+    const r = { id: k.id, t: k.t, art, titel, kat, notiz: text(k.notiz, 500) };
+    // von/bis: wo es wirklich losgeht und aufhört; nur vorhanden, wenn markiert
+    if (Number.isInteger(k.von) && k.von > k.t && k.von <= 359999) r.von = k.von;
+    if (Number.isInteger(k.bis) && k.bis > (r.von || k.t) && k.bis <= 359999) r.bis = k.bis;
+    return r;
   }
   function sauberVideo(v) {
     if (!v || !ID.test(v.id) || !Array.isArray(v.kapitel)) return null;
@@ -105,9 +109,9 @@
     const ohne = einmal((Array.isArray(d.ohne) ? d.ohne : []).map(v => sauberVideo({ ...v, kapitel: [] }))).filter(o => !videos.some(v => v.id === o.id)).map(({ id, titel, datum }) => ({ id, titel, datum }));
     return { v: 1, videos: videos.sort((a, b) => b.datum.localeCompare(a.datum)), ohne };
   }
-  // Vorschlag: { video, kapitel: { id, t, art, titel, kat, notiz } }
+  // Vorschlag: { video, kapitel: { id, t, art, titel, kat, notiz, von?, bis? } }
   function sauberVorschlaege(l) {
-    return (Array.isArray(l) ? l : []).slice(0, 100).map(x => { const k = x && sauberKapitel(x.kapitel); return k && ID.test(x.video) ? { video: x.video, kapitel: k } : null; }).filter(Boolean);
+    return (Array.isArray(l) ? l : []).slice(0, 400).map(x => { const k = x && sauberKapitel(x.kapitel); return k && ID.test(x.video) ? { video: x.video, kapitel: k } : null; }).filter(Boolean);
   }
 
   // ---------- Suche ----------
