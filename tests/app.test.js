@@ -7,6 +7,10 @@ const bilder = process.env.BILDER;
   const url = 'http://localhost:' + srv.address().port + '/app/', b = await chromium.launch(), fehler = [];
   let datei = null, sha = 0, konflikt = 0, nachrichten = [];
   const yt = { AAAAAAAAAAA: ['Gottesdienst 13.12.2026', '00:00 Gemeinsamer Gesang\n21:10 Predigt 1: Matthäus 11, 2-10\n43:57 Chorlied: Das ist der Tag'], BBBBBBBBBBB: ['Gottesdienst 06.12.2026', 'Ohne Zeiten'], CCCCCCCCCCC: ['Gottesdienst 28.12.2025', '0:00 Orchester\n5:00 <img src=x onerror=window.xss=1>'] };
+  // Nachgebildeter YouTube-Player: meldet Zustand und Zeit wie das Original, läuft 1000-mal so schnell
+  const PLAYER = `<script>let q=new URLSearchParams(location.search),v=location.pathname.slice(7),t=+q.get('start'),e=+q.get('end')||1e9,z=1,ok=0;const m=o=>parent.postMessage(JSON.stringify(o),'*');
+    addEventListener('message',x=>{const d=JSON.parse(x.data);if(d.event==='listening'&&!ok){ok=1;m({event:'onReady'})}if(d.func==='loadVideoById'){m({event:'infoDelivery',info:{currentTime:e,playerState:0}});({videoId:v,startSeconds:t}=d.args[0]);e=d.args[0].endSeconds||1e9;z=1;if(v==='FEHLERVIDEO')m({event:'onError',info:150})}if(d.func==='pauseVideo')z=2;if(d.func==='playVideo')z=1});
+    setInterval(()=>{if(!ok)return;if(z===1)t+=100;if(z===1&&t>=e){z=0;m({event:'onStateChange',info:0})}m({event:'infoDelivery',info:{currentTime:t,playerState:z,v}})},100)<\/script>`;
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   async function geraet(opt) {
     const c = await b.newContext(opt); c.setDefaultTimeout(5000); const p = await c.newPage();
@@ -23,6 +27,7 @@ const bilder = process.env.BILDER;
         return gib(200, {});
       }
       if (u.host === 'www.googleapis.com') return gib(200, { items: u.searchParams.get('id').split(',').filter(i => yt[i]).map(id => ({ id, snippet: { title: yt[id][0], description: yt[id][1], publishedAt: '2026-01-01T00:00:00Z' }, contentDetails: { duration: 'PT1H40M5S' } })) });
+      if (u.host === 'www.youtube.com' && u.pathname.startsWith('/embed/')) return r.fulfill({ status: 200, contentType: 'text/html', body: PLAYER });
       return r.abort();
     });
     return p;
@@ -50,13 +55,23 @@ const bilder = process.env.BILDER;
   a.match(await link(), /^intent:\/\/www\.youtube\.com\/watch\?v=AAAAAAAAAAA&t=1270s#Intent;.*package=com\.brave\.browser;.*%23o%3DAAAAAAAAAAA\.1270;end$/);
   await u.evaluate(() => { location.hash = '#o=AAAAAAAAAAA.1270'; }); await u.waitForSelector('#dOeffnen[open]'); a.match(await u.getAttribute('#oYt', 'href'), /com\.google\.android\.youtube/); await u.click('#dOeffnen [data-zu]'); a.match(await link(), /com\.google\.android\.youtube/);
   await u.click('#zuEinst'); await u.selectOption('#eOeffnen', 'web'); await u.click('#eSpeichern'); await u.waitForSelector('#dEinst', { state: 'hidden' }); a.match(await link(), /^https:/);
-  await u.locator('.kapitel button').first().click(); await u.fill('#iTitel', 'Neuer Titel'); a.equal(await u.textContent('#kSpeichern'), 'Änderung vorschlagen'); if (bilder) await u.screenshot({ path: bilder + '/dialog.png' });
+  await u.locator('.kapitel >> text=Ändern').first().click(); await u.fill('#iTitel', 'Neuer Titel'); a.equal(await u.textContent('#kSpeichern'), 'Änderung vorschlagen'); if (bilder) await u.screenshot({ path: bilder + '/dialog.png' });
   const vorher = datei; await u.click('#kSpeichern'); await u.waitForSelector('#sendeleiste:not([hidden])'); a.equal(datei, vorher); await u.waitForFunction(() => document.querySelector('#senden').href.startsWith('https://wa.me/'));
   a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (bilder) await u.screenshot({ path: bilder + '/handy.png' });
   const nachricht = new URL(await u.getAttribute('#senden', 'href')).searchParams.get('text'), v = nachricht.slice(nachricht.indexOf('#v='));
   // Vorschlag übernehmen
   await c.evaluate(h => { location.hash = h; }, v); await c.waitForSelector('#dVorschlag[open]'); a.match(await c.textContent('#vListe'), /Neuer Titel/); await c.click('#vJa'); await c.waitForSelector('#dVorschlag', { state: 'hidden' }); a.match(await c.textContent('#videos'), /Neuer Titel/);
   await u.reload(); await u.waitForSelector('text=Neuer Titel'); await u.waitForSelector('#sendeleiste', { state: 'hidden' });
+  // Playlist: merken, sortieren, abspielen, von selbst weiter, Ende
+  const merken = async (i, name) => { await u.locator('text=Merken').nth(i).click(); if (name) await u.fill('#mName', name); else await u.locator('#mListen input').first().check(); await u.click('#fMerken .haupt'); };
+  await merken(0, 'Chorlieder'); await merken(1); await merken(2);
+  await u.reload(); await u.waitForSelector('.kapitel'); await u.click('#zuListen'); a.equal(await u.locator('.pl li').count(), 3);
+  await u.locator('.pl li').nth(1).locator('text=↑').click(); a.match(await u.locator('.pl li').first().textContent(), /Das ist der Tag/); if (bilder) await u.screenshot({ path: bilder + '/listen.png' });
+  await u.locator('.pl .haupt').click(); await warte(u, '#sInfo', '1 von 3'); a.match(await u.getAttribute('#sBild iframe', 'src'), /embed\/AAAAAAAAAAA\?.*start=2637&end=6005/);
+  await warte(u, '#sPause', 'Pause'); await u.waitForTimeout(300); await u.click('#sPause'); await warte(u, '#sPause', 'Weiter'); if (bilder) await u.screenshot({ path: bilder + '/spieler.png' });
+  a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await u.click('#sPause'); await warte(u, '#sInfo', '2 von 3'); await u.click('#sNach'); await warte(u, '#sInfo', '3 von 3'); await warte(u, '#sInfo', 'Playlist zu Ende'); await u.click('#sZu'); a.equal(await u.locator('#sBild iframe').count(), 0);
+  await u.click('#kats >> text=Orchester'); await u.click('#alleSpielen'); await warte(u, '#sInfo', '1 von 1'); await u.click('#sZu'); await u.click('#kats >> text=Alles');
   // Codewechsel sperrt den alten Zugang, Abmelden lässt Lesen zu
   await c.click('#zuEinst'); await c.click('#neuerCode'); await warte(c, '#eFehler', 'Neuer Code gilt'); a.notEqual(await c.evaluate(() => localStorage['kkh:code']), code); await c.click('#abmelden'); await c.click('#dEinst [data-zu]'); a.ok(!await c.isVisible('#zuNeu')); a.ok(await c.isVisible('.kapitel'));
   await u.reload(); await warte(u, '#meldung', 'Zugang gilt nicht mehr');

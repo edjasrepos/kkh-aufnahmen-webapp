@@ -126,7 +126,12 @@
     return l.sort((a, b) => a.t - b.t);
   }
   const tag = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Ohne Datum';
+  const istMusik = k => k.kat.some(x => ['Lieder', 'Chor', 'Orchester'].includes(x));
+  // Eintrag für den Player; Ende = Beginn des nächsten Kapitels
+  function stueck(v, k, alle) { const n = alle[alle.findIndex(x => x.id === k.id) + 1]; return { video: v.id, t: k.t, ende: n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, titel: k.titel || k.art || 'Ohne Titel', info: v.datum.split('-').reverse().join('.') }; }
+  let gefunden = [];
   function zeichne() {
+    gefunden = [];
     const zugang = !!lies('code') || verwaltet(), jahre = [...new Set(daten.videos.map(v => v.datum.slice(0, 4)).filter(Boolean))].sort().reverse(), j = $('jahr').value;
     $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
     $('jahr').replaceChildren(...['', ...jahre].map(x => new Option(x || 'Alle Jahre', x))); $('jahr').value = jahre.includes(j) ? j : '';
@@ -135,7 +140,7 @@
     const bloecke = daten.videos.filter(v => !$('jahr').value || v.datum.startsWith($('jahr').value)).map(v => {
       const alle = sicht(v), l = alle.filter(k => (!kat || k.kat.includes(kat)) && (!$('fehlt').checked || K.titelFehlt(k)) && K.passt($('q').value, v, k));
       if (!l.length && filtert) return null;
-      n += l.length; if (++treffer > zeigen) return null;
+      n += l.length; for (const k of l) if (istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       t.append(el('h2', tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       if (verwaltet()) { const x = el('button', 'Entfernen', 'gefahr'); x.type = 'button'; x.onclick = () => entferne(v); kopfz.append(x); }
@@ -146,7 +151,8 @@
         const info = [k.titel ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
         if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu'));
         a.append(z, d); const e = el('button', 'Ändern'); e.type = 'button'; e.setAttribute('aria-label', 'Ändern: ' + (k.titel || k.art)); e.onclick = () => oeffneKapitel(v, k);
-        li.append(a, e); ul.append(li);
+        const kn = el('div', null, 'knoepfe'); if (istMusik(k)) { const p = el('button', 'Merken'); p.type = 'button'; p.setAttribute('aria-label', 'In Playlist merken: ' + (k.titel || k.art)); p.onclick = () => oeffneMerken(v, k); kn.append(p); }
+        kn.append(e); li.append(a, kn); ul.append(li);
       }
       const m = el('button', 'Eintrag ergänzen', 'mehr'); m.type = 'button'; m.onclick = () => oeffneKapitel(v, null);
       b.append(kopfz, ul, m); return b;
@@ -154,6 +160,7 @@
     if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder einen anderen Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „Hinzufügen“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
+    $('alleSpielen').hidden = !filtert || !gefunden.length; $('alleSpielen').textContent = gefunden.length === 1 ? 'Gefundenes Lied abspielen' : gefunden.length + ' gefundene Lieder abspielen';
     sendeleiste();
   }
 
@@ -188,6 +195,41 @@
   }); };
   $('kLoeschen').onclick = () => { if (confirm('Diesen Eintrag für alle löschen?')) mach('kLoeschen', 'kFehler', async () => { await speichere(d => { const v = d.videos.find(x => x.id === offen.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== offen.id); return d; }); $('dKapitel').close(); }); };
   async function entferne(v) { if (!confirm('Aufnahme vom ' + tag(v.datum) + ' für alle entfernen? Auch deine Ergänzungen gehen verloren.')) return; try { await speichere(d => { d.videos = d.videos.filter(x => x.id !== v.id); return d; }); melde('Aufnahme entfernt.'); } catch (e) { melde(e.message); } }
+
+  // ---------- Playlists (nur auf diesem Gerät) ----------
+  let listen = []; try { listen = JSON.parse(lies('listen') || '[]').filter(l => l && l.id && typeof l.name === 'string' && Array.isArray(l.lieder)); } catch (e) { /* leer lassen */ }
+  let merkt = null;
+  const merkeListen = () => { if (!schreib('listen', listen.length ? JSON.stringify(listen) : '')) melde('Dieser Browser erlaubt kein Speichern.'); };
+  const drin = (l, s) => l.lieder.some(x => x.v === s.v && x.k === s.k);
+  function oeffneMerken(v, k) {
+    merkt = { v: v.id, k: k.id }; $('mTitel').textContent = k.titel || k.art; $('mName').value = ''; $('mFehler').textContent = '';
+    $('mListen').replaceChildren(...listen.map(l => { const z = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.value = l.id; c.checked = drin(l, merkt); z.append(c, l.name + ' (' + l.lieder.length + ')'); return z; })); $('dMerken').showModal();
+  }
+  $('fMerken').onsubmit = e => { e.preventDefault(); const name = $('mName').value.trim();
+    if (!name && !listen.length) { $('mFehler').textContent = 'Bitte einen Namen für die Playlist eintragen.'; return; }
+    for (const c of $('mListen').querySelectorAll('input')) { const l = listen.find(x => x.id === c.value); if (c.checked && !drin(l, merkt)) l.lieder.push(merkt); if (!c.checked) l.lieder = l.lieder.filter(x => x.v !== merkt.v || x.k !== merkt.k); }
+    if (name) listen.push({ id: 'p' + Date.now().toString(36), name, lieder: [merkt] }); merkeListen(); $('dMerken').close(); };
+  const aufloesen = s => { const v = daten.videos.find(x => x.id === s.v), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.k); return k ? stueck(v, k, alle) : null; };
+  function zeigeListen(auf) {
+    const knopf = (t, f, b, aus) => { const x = el('button', t); x.type = 'button'; x.onclick = f; if (b) x.setAttribute('aria-label', b); x.disabled = !!aus; return x; };
+    const neu = id => { merkeListen(); zeigeListen(id); };
+    $('lInhalt').replaceChildren(...(listen.length ? listen.map(l => {
+      const d = el('details', null, 'pl'), st = l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'reihe'), ol = el('ol'); d.open = l.id === auf;
+      d.append(el('summary', l.name + ' (' + l.lieder.length + ')'));
+      const los = ab => { $('dListen').close(); Spieler.spiele(da, ab, melde); };
+      const p = knopf('Abspielen', () => los(0), 'Abspielen: ' + l.name, !da.length); p.className = 'haupt';
+      const x = knopf('Playlist löschen', () => { if (confirm('Playlist „' + l.name + '“ löschen?')) { listen = listen.filter(y => y !== l); neu(); } }, 'Löschen: ' + l.name); x.className = 'gefahr';
+      r.append(p, knopf('Umbenennen', () => { const n = prompt('Name der Playlist', l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 60); neu(l.id); } }), x);
+      l.lieder.forEach((s, i) => {
+        const li = el('li'), k = st[i], name = k ? k.titel : 'Nicht mehr vorhanden', b = knopf('', () => los(da.indexOf(k)), 'Ab hier abspielen: ' + name, !k); b.className = 'lied'; b.append(el('strong', name), el('span', k ? k.info : '', 'leise'));
+        const tausche = j => { [l.lieder[i], l.lieder[j]] = [l.lieder[j], l.lieder[i]]; neu(l.id); };
+        li.append(b, knopf('↑', () => tausche(i - 1), 'Nach oben: ' + name, i === 0), knopf('↓', () => tausche(i + 1), 'Nach unten: ' + name, i === l.lieder.length - 1), knopf('×', () => { l.lieder.splice(i, 1); neu(l.id); }, 'Entfernen: ' + name)); ol.append(li);
+      });
+      d.append(r, ol); return d;
+    }) : [el('p', 'Noch keine Playlist. Tippe bei einem Lied auf „Merken“.')]));
+  }
+  $('zuListen').onclick = () => { zeigeListen(listen.length === 1 ? listen[0].id : ''); $('dListen').showModal(); };
+  $('alleSpielen').onclick = () => Spieler.spiele(gefunden, 0, melde);
 
   // ---------- Vorschläge ----------
   const merke = () => schreib('vorschlaege', vorschlaege.length ? JSON.stringify(vorschlaege) : '');
@@ -260,7 +302,7 @@
     schreib('oeffnen', w === 'auto' ? '' : w); if (c) schreib('code', c);
     for (const [f, n] of [['ePat', 'pat'], ['eYt', 'yt']]) if ($(f).value.trim() && !schreib(n, $(f).value.trim())) throw fehler('Dieser Browser erlaubt kein Speichern.');
     if ($('ePat').value.trim() || c) { if (verwaltet()) { const s = await holeStand(); if (!s.sha && !lies('code')) await speichere(d => d); } }
-    zeigeEinst(); $('dEinst').close(); await lade();
+    zeigeEinst(); zeichne(); $('dEinst').close(); await lade();
   }); };
   $('kopieren').onclick = async () => { try { await navigator.clipboard.writeText(einladung()); $('kopieren').textContent = 'Kopiert'; } catch (e) { prompt('Einladungslink:', einladung()); } setTimeout(() => { $('kopieren').textContent = 'Einladungslink kopieren'; }, 2500); };
   $('neuerCode').onclick = () => { if (confirm('Alle brauchen danach einen neuen Einladungslink. Fortfahren?')) mach('neuerCode', 'eFehler', async () => { await speichere(d => d, K.neuerCode()); zeigeEinst(); $('eFehler').textContent = 'Neuer Code gilt. Verschicke jetzt den neuen Einladungslink.'; }); };

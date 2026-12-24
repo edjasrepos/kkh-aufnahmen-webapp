@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://www.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://www.googleapis.com; frame-src https://www.youtube.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#81353b">
@@ -17,6 +17,7 @@
 <header>
   <h1>KKH Aufnahmen</h1>
   <button type="button" id="zuNeu" hidden>Hinzufügen</button>
+  <button type="button" id="zuListen">Playlists</button>
   <button type="button" id="zuEinst">Einstellungen</button>
 </header>
 <p id="meldung" role="status" hidden></p>
@@ -31,9 +32,12 @@
     <input type="search" id="q" placeholder="Lied, Bibelstelle, Chor oder Datum" aria-label="Aufnahmen durchsuchen" autocomplete="off">
     <div id="kats" role="group" aria-label="Nach Inhalt filtern"></div>
     <div class="reihe"><select id="jahr" aria-label="Jahr"></select><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label><span id="anzahl"></span></div>
+    <button type="button" id="alleSpielen" hidden></button>
   </div>
   <div id="videos"></div>
 </main>
+<section id="spieler" aria-label="Player" hidden><div id="sBild"></div><div id="sText"><strong id="sTitel"></strong><span id="sInfo"></span>
+  <div class="reihe"><button type="button" id="sVor">Zurück</button><button type="button" id="sPause" class="haupt">Pause</button><button type="button" id="sNach">Nächstes</button><button type="button" id="sZu">Schließen</button></div></div></section>
 <div id="sendeleiste" hidden><span id="sendeText"></span><button type="button" id="verwerfen">Verwerfen</button><a id="senden" class="knopf haupt" target="_blank" rel="noopener">Per WhatsApp senden</a></div>
 
 <dialog id="dKapitel" aria-labelledby="kTitel"><form id="fKapitel">
@@ -47,6 +51,12 @@
   <p class="fehler" id="kFehler" role="alert"></p>
   <div class="reihe"><button class="haupt" id="kSpeichern"></button><button type="button" data-zu>Abbrechen</button><button type="button" id="kLoeschen" class="gefahr">Löschen</button></div>
 </form></dialog>
+
+<dialog id="dMerken" aria-labelledby="mTitel"><form id="fMerken"><h2 id="mTitel"></h2><div id="mListen"></div>
+  <label for="mName">Neue Playlist</label><input id="mName" maxlength="60" autocomplete="off" placeholder="z. B. Chorlieder"><p class="fehler" id="mFehler" role="alert"></p>
+  <div class="reihe"><button class="haupt">Speichern</button><button type="button" data-zu>Abbrechen</button></div></form></dialog>
+
+<dialog id="dListen" aria-labelledby="lTitel"><h2 id="lTitel">Playlists</h2><div id="lInhalt"></div><div class="reihe"><button type="button" data-zu>Schließen</button></div></dialog>
 
 <dialog id="dNeu" aria-labelledby="nTitel"><form id="fNeu">
   <h2 id="nTitel">Videos hinzufügen</h2>
@@ -85,5 +95,5 @@
   <p class="fehler" id="eFehler" role="alert"></p>
   <div class="reihe"><button class="haupt" id="eSpeichern">Speichern</button><button type="button" data-zu>Schließen</button></div>
 </form></dialog>
-<script src="kern.js"></script><script src="app.js"></script>
+<script src="kern.js"></script><script src="spieler.js"></script><script src="app.js"></script>
 </body></html>
