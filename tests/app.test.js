@@ -70,7 +70,11 @@ const bilder = process.env.BILDER;
   await warte(u, '#sPause', 'Pause'); await u.waitForTimeout(300); await u.click('#sPause'); await warte(u, '#sPause', 'Weiter'); if (bilder) await u.screenshot({ path: bilder + '/spieler.png' });
   a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await u.click('#sPause'); await warte(u, '#sInfo', '2 von 3'); await u.click('#sNach'); await warte(u, '#sInfo', '3 von 3'); await warte(u, '#sInfo', 'Playlist zu Ende'); await u.click('#sZu'); await u.click('[data-tab=liste]'); a.equal(await u.locator('#sBild iframe').count(), 0);
-  await u.click('#fText'); await u.click('#fNichts'); await u.click('#kats >> text=Orchester'); await u.click('h1'); await u.click('#alleSpielen'); await warte(u, '#sInfo', '1 von 1'); await u.click('#sZu'); await u.click('#fText'); await u.click('#fAlle'); await u.click('h1');
+  await u.click('#fText'); await u.click('#fNichts'); await u.click('#kats >> text=Orchester'); await u.click('h1'); await u.click('#alleSpielen'); await warte(u, '#sInfo', '1 von 1'); await u.click('#sZu');
+  // Alle gefundenen Lieder merken: in vorhandene (ohne Doppelte, ohne zu entfernen) und in eine neue Playlist
+  await u.click('#alleMerken'); if (bilder) await u.screenshot({ path: bilder + '/alle.png' }); await u.click('#fMerken .haupt'); await warte(u, '#mFehler', 'auswählen'); await u.locator('#mListen input').first().check(); await u.click('#fMerken .haupt'); await warte(u, '#meldung', 'schon in der Playlist');
+  await u.click('#fText'); await u.click('#fLieder'); await u.click('h1'); if (bilder) await u.screenshot({ path: bilder + '/treffer.png' }); await u.click('#alleMerken'); await u.fill('#mName', 'Alles'); await u.click('#fMerken .haupt'); await warte(u, '#meldung', '2 Lieder hinzugefügt');
+  a.deepEqual(await u.evaluate(() => JSON.parse(localStorage['kkh:listen']).map(l => [l.name, l.lieder.length, Object.keys(l.lieder[0]).join()])), [['Chorlieder', 3, 'v,k'], ['Alles', 2, 'v,k']]); await u.click('#fText'); await u.click('#fAlle'); await u.click('h1');
   // Codewechsel sperrt den alten Zugang, Abmelden lässt Lesen zu
   await c.click('[data-tab=dEinst]'); await c.click('#neuerCode'); await warte(c, '#eFehler', 'Neuer Code gilt'); a.notEqual(await c.evaluate(() => localStorage['kkh:code']), code); await c.click('#abmelden'); await c.click('[data-tab=liste]'); a.ok(!await c.isVisible('#zuNeu')); a.ok(await c.isVisible('.kapitel'));
   await u.reload(); await warte(u, '#meldung', 'Zugang gilt nicht mehr');

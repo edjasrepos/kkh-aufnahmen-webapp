@@ -129,7 +129,7 @@
   }
   const tag = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Ohne Datum';
   // Eintrag für den Player; Ende = Beginn des nächsten Kapitels
-  function stueck(v, k, alle) { const n = alle[alle.findIndex(x => x.id === k.id) + 1]; return { video: v.id, t: k.t, ende: n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, titel: k.titel || k.art || 'Ohne Titel', info: v.datum.split('-').reverse().join('.') }; }
+  function stueck(v, k, alle) { const n = alle[alle.findIndex(x => x.id === k.id) + 1]; return { video: v.id, kid: k.id, t: k.t, ende: n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, titel: k.titel || k.art || 'Ohne Titel', info: v.datum.split('-').reverse().join('.') }; }
   let gefunden = [];
   function zeichne() {
     gefunden = [];
@@ -164,7 +164,7 @@
     if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „Hinzufügen“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
-    $('alleSpielen').hidden = !gefunden.length; $('alleSpielen').textContent = gefunden.length === 1 ? '1 Lied abspielen' : gefunden.length + ' Lieder abspielen';
+    $('treffer').hidden = !gefunden.length; $('alleSpielen').textContent = gefunden.length === 1 ? '1 Lied abspielen' : gefunden.length + ' Lieder abspielen';
     if (!$('dListen').hidden) zeigeListen();
     sendeleiste();
   }
@@ -205,14 +205,21 @@
   let merkt = null;
   const merkeListen = () => { if (!schreib('listen', listen.length ? JSON.stringify(listen) : '')) melde('Dieser Browser erlaubt kein Speichern.'); };
   const drin = (l, s) => l.lieder.some(x => x.v === s.v && x.k === s.k);
-  function oeffneMerken(v, k) {
-    merkt = { v: v.id, k: k.id }; $('mTitel').textContent = k.titel || k.art; $('mName').value = ''; $('mFehler').textContent = '';
-    $('mListen').replaceChildren(...listen.map(l => { const z = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.value = l.id; c.checked = drin(l, merkt); z.append(c, l.name + ' (' + l.lieder.length + ')'); return z; })); $('dMerken').showModal();
+  const zahlLieder = n => n + (n === 1 ? ' Lied' : ' Lieder');
+  // merkt: ein Lied (Haken setzen und entfernen) oder alle gefundenen (nur hinzufügen, nie entfernen)
+  const oeffneMerken = (v, k) => zeigeMerken([{ v: v.id, k: k.id }], k.titel || k.art);
+  $('alleMerken').onclick = () => zeigeMerken(gefunden.map(s => ({ v: s.video, k: s.kid })), zahlLieder(gefunden.length) + ' hinzufügen', true);
+  function zeigeMerken(l, titel, alle) {
+    merkt = l; merkt.alle = !!alle; $('mTitel').textContent = titel; $('mName').value = ''; $('mFehler').textContent = '';
+    $('mListen').replaceChildren(...listen.map(l => { const z = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.value = l.id; c.checked = !merkt.alle && drin(l, merkt[0]); z.append(c, l.name + ' (' + l.lieder.length + ')'); return z; })); $('dMerken').showModal();
   }
   $('fMerken').onsubmit = e => { e.preventDefault(); const name = $('mName').value.trim();
-    if (!name && !listen.length) { $('mFehler').textContent = 'Bitte einen Namen für die Playlist eintragen.'; return; }
-    for (const c of $('mListen').querySelectorAll('input')) { const l = listen.find(x => x.id === c.value); if (c.checked && !drin(l, merkt)) l.lieder.push(merkt); if (!c.checked) l.lieder = l.lieder.filter(x => x.v !== merkt.v || x.k !== merkt.k); }
-    if (name) listen.push({ id: 'p' + Date.now().toString(36), name, lieder: [merkt] }); merkeListen(); $('dMerken').close(); };
+    const gewaehlt = $('mListen').querySelectorAll('input:checked').length;
+    if (!name && !gewaehlt && (merkt.alle || !listen.length)) { $('mFehler').textContent = listen.length ? 'Bitte eine Playlist auswählen oder einen neuen Namen eintragen.' : 'Bitte einen Namen für die Playlist eintragen.'; return; }
+    let dazu = 0;
+    for (const c of $('mListen').querySelectorAll('input')) { const l = listen.find(x => x.id === c.value); if (c.checked) for (const s of merkt) { if (!drin(l, s)) { l.lieder.push({ ...s }); dazu++; } } else if (!merkt.alle) l.lieder = l.lieder.filter(x => x.v !== merkt[0].v || x.k !== merkt[0].k); }
+    if (name) listen.push({ id: 'p' + Date.now().toString(36), name, lieder: merkt.map(s => ({ ...s })) }); if (name) dazu += merkt.length;
+    merkeListen(); $('dMerken').close(); if (merkt.alle) melde(dazu ? zahlLieder(dazu) + ' hinzugefügt.' : 'Alle Lieder waren schon in der Playlist.'); };
   const aufloesen = s => { const v = daten.videos.find(x => x.id === s.v), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.k); return k ? stueck(v, k, alle) : null; };
   function zeigeListen(auf) {
     const offene = [...$('lInhalt').querySelectorAll('details[open]')].map(d => d.dataset.id);

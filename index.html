@@ -29,7 +29,7 @@
   <div id="suchTeil" role="search">
     <input type="search" id="q" placeholder="Lied, Bibelstelle, Chor oder Datum" aria-label="Aufnahmen durchsuchen" autocomplete="off">
     <div class="reihe"><details id="filter"><summary id="fText"></summary><div id="fFeld"><div class="reihe"><button type="button" id="fAlle">Alles auswählen</button><button type="button" id="fLieder">Nur Lieder</button><button type="button" id="fNichts">Nichts</button></div><div id="kats" role="group" aria-label="Inhalte anzeigen"></div></div></details><select id="jahr" aria-label="Jahr"></select><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label><span id="anzahl"></span></div>
-    <button type="button" id="alleSpielen" hidden></button>
+    <div id="treffer" class="reihe" hidden><button type="button" id="alleSpielen"></button><button type="button" id="alleMerken">Alle zur Playlist</button></div>
   </div>
   <div id="videos"></div>
 </main>
