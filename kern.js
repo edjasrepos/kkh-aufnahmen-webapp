@@ -1,7 +1,7 @@
 // Reine Logik ohne Oberfläche: Links, Kapitel, Kategorien, Suche, Verschlüsselung. Läuft im Browser und in Node (Tests).
 'use strict';
 (function (ziel) {
-  const KATEGORIEN = ['Chorlied', 'Gruppenlied', 'Kinder', 'Orchester', 'Weitere Lieder', 'Gemeinsamer Gesang', 'Predigt', 'Psalm/Lesung', 'Gebet', 'Gedicht', 'Sonstiges'];
+  const KATEGORIEN = ['Chorlied', 'Gruppenlied', 'Kinder', 'Orchester', 'Weitere Lieder', 'Gemeinsamer Gesang', 'Predigt', 'Psalm/Lesung', 'Gedicht', 'Begrüßung/Einleitung', 'Gebet/Abschluss', 'Abendmahl/Taufe/Segnung', 'Berichte/Beiträge'];
   const MUSIK = KATEGORIEN.slice(0, 6), GESANG = 'Gemeinsamer Gesang';
   const ID = /^[\w-]{11}$/;
 
@@ -33,15 +33,16 @@
     if (/predigt|andacht|botschaft/.test(a)) return 'Predigt';
     if (lied && /gemeinsam|gemeinde/.test(a)) return 'Gemeinsamer Gesang';
     if (!lied && /gedicht/.test(a)) return 'Gedicht'; // auch von Kindern: kein Lied, soll nicht in der Musik laufen
-    if (!lied && /einsegnung/.test(a)) return 'Sonstiges';
+    if (!lied && /abendmahl|tauf|beichte|segnung|konfirmation|trauung/.test(a)) return 'Abendmahl/Taufe/Segnung';
     if (/kinder|jungschar|sonntagsschul/.test(a)) return 'Kinder';
     if (/orchester|bläser|posaune|instrumental|musikstück/.test(a)) return 'Orchester';
     if (chor) return 'Chorlied';
     if (/gruppe/.test(a)) return 'Gruppenlied';
     if (lied) return 'Weitere Lieder';
     if (/psalm|lesung/.test(a)) return 'Psalm/Lesung';
-    if (/gebet|segen/.test(a)) return 'Gebet';
-    return 'Sonstiges';
+    if (/begrüßung|begrüssung|einleitung|beginn|anfang|eröffnung/.test(a)) return 'Begrüßung/Einleitung';
+    if (/gebet|segen|abschlu|vermeldung|bekanntmachung|ansage/.test(a)) return 'Gebet/Abschluss';
+    return 'Berichte/Beiträge'; // auch alles Unbekannte, z. B. nur ein Name
   }
   // Chorlied "Titel" oder Chorlied „Titel“ (Zusatz): Art und Titel trennen
   function ausAnfuehrung(s) { const m = /^([^:"„“”«»]{2,40}?)[\s,–—-]*["„“”«»]\s*([^"„“”«»]+?)\s*["„“”«»]\s*(.*)$/.exec(s); return m && { art: m[1].trim(), titel: (m[2] + ' ' + m[3]).trim() }; }
@@ -93,10 +94,9 @@
   function sauberKapitel(k) {
     if (!k || typeof k.id !== 'string' || !/^[\w-]{1,40}$/.test(k.id) || !Number.isInteger(k.t) || k.t < 0 || k.t > 359999) return null;
     let art = text(k.art, 100), titel = text(k.titel, 200), kat = KATEGORIEN.includes(k.kat) ? k.kat : kategorie(art);
-    if (kat === 'Sonstiges' && kategorie(art) === 'Gedicht') kat = 'Gedicht'; // vor Einführung dieser Kategorie gespeichert
     const q = !titel && ausAnfuehrung(art); // auch bei schon gespeicherten Einträgen; eine selbst gewählte Kategorie bleibt
     if (q) { if (kat === kategorie(art)) kat = kategorie(q.art); art = q.art; titel = q.titel; }
-    if (kat === 'Sonstiges' && /^psalm\s*\d/i.test(titel)) kat = 'Psalm/Lesung'; // z. B. Begrüßung: Psalm 147
+    if (kat === 'Begrüßung/Einleitung' && /^psalm\s*\d/i.test(titel)) kat = 'Psalm/Lesung'; // z. B. Begrüßung: Psalm 147
     const r = { id: k.id, t: k.t, art, titel, kat, notiz: text(k.notiz, 500) };
     // von/bis: wo es wirklich losgeht und aufhört; nur vorhanden, wenn markiert
     if (Number.isInteger(k.von) && k.von > k.t && k.von <= 359999) r.von = k.von;

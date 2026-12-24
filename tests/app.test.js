@@ -44,8 +44,8 @@ const bilder = process.env.BILDER;
   a.equal(await c.locator('.video').count(), 2); a.equal(await c.evaluate(() => window.xss), undefined);
   a.ok(!/Gottesdienst|AAAA/.test(datei), 'verschlüsselt'); a.ok(nachrichten.every(x => x === 'Aktualisiert'));
   await c.fill('#q', 'mathäus 11'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.fill('#q', '');
-  a.match(await c.textContent('#videos'), /Gemeinsamer Gesang/); a.equal(await c.textContent('#fText'), 'Inhalte: 10 von 11'); await c.click('#fText');
-  a.deepEqual(await c.evaluate(() => [...document.querySelectorAll('#kats input:not(:checked)')].map(x => x.value)), ['Sonstiges']); { const n = await c.evaluate(() => [...document.querySelectorAll('#kats small')].map(x => +x.textContent)); a.deepEqual(n, [...n].sort((x, y) => y - x)); a.ok(n[0] > 0); }
+  a.match(await c.textContent('#videos'), /Gemeinsamer Gesang/); a.equal(await c.textContent('#fText'), 'Inhalte: alle'); await c.click('#fText');
+  a.deepEqual(await c.evaluate(() => [...document.querySelectorAll('#kats input:not(:checked)')].map(x => x.value)), []); { const n = await c.evaluate(() => [...document.querySelectorAll('#kats small')].map(x => +x.textContent)); a.deepEqual(n, [...n].sort((x, y) => y - x)); a.ok(n[0] > 0); a.equal(await c.locator('#kats label:visible').count(), n.filter(Boolean).length); }
   await c.click('#fNichts'); a.equal(await c.textContent('#anzahl'), '0 Einträge'); await c.click('#kats >> text=Chorlied'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.click('#fLieder'); a.equal(await c.textContent('#anzahl'), '2 Einträge'); if (bilder) await c.screenshot({ path: bilder + '/pc.png' }); await c.click('#fAlle'); a.equal(await c.textContent('#anzahl'), '5 Einträge'); await c.click('h1'); a.ok(!await c.isVisible('#fFeld'));
   await c.check('#fehlt'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.uncheck('#fehlt');
   { // Zeitfilter: Jahr, Monat, Tag, Zeitraum
@@ -94,7 +94,7 @@ const bilder = process.env.BILDER;
   // Filter bleibt über dem Player und lässt sich bis zum letzten Eintrag scrollen
   for (const height of [560, 740, 860]) {
     await u.setViewportSize({ width: 412, height }); await u.evaluate(() => scrollTo(0, 0)); await u.click('#fText'); await u.waitForTimeout(80); if (bilder && height === 740) await u.screenshot({ path: bilder + '/filter.png' });
-    a.ok(await u.evaluate(() => { const f = document.querySelector('#fFeld'), oben = document.querySelector('#unten').getBoundingClientRect().top; f.scrollTop = 1e4; const l = document.querySelector('#kats').lastElementChild.getBoundingClientRect(); return f.getBoundingClientRect().bottom <= oben && l.bottom <= oben && l.bottom <= f.getBoundingClientRect().bottom && document.querySelector('#fAlle').getBoundingClientRect().top >= f.getBoundingClientRect().top; }), 'Filter bei Höhe ' + height); await u.click('h1');
+    a.ok(await u.evaluate(() => { const f = document.querySelector('#fFeld'), oben = document.querySelector('#unten').getBoundingClientRect().top; f.scrollTop = 1e4; const l = [...document.querySelectorAll('#kats label:not([hidden])')].pop().getBoundingClientRect(); return f.getBoundingClientRect().bottom <= oben && l.bottom <= oben && l.bottom <= f.getBoundingClientRect().bottom && document.querySelector('#fAlle').getBoundingClientRect().top >= f.getBoundingClientRect().top; }), 'Filter bei Höhe ' + height); await u.click('h1');
   } await u.setViewportSize(gross);
   // Zufall: alle Lieder genau einmal, laufendes Lied bleibt; aus = alte Reihenfolge
   const reihenfolge = await u.evaluate(() => { const l = Array.from({ length: 30 }, (_, i) => ({ video: 'STUMMVIDEO1', kid: 'x' + i, t: i, ende: i + 900, titel: 'L' + i, info: '' })), titel = () => document.querySelector('#sTitel').textContent, erg = [];
