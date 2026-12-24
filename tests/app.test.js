@@ -7,10 +7,11 @@ const bilder = process.env.BILDER;
   const url = 'http://localhost:' + srv.address().port + '/app/', b = await chromium.launch(), fehler = [];
   let datei = null, sha = 0, konflikt = 0, nachrichten = [];
   const yt = { AAAAAAAAAAA: ['Gottesdienst 13.12.2026', '00:00 Gemeinsamer Gesang\n21:10 Predigt 1: Matthäus 11, 2-10\n43:57 Chorlied: Das ist der Tag'], BBBBBBBBBBB: ['Gottesdienst 06.12.2026', 'Ohne Zeiten'], CCCCCCCCCCC: ['Gottesdienst 28.12.2025', '0:00 Orchester\n5:00 <img src=x onerror=window.xss=1>'] };
-  // Nachgebildeter YouTube-Player: meldet Zustand und Zeit wie das Original, läuft 1000-mal so schnell
-  const PLAYER = `<script>let q=new URLSearchParams(location.search),v=location.pathname.slice(7),t=+q.get('start'),e=+q.get('end')||1e9,z=1,ok=0;const m=o=>parent.postMessage(JSON.stringify(o),'*');
-    addEventListener('message',x=>{const d=JSON.parse(x.data);if(d.event==='listening'&&!ok){ok=1;m({event:'onReady'})}if(d.func==='loadVideoById'){m({event:'infoDelivery',info:{currentTime:e,playerState:0}});({videoId:v,startSeconds:t}=d.args[0]);e=d.args[0].endSeconds||1e9;z=1;if(v==='FEHLERVIDEO')m({event:'onError',info:150})}if(d.func==='pauseVideo')z=2;if(d.func==='playVideo')z=1});
-    setInterval(()=>{if(!ok)return;if(z===1)t+=100;if(z===1&&t>=e){z=0;m({event:'onStateChange',info:0})}m({event:'infoDelivery',info:{currentTime:t,playerState:z,v}})},100)<\/script>`;
+  // Nachgebildeter YouTube-Player, 1000-mal so schnell. Wie das Original beachtet er keine Endzeit; „spielt“ meldet er absichtlich nie.
+  // STUMMVIDEO1 meldet dagegen nur einmal die Zeit und danach nur noch „spielt“.
+  const PLAYER = `<script>let q=new URLSearchParams(location.search),v=location.pathname.slice(7),t=+q.get('start'),z=1,ok=0,einmal=0;const m=o=>parent.postMessage(JSON.stringify(o),'*'),i=o=>m({event:'infoDelivery',info:o});
+    addEventListener('message',x=>{const d=JSON.parse(x.data);if(d.event==='listening'&&!ok){ok=1;m({event:'onReady'})}if(d.func==='loadVideoById'){i({currentTime:t,playerState:3});({videoId:v,startSeconds:t}=d.args[0]);z=1;einmal=0;m({event:'onStateChange',info:-1})}if(d.func==='pauseVideo'){z=2;m({event:'onStateChange',info:2})}if(d.func==='playVideo')z=1});
+    setInterval(()=>{if(!ok)return;if(v==='STUMMVIDEO1'){if(!einmal++)i({currentTime:t});m({event:'onStateChange',info:z});return}if(z===1){t+=t%100?3:4;i({currentTime:t})}},4)<\/script>`;
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   async function geraet(opt) {
     const c = await b.newContext(opt); c.setDefaultTimeout(5000); const p = await c.newPage();
@@ -66,11 +67,15 @@ const bilder = process.env.BILDER;
   await merken(0, 'Chorlieder'); await merken(1); await merken(2);
   await u.reload(); await u.waitForSelector('.kapitel'); await u.click('[data-tab=dListen]'); a.equal(await u.locator('.pl li').count(), 3);
   await u.locator('.pl li').nth(1).locator('text=↑').click(); a.match(await u.locator('.pl li').first().textContent(), /Das ist der Tag/); if (bilder) await u.screenshot({ path: bilder + '/listen.png' });
-  await u.locator('.pl .haupt').click(); await warte(u, '#sInfo', '1 von 3'); a.match(await u.getAttribute('#sBild iframe', 'src'), /embed\/AAAAAAAAAAA\?.*start=2637&end=6005/);
-  await warte(u, '#sPause', 'Pause'); await u.waitForTimeout(300); await u.click('#sPause'); await warte(u, '#sPause', 'Weiter'); if (bilder) await u.screenshot({ path: bilder + '/spieler.png' });
+  await u.locator('.pl .haupt').click(); await warte(u, '#sInfo', '1 von 3'); a.match(await u.getAttribute('#sBild iframe', 'src'), /embed\/AAAAAAAAAAA\?.*start=2637&origin/);
+  await warte(u, '#sPause', 'Pause'); a.match(await u.textContent('#sZeit'), /\/ 56:08$/); await u.click('#sPause'); await warte(u, '#sPause', 'Weiter');
+  const g = await u.locator('#sGriff').boundingBox(), ziehe = async (von, nach) => { await u.mouse.move(200, von); await u.mouse.down(); await u.mouse.move(200, nach, { steps: 4 }); await u.mouse.up(); };
+  await ziehe(g.y + 15, g.y + 120); a.ok(await u.locator('#spieler.klein').count(), 'heruntergezogen'); a.ok(await u.isVisible('#sBild iframe')); if (bilder) await u.screenshot({ path: bilder + '/klein.png' });
+  const g2 = await u.locator('#sGriff').boundingBox(); await ziehe(g2.y + 15, g2.y - 60); a.equal(await u.locator('#spieler.klein').count(), 0); await u.click('#sGriff'); a.equal(await u.locator('#spieler.klein').count(), 1); await u.click('#sGriff'); if (bilder) await u.screenshot({ path: bilder + '/spieler.png' });
   a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await u.click('#sPause'); await warte(u, '#sInfo', '2 von 3'); await u.click('#sNach'); await warte(u, '#sInfo', '3 von 3'); await warte(u, '#sInfo', 'Playlist zu Ende'); await u.click('#sZu'); await u.click('[data-tab=liste]'); a.equal(await u.locator('#sBild iframe').count(), 0);
   await u.click('#fText'); await u.click('#fNichts'); await u.click('#kats >> text=Orchester'); await u.click('h1'); await u.click('#alleSpielen'); await warte(u, '#sInfo', '1 von 1'); await u.click('#sZu');
+  await u.evaluate(() => Spieler.spiele([{ video: 'STUMMVIDEO1', t: 5, ende: 8, titel: 'A', info: '' }, { video: 'STUMMVIDEO1', t: 20, ende: 90, titel: 'B', info: '' }])); await warte(u, '#sTitel', 'A'); await u.waitForFunction(() => document.querySelector('#sTitel').textContent === 'B', null, { timeout: 7000 }); await u.click('#sZu');
   // Alle gefundenen Lieder merken: in vorhandene (ohne Doppelte, ohne zu entfernen) und in eine neue Playlist
   await u.click('#alleMerken'); if (bilder) await u.screenshot({ path: bilder + '/alle.png' }); await u.click('#fMerken .haupt'); await warte(u, '#mFehler', 'auswählen'); await u.locator('#mListen input').first().check(); await u.click('#fMerken .haupt'); await warte(u, '#meldung', 'schon in der Playlist');
   await u.click('#fText'); await u.click('#fLieder'); await u.click('h1'); if (bilder) await u.screenshot({ path: bilder + '/treffer.png' }); await u.click('#alleMerken'); await u.fill('#mName', 'Alles'); await u.click('#fMerken .haupt'); await warte(u, '#meldung', '2 Lieder hinzugefügt');

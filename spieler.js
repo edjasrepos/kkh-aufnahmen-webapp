@@ -13,24 +13,34 @@ const Spieler = (() => {
     $('sPause').textContent = laeuft ? 'Pause' : 'Weiter'; $('sVor').disabled = nr === 0; $('sNach').disabled = nr >= liste.length - 1;
   }
   function starte(n) {
-    nr = n; dran = false; const s = liste[nr];
+    nr = n; dran = false; spielt = false; $('sZeit').textContent = ''; const s = liste[nr];
     if (!rahmen) {
       rahmen = document.createElement('iframe'); rahmen.title = 'YouTube-Player'; rahmen.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
-      rahmen.src = YT + '/embed/' + s.video + '?enablejsapi=1&autoplay=1&playsinline=1&rel=0&start=' + s.t + (s.ende ? '&end=' + s.ende : '') + '&origin=' + encodeURIComponent(location.origin);
+      rahmen.src = YT + '/embed/' + s.video + '?enablejsapi=1&autoplay=1&playsinline=1&rel=0&start=' + s.t + '&origin=' + encodeURIComponent(location.origin);
       let n = 0; clearInterval(uhr);
       uhr = setInterval(() => { sende({ event: 'listening' }); if (++n > 40) clearInterval(uhr); }, 400);
       $('sBild').replaceChildren(rahmen);
-    } else befehl('loadVideoById', { videoId: s.video, startSeconds: s.t, ...(s.ende ? { endSeconds: s.ende } : {}) });
+    } else befehl('loadVideoById', { videoId: s.video, startSeconds: s.t });
     $('spieler').hidden = false; document.body.classList.add('spielt'); zeige();
   }
-  function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { dran = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = 'Playlist zu Ende'; } }
-  function stand(zustand, zeit) {
-    const s = liste[nr];
-    if (zustand !== undefined) { const l = zustand === 1 || zustand === 3; if (l !== laeuft) { laeuft = l; wachbleiben(l); zeige(); } }
-    // Nachzügler des vorigen Liedes ignorieren: erst zählen, wenn das neue wirklich läuft
-    if (!dran && laeuft && zeit !== undefined && zeit >= s.t - 3 && (!s.ende || zeit < s.ende - 1)) { dran = true; pannen = 0; }
-    if (dran && (zustand === 0 || (s.ende && zeit !== undefined && zeit >= s.ende && zeit < s.ende + 5))) weiter();
+  function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = 'Playlist zu Ende'; } }
+  let gemeldet = 0, spielt = false; // Zeitpunkt der letzten Zeitangabe; Player meldet ausdrücklich „spielt“
+  // Das Ende überwacht die App selbst: YouTube beachtet eine mitgegebene Endzeit nicht zuverlässig.
+  function stand(zustand, neu) {
+    const s = liste[nr]; let l = laeuft;
+    if (neu !== undefined) {
+      if (zeit !== undefined && neu > zeit && neu - zeit < 5) l = true; // Zeit läuft weiter, also läuft das Lied
+      zeit = neu; gemeldet = Date.now();
+      if (!dran && zeit >= s.t - 10 && (!s.ende || zeit < s.ende - 1)) { dran = true; pannen = 0; } // Nachzügler des vorigen Liedes ignorieren
+      uhrzeit();
+    }
+    if (zustand !== undefined) { l = zustand === 1 || zustand === 3; spielt = zustand === 1; }
+    if (l !== laeuft) { laeuft = l; wachbleiben(l); zeige(); }
+    if (dran && (zustand === 0 || (s.ende && zeit >= s.ende - (zustand === 2 ? 2 : 0.3)))) weiter();
   }
+  function uhrzeit() { const s = liste[nr], k = x => { x = Math.max(0, Math.floor(x)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); }; $('sZeit').textContent = dran ? k(zeit - s.t) + (s.ende ? ' / ' + k(s.ende - s.t) : '') : ''; }
+  // Bleiben Zeitangaben aus, obwohl das Lied spielt, zählt die eigene Uhr weiter
+  setInterval(() => { const s = liste[nr]; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && zeit + (Date.now() - gemeldet) / 1000 >= s.ende) weiter(); }, 500);
   let zeit;
   addEventListener('message', e => {
     if (!rahmen || e.origin !== YT || e.source !== rahmen.contentWindow) return;
@@ -41,13 +51,20 @@ const Spieler = (() => {
       melde('„' + liste[nr].titel + '“ lässt sich hier nicht abspielen' + ([101, 150].includes(d.info) ? ' (Einbetten ist nicht erlaubt).' : '.'));
       if (++pannen < Math.min(3, liste.length)) weiter(); return; // bei mehreren Fehlern nicht endlos springen
     }
-    if (d.event === 'onStateChange') return stand(typeof d.info === 'number' ? d.info : undefined, zeit);
-    if (d.info && typeof d.info === 'object') { if (typeof d.info.currentTime === 'number') zeit = d.info.currentTime; stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? zeit : undefined); }
+    if (d.event === 'onStateChange') return stand(typeof d.info === 'number' ? d.info : undefined);
+    if (d.info && typeof d.info === 'object') { stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
   });
-  function schliesse() { clearInterval(uhr); if (rahmen) rahmen.remove(); rahmen = null; laeuft = false; wachbleiben(false); $('spieler').hidden = true; document.body.classList.remove('spielt'); }
+  function schliesse() { clearInterval(uhr); if (rahmen) rahmen.remove(); rahmen = null; dran = false; spielt = false; laeuft = false; wachbleiben(false); $('spieler').hidden = true; document.body.classList.remove('spielt'); }
   $('sPause').onclick = () => befehl(laeuft ? 'pauseVideo' : 'playVideo');
   $('sVor').onclick = () => nr > 0 && starte(nr - 1); $('sNach').onclick = () => nr < liste.length - 1 && starte(nr + 1); $('sZu').onclick = schliesse;
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
+  // Griff: nach unten ziehen verkleinert, nach oben vergrößert, Tippen wechselt. Das Video bleibt sichtbar.
+  const sp = $('spieler'), griff = $('sGriff'); let y0 = null, dy = 0, gezogen = false;
+  function klein(an) { sp.classList.toggle('klein', an); griff.setAttribute('aria-expanded', String(!an)); griff.setAttribute('aria-label', an ? 'Player vergrößern' : 'Player verkleinern'); }
+  griff.onpointerdown = e => { y0 = e.clientY; dy = 0; gezogen = false; griff.setPointerCapture(e.pointerId); };
+  griff.onpointermove = e => { if (y0 === null) return; dy = e.clientY - y0; if (Math.abs(dy) > 6) gezogen = true; sp.style.transform = dy > 0 && !sp.classList.contains('klein') ? 'translateY(' + dy + 'px)' : ''; };
+  griff.onpointerup = griff.onpointercancel = () => { if (y0 === null) return; y0 = null; sp.style.transform = ''; if (dy > 40) klein(true); else if (dy < -25) klein(false); };
+  griff.onclick = () => { if (!gezogen) klein(!sp.classList.contains('klein')); gezogen = false; };
   // l: [{ video, t, ende, titel, info }]
   return { spiele(l, ab, melder) { if (!l.length) return; melde = melder || melde; schliesse(); liste = l; pannen = 0; zeit = undefined; starte(ab || 0); } };
 })();
