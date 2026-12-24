@@ -14,7 +14,7 @@
   let zeigen = SEITE, daten = LEER(), offen = null, eingang = null, beschaeftigt = false;
   let vorschlaege = []; try { vorschlaege = K.sauberVorschlaege(JSON.parse(lies('vorschlaege') || '[]')); } catch (e) { /* leer lassen */ }
   // abgewählte Inhalte; Gemeinsamer Gesang ist anfangs ausgeblendet
-  let aus = [K.GESANG]; try { const x = JSON.parse(localStorage.getItem('kkh:aus')); if (Array.isArray(x)) aus = x.filter(k => K.KATEGORIEN.includes(k)); if (aus.includes('Sonstiges') && !aus.includes('Gedicht') && !lies('gedicht')) aus.push('Gedicht'); } catch (e) { /* Vorgabe */ }
+  let aus = ['Sonstiges']; try { const x = JSON.parse(localStorage.getItem('kkh:filter')); if (Array.isArray(x)) aus = x.filter(k => K.KATEGORIEN.includes(k)); } catch (e) { /* Vorgabe */ }
   const melde = t => { $('meldung').textContent = t || ''; $('meldung').hidden = !t; };
 
   // ---------- Netz ----------
@@ -189,6 +189,8 @@
     fuelleZeit(); const [ab, bis, ztext] = zeitraum(); $('zText').textContent = 'Zeit: ' + ztext;
     if (!$('kats').children.length) $('kats').append(...K.KATEGORIEN.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'f' + i; c.value = x; c.onchange = () => setzeAus(c.checked ? aus.filter(y => y !== x) : [...aus, x]); l.append(c, el('span'), el('small', '', 'leise')); return l; }));
     const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1;
+    const reihe = [...$('kats').children].sort((a, b) => (zahl[b.children[0].value] || 0) - (zahl[a.children[0].value] || 0)); // häufigste zuerst
+    if (reihe.some((l, i) => l !== $('kats').children[i])) $('kats').append(...reihe);
     for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = x; l.children[2].textContent = zahl[x] || 0; }
     $('fText').textContent = aus.length ? 'Inhalte: ' + (K.KATEGORIEN.length - aus.length) + ' von ' + K.KATEGORIEN.length : 'Inhalte: alle';
     let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked);
@@ -203,7 +205,7 @@
         const i = alle.findIndex(x => x.id === k.id), ende = alle[i + 1] ? alle[i + 1].t : v.dauer, li = el('li', null, 'kapitel'), a = el('a'), d = el('div'), z = el('time', K.zeit(k.t));
         setzeLink(a, v.id, k.von || k.t);
         d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
-        const info = [k.titel ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
+        const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
         if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu'));
         a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe');
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
@@ -393,7 +395,7 @@
     if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
     if (o) waehle(o[1], +o[2], 'Brave wurde nicht gefunden.');
   }
-  const setzeAus = l => { aus = l; schreib('gedicht', '1'); schreib('aus', JSON.stringify(aus)); zeigen = SEITE; zeichne(); };
+  const setzeAus = l => { aus = l; schreib('filter', JSON.stringify(aus)); zeigen = SEITE; zeichne(); };
   $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...K.KATEGORIEN]); $('fLieder').onclick = () => setzeAus(K.KATEGORIEN.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
   document.addEventListener('click', e => { for (const d of document.querySelectorAll('.klapp[open]')) if (!d.contains(e.target)) d.open = false; });
   // Filterfenster endet immer über dem Player und scrollt in sich

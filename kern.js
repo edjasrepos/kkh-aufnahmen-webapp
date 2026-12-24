@@ -96,6 +96,7 @@
     if (kat === 'Sonstiges' && kategorie(art) === 'Gedicht') kat = 'Gedicht'; // vor Einführung dieser Kategorie gespeichert
     const q = !titel && ausAnfuehrung(art); // auch bei schon gespeicherten Einträgen; eine selbst gewählte Kategorie bleibt
     if (q) { if (kat === kategorie(art)) kat = kategorie(q.art); art = q.art; titel = q.titel; }
+    if (kat === 'Sonstiges' && /^psalm\s*\d/i.test(titel)) kat = 'Psalm/Lesung'; // z. B. Begrüßung: Psalm 147
     const r = { id: k.id, t: k.t, art, titel, kat, notiz: text(k.notiz, 500) };
     // von/bis: wo es wirklich losgeht und aufhört; nur vorhanden, wenn markiert
     if (Number.isInteger(k.von) && k.von > k.t && k.von <= 359999) r.von = k.von;

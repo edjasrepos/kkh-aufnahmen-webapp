@@ -26,6 +26,7 @@ test('Beginn und Ende', () => {
   a.ok(!('von' in K.sauberKapitel({ id: 'a', t: 1, art: 'Chor', titel: '', kat: '', notiz: '' })));
 });
 test('Gedicht als eigene Kategorie, auch bei alten Daten', () => { const k = (art, kat) => K.sauberKapitel({ id: 'a', t: 1, art, titel: '', kat, notiz: '' }).kat; a.deepEqual([k('Gedicht', 'Sonstiges'), k('Kindergedicht', 'Sonstiges'), k('Abendmahl', 'Sonstiges'), k('Gedicht', 'Kinder'), K.kategorie('Einsegnung der Schulkinder'), K.kategorie('Gedichte')], ['Gedicht', 'Gedicht', 'Sonstiges', 'Kinder', 'Sonstiges', 'Gedicht']); a.ok(!K.istMusik({ kat: 'Gedicht' })); });
+test('Psalm gehört zusammen', () => { const k = (art, titel) => K.sauberKapitel({ id: 'a', t: 1, art, titel, kat: K.kategorie(art), notiz: '' }).kat; a.deepEqual([k('Begrüßung', 'Psalm 147'), k('Psalm', 'Psalm 24'), k('Predigt 1', 'Psalm 23'), k('Begrüßung', '')], ['Psalm/Lesung', 'Psalm/Lesung', 'Predigt', 'Sonstiges']); });
 test('Datum', () => { a.equal(K.datumAus('Hennef 20.12.2026 Gottesdienst'), '2026-12-20'); a.equal(K.datumAus('31.02.2026'), ''); });
 test('Suche', () => {
   const v = { titel: 'Gottesdienst', datum: '2026-12-13' }, k = { art: 'Predigt 1', titel: 'Matthäus 11, 2-10', notiz: '', kat: 'Predigt' };

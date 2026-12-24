@@ -44,7 +44,9 @@ const bilder = process.env.BILDER;
   a.equal(await c.locator('.video').count(), 2); a.equal(await c.evaluate(() => window.xss), undefined);
   a.ok(!/Gottesdienst|AAAA/.test(datei), 'verschlüsselt'); a.ok(nachrichten.every(x => x === 'Aktualisiert'));
   await c.fill('#q', 'mathäus 11'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.fill('#q', '');
-  a.ok(!/Gemeinsamer Gesang/.test(await c.textContent('#videos')), 'anfangs ausgeblendet'); await c.click('#fText'); await c.click('#fNichts'); a.equal(await c.textContent('#anzahl'), '0 Einträge'); await c.click('#kats >> text=Chorlied'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.click('#fLieder'); a.equal(await c.textContent('#anzahl'), '2 Einträge'); if (bilder) await c.screenshot({ path: bilder + '/pc.png' }); await c.click('#fAlle'); a.equal(await c.textContent('#anzahl'), '5 Einträge'); await c.click('h1'); a.ok(!await c.isVisible('#fFeld'));
+  a.match(await c.textContent('#videos'), /Gemeinsamer Gesang/); a.equal(await c.textContent('#fText'), 'Inhalte: 10 von 11'); await c.click('#fText');
+  a.deepEqual(await c.evaluate(() => [...document.querySelectorAll('#kats input:not(:checked)')].map(x => x.value)), ['Sonstiges']); { const n = await c.evaluate(() => [...document.querySelectorAll('#kats small')].map(x => +x.textContent)); a.deepEqual(n, [...n].sort((x, y) => y - x)); a.ok(n[0] > 0); }
+  await c.click('#fNichts'); a.equal(await c.textContent('#anzahl'), '0 Einträge'); await c.click('#kats >> text=Chorlied'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.click('#fLieder'); a.equal(await c.textContent('#anzahl'), '2 Einträge'); if (bilder) await c.screenshot({ path: bilder + '/pc.png' }); await c.click('#fAlle'); a.equal(await c.textContent('#anzahl'), '5 Einträge'); await c.click('h1'); a.ok(!await c.isVisible('#fFeld'));
   await c.check('#fehlt'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.uncheck('#fehlt');
   { // Zeitfilter: Jahr, Monat, Tag, Zeitraum
     const n = () => c.locator('.video').count(), z = () => c.textContent('#zText'), alle = await n(); a.equal(await z(), 'Zeit: alle'); await c.click('#zText');
