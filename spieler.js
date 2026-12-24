@@ -54,17 +54,17 @@ const Spieler = (() => {
     if (d.event === 'onStateChange') return stand(typeof d.info === 'number' ? d.info : undefined);
     if (d.info && typeof d.info === 'object') { stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
   });
-  function schliesse() { clearInterval(uhr); if (rahmen) rahmen.remove(); rahmen = null; dran = false; spielt = false; laeuft = false; wachbleiben(false); $('spieler').hidden = true; document.body.classList.remove('spielt'); }
+  function schliesse() { clearInterval(uhr); if (rahmen) rahmen.remove(); rahmen = null; dran = false; spielt = false; laeuft = false; wachbleiben(false); $('spieler').hidden = true; klein(false); document.body.classList.remove('spielt'); }
   $('sPause').onclick = () => befehl(laeuft ? 'pauseVideo' : 'playVideo');
-  $('sVor').onclick = () => nr > 0 && starte(nr - 1); $('sNach').onclick = () => nr < liste.length - 1 && starte(nr + 1); $('sZu').onclick = schliesse;
+  $('sVor').onclick = () => nr > 0 && starte(nr - 1); $('sNach').onclick = () => nr < liste.length - 1 && starte(nr + 1);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
-  // Griff: nach unten ziehen verkleinert, nach oben vergrößert, Tippen wechselt. Das Video bleibt sichtbar.
+  // Griff: nach unten ziehen verkleinert, noch einmal schließt, nach oben vergrößert, Tippen wechselt. Das Video bleibt sichtbar.
   const sp = $('spieler'), griff = $('sGriff'); let y0 = null, dy = 0, gezogen = false;
   function klein(an) { sp.classList.toggle('klein', an); griff.setAttribute('aria-expanded', String(!an)); griff.setAttribute('aria-label', an ? 'Player vergrößern' : 'Player verkleinern'); }
   griff.onpointerdown = e => { y0 = e.clientY; dy = 0; gezogen = false; griff.setPointerCapture(e.pointerId); };
-  griff.onpointermove = e => { if (y0 === null) return; dy = e.clientY - y0; if (Math.abs(dy) > 6) gezogen = true; sp.style.transform = dy > 0 && !sp.classList.contains('klein') ? 'translateY(' + dy + 'px)' : ''; };
-  griff.onpointerup = griff.onpointercancel = () => { if (y0 === null) return; y0 = null; sp.style.transform = ''; if (dy > 40) klein(true); else if (dy < -25) klein(false); };
+  griff.onpointermove = e => { if (y0 === null) return; dy = e.clientY - y0; if (Math.abs(dy) > 6) gezogen = true; sp.style.transform = dy > 0 ? 'translateY(' + dy + 'px)' : ''; };
+  griff.onpointerup = griff.onpointercancel = () => { if (y0 === null) return; y0 = null; sp.style.transform = ''; if (dy > 40) { if (sp.classList.contains('klein')) schliesse(); else klein(true); } else if (dy < -25) klein(false); };
   griff.onclick = () => { if (!gezogen) klein(!sp.classList.contains('klein')); gezogen = false; };
   // l: [{ video, t, ende, titel, info }]
-  return { spiele(l, ab, melder) { if (!l.length) return; melde = melder || melde; schliesse(); liste = l; pannen = 0; zeit = undefined; starte(ab || 0); } };
+  return { schliesse, spiele(l, ab, melder) { if (!l.length) return; melde = melder || melde; schliesse(); liste = l; pannen = 0; zeit = undefined; starte(ab || 0); } };
 })();

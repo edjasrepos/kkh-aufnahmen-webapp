@@ -161,7 +161,7 @@
       const m = el('button', 'Eintrag ergänzen', 'mehr'); m.type = 'button'; m.onclick = () => oeffneKapitel(v, null);
       b.append(kopfz, ul, m); return b;
     }).filter(Boolean);
-    if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „Hinzufügen“.' : ''));
+    if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     $('treffer').hidden = !gefunden.length; $('alleSpielen').textContent = gefunden.length === 1 ? '1 Lied abspielen' : gefunden.length + ' Lieder abspielen';
