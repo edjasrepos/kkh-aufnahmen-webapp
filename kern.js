@@ -59,6 +59,17 @@
   const istMusik = k => MUSIK.includes(k.kat);
   const titelFehlt = k => !k.titel && istMusik(k) && k.kat !== GESANG && !/gedicht|vortrag|aufführung|anspiel/i.test(k.art);
 
+  // Übersicht aller Schreibweisen zum Durchsehen, bewusst ohne Video-IDs, Links und Notizen
+  function pruefliste(d) {
+    const arten = new Map(), titel = new Set(), alle = d.videos.flatMap(v => v.kapitel); let fehlt = 0;
+    for (const k of alle) {
+      const s = k.kat + ' | ' + k.art + (k.titel ? '' : ' | ohne Titel'), x = arten.get(s) || { n: 0, bsp: k.titel }; x.n++; arten.set(s, x); if (titelFehlt(k)) fehlt++;
+      if (k.titel && /["„“”«»|:]|\s[-–—]\s|^\W|^\d+\.?\s|\d:\d\d|^.{0,2}$|.{70}/.test(k.titel) && !['Predigt', 'Psalm/Lesung'].includes(k.kat)) titel.add(k.art + ' | ' + k.titel);
+    }
+    return ['KKH Prüfliste', d.videos.length + ' Aufnahmen, ' + alle.length + ' Einträge, ' + fehlt + ' ohne Titel, ' + d.ohne.length + ' Videos ohne Kapitel', '', 'Anzahl | Kategorie | Bezeichnung | Beispiel',
+      ...[...arten].sort((a, b) => a[0].localeCompare(b[0], 'de')).map(([s, x]) => x.n + ' | ' + s + (x.bsp ? ' | ' + x.bsp : '')), '', 'Auffällige Titel', ...titel].join('\n');
+  }
+
   // ---------- Prüfung fremder oder geladener Daten ----------
   const text = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n) : '';
   function sauberKapitel(k) {
@@ -137,6 +148,6 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, intent, zeit, sekunden, datumAus, kategorie, kapitelAus, titelFehlt, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, intent, zeit, sekunden, datumAus, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);

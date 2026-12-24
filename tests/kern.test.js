@@ -11,6 +11,10 @@ test('Titel in Anführungszeichen', () => {
   const alt = kat => K.sauberDaten({ v: 1, videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-01-01', kapitel: [{ id: 'k5', t: 5, art: 'Gruppenlied "Chor der Engel"', titel: '', kat, notiz: '' }] }], ohne: [] }).videos[0].kapitel[0];
   a.deepEqual([alt('Chorlied').art, alt('Chorlied').titel, alt('Chorlied').kat, alt('Orchester').kat], ['Gruppenlied', 'Chor der Engel', 'Gruppenlied', 'Orchester']); a.ok(!K.titelFehlt(alt('Chorlied')));
 });
+test('Prüfliste', () => {
+  const k = K.kapitelAus('0:10 Chorlied: Aha\n0:20 Chorlied: B - C\n0:30 Orchester\n0:40 Predigt: Joh 1, 1').map(x => ({ ...x, notiz: 'geheim' })), t = K.pruefliste({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-01-01', kapitel: k }], ohne: ['BBBBBBBBBBB'] });
+  a.ok(!/AAAAAAAAAAA|BBBBBBBBBBB|geheim|http/.test(t)); a.match(t, /1 Aufnahmen, 4 Einträge, 1 ohne Titel, 1 Videos/); a.match(t, /^2 \| Chorlied \| Chorlied \| Aha$/m); a.match(t, /^1 \| Orchester \| Orchester \| ohne Titel$/m); a.match(t, /Auffällige Titel\nChorlied \| B - C$/);
+});
 test('Datum', () => { a.equal(K.datumAus('Hennef 20.12.2026 Gottesdienst'), '2026-12-20'); a.equal(K.datumAus('31.02.2026'), ''); });
 test('Suche', () => {
   const v = { titel: 'Gottesdienst', datum: '2026-12-13' }, k = { art: 'Predigt 1', titel: 'Matthäus 11, 2-10', notiz: '', kat: 'Predigt' };

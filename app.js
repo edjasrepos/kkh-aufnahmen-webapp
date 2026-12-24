@@ -336,6 +336,7 @@
   function zeigeEinst() {
     $('eOeffnen').value = lies('oeffnen') || 'auto'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
+    $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
     $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt'); $('verwalten').open = verwaltet();
   }
   function zeigeTab(id) {
@@ -353,6 +354,11 @@
     if ($('ePat').value.trim() || c) { if (verwaltet()) { const s = await holeStand(); if (!s.sha && !lies('code')) await speichere(d => d); } }
     zeigeEinst(); zeichne(); zeigeTab('liste'); await lade();
   }); };
+  $('pKopieren').onclick = async () => {
+    const t = K.pruefliste(daten);
+    try { await navigator.clipboard.writeText(t); $('pKopieren').textContent = 'Kopiert'; setTimeout(() => { $('pKopieren').textContent = 'Prüfliste kopieren'; }, 2500); }
+    catch (e) { $('pText').value = t; $('pText').hidden = false; $('pText').focus(); $('pText').select(); } // dann von Hand kopieren
+  };
   $('kopieren').onclick = async () => { try { await navigator.clipboard.writeText(einladung()); $('kopieren').textContent = 'Kopiert'; } catch (e) { prompt('Einladungslink:', einladung()); } setTimeout(() => { $('kopieren').textContent = 'Einladungslink kopieren'; }, 2500); };
   $('neuerCode').onclick = () => { if (confirm('Alle brauchen danach einen neuen Einladungslink. Fortfahren?')) mach('neuerCode', 'eFehler', async () => { await speichere(d => d, K.neuerCode()); zeigeEinst(); $('eFehler').textContent = 'Neuer Code gilt. Verschicke jetzt den neuen Einladungslink.'; }); };
   $('abmelden').onclick = () => { if (confirm('GitHub- und YouTube-Schlüssel von diesem Gerät löschen? Lesen geht weiter.')) { schreib('pat', ''); schreib('yt', ''); zeigeEinst(); zeichne(); } };

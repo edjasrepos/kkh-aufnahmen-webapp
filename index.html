@@ -47,6 +47,7 @@
     <label for="eCode">Zugangscode <span id="codeStand"></span></label><input type="password" id="eCode" autocomplete="new-password" placeholder="Nur auf einem neuen Gerät nötig">
     <div id="einladung" hidden><h3>Einladung</h3><p class="leise">Wer diesen Link hat, kann alle Aufnahmen sehen. Bewahre ihn auch für dich sicher auf: Er enthält den Zugangscode.</p>
       <div class="reihe"><button type="button" id="kopieren">Einladungslink kopieren</button><button type="button" id="neuerCode" class="gefahr">Zugangscode ändern</button></div></div>
+    <div id="pruefen" hidden><h3>Einträge prüfen</h3><p class="leise">Kopiert alle vorkommenden Bezeichnungen und auffälligen Titel, ohne Links und ohne Zugangscode.</p><div class="reihe"><button type="button" id="pKopieren">Prüfliste kopieren</button></div><textarea id="pText" rows="8" readonly hidden aria-label="Prüfliste"></textarea></div>
     <div class="reihe"><button type="button" id="abmelden" class="gefahr">Schlüssel von diesem Gerät löschen</button></div>
   </details>
   <p class="fehler" id="eFehler" role="alert"></p>

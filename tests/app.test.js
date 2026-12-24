@@ -89,6 +89,9 @@ const bilder = process.env.BILDER;
   await menue(u, '#treffer', 0, 'zur Playlist'); if (bilder) await u.screenshot({ path: bilder + '/alle.png' }); await u.click('#fMerken .haupt'); await warte(u, '#mFehler', 'auswählen'); await u.locator('#mListen input').first().check(); await u.click('#fMerken .haupt'); await warte(u, '#meldung', 'schon in der Playlist');
   await u.click('#fText'); await u.click('#fLieder'); await u.click('h1'); if (bilder) await u.screenshot({ path: bilder + '/treffer.png' }); await menue(u, '#treffer', 0, 'zur Playlist'); await u.fill('#mName', 'Alles'); await u.click('#fMerken .haupt'); await warte(u, '#meldung', '2 Lieder hinzugefügt');
   a.deepEqual(await u.evaluate(() => JSON.parse(localStorage['kkh:listen']).map(l => [l.name, l.lieder.length, Object.keys(l.lieder[0]).join()])), [['Chorlieder', 3, 'v,k'], ['Alles', 2, 'v,k']]); await u.click('#fText'); await u.click('#fAlle'); await u.click('h1');
+  // Prüfliste: nur für Verwalter, ohne Zwischenablage als Textfeld
+  await c.click('[data-tab=dEinst]'); await c.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('x')); }); await c.click('#pKopieren'); await c.waitForSelector('#pText:visible'); a.match(await c.inputValue('#pText'), /^KKH Prüfliste\n\d+ Aufnahmen/); await c.click('[data-tab=liste]');
+  a.ok(await u.evaluate(() => document.querySelector('#pruefen').hidden));
   // Codewechsel sperrt den alten Zugang, Abmelden lässt Lesen zu
   await c.click('[data-tab=dEinst]'); await c.click('#neuerCode'); await warte(c, '#eFehler', 'Neuer Code gilt'); a.notEqual(await c.evaluate(() => localStorage['kkh:code']), code); await c.click('#abmelden'); await c.click('[data-tab=liste]'); a.ok(!await c.isVisible('#zuNeu')); a.ok(await c.isVisible('.kapitel'));
   await u.reload(); await warte(u, '#meldung', 'Zugang gilt nicht mehr');
