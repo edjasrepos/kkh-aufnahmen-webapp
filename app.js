@@ -116,7 +116,7 @@
   function fuelleZeit() { // nur Tage, Monate und Jahre anbieten, zu denen es Aufnahmen gibt
     const tage = [...new Set(daten.videos.map(v => v.datum).filter(Boolean))].sort().reverse(); if (zStand === tage.join()) return; zStand = tage.join();
     const am = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', o), setze = (id, n, name) => { const alt = $(id).value, l = [...new Set(tage.map(d => d.slice(0, n)))]; $(id).replaceChildren(...l.map(x => new Option(name(x), x))); if (l.includes(alt)) $(id).value = alt; };
-    setze('zJahr', 4, x => x); setze('zMonat', 7, x => am(x + '-01', { month: 'long', year: 'numeric' })); setze('zTag', 10, x => am(x, { weekday: 'short' }) + ' ' + kurz(x));
+    setze('zJahr', 4, x => x); setze('zMonat', 7, x => am(x + '-01', { month: 'long', year: 'numeric' })); setze('zTag', 10, x => (K.feiertag(x) ? K.feiertag(x) + ', ' : '') + am(x, { weekday: 'short' }) + ' ' + kurz(x));
   }
   function zeitraum() { // [ab, bis, Text]; Vergleich als ISO-Text, ~ steht hinter allen Ziffern
     const art = document.querySelector('[name=zArt]:checked').value, feld = { jahr: 'zJahr', monat: 'zMonat', tag: 'zTag' }[art];
@@ -200,7 +200,7 @@
       if (!l.length && (filtert || alle.length)) return null;
       n += l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
-      t.append(el('h2', tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
+      const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [[verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       for (const k of l) {
         const i = alle.findIndex(x => x.id === k.id), ende = alle[i + 1] ? alle[i + 1].t : v.dauer, li = el('li', null, 'kapitel'), a = el('a'), d = el('div'), z = el('time', K.zeit(k.t));

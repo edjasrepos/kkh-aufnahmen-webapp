@@ -30,6 +30,11 @@ test('Gruppen ohne Sonstiges, auch bei alten Daten', () => {
   for (const [g, l] of Object.entries(erw)) for (const x of l) a.equal(k(x), g, x); a.ok(!K.KATEGORIEN.includes('Sonstiges')); a.ok(!K.istMusik({ kat: 'Gedicht' })); a.equal(K.kategorie('Gemeinsamer Gesang + Abschluss Gebet'), 'Gemeinsamer Gesang');
 });
 test('Psalm gehört zusammen', () => { const k = (art, titel) => K.sauberKapitel({ id: 'a', t: 1, art, titel, kat: K.kategorie(art), notiz: '' }).kat; a.deepEqual([k('Begrüßung', 'Psalm 147'), k('Psalm', 'Psalm 24'), k('Predigt 1', 'Psalm 23'), k('Begrüßung', '')], ['Psalm/Lesung', 'Psalm/Lesung', 'Predigt', 'Begrüßung/Einleitung']); });
+test('Feiertage', () => {
+  const erw = { '2026-12-24': 'Heiligabend', '2026-12-20': '4. Advent', '2026-11-29': '1. Advent', '2026-11-22': 'Totensonntag', '2026-11-18': 'Buß- und Bettag', '2026-10-04': 'Erntedank', '2026-04-05': 'Ostersonntag', '2026-04-06': 'Ostermontag', '2026-04-03': 'Karfreitag', '2026-05-14': 'Christi Himmelfahrt', '2026-05-24': 'Pfingstsonntag', '2026-06-04': 'Fronleichnam', '2023-12-24': 'Heiligabend', '2023-12-03': '1. Advent', '2023-04-09': 'Ostersonntag', '2024-03-31': 'Ostersonntag', '2025-04-20': 'Ostersonntag', '2025-06-08': 'Pfingstsonntag', '2024-10-06': 'Erntedank', '2023-10-01': 'Erntedank', '2026-12-17': '', '': '' };
+  for (const [d, n] of Object.entries(erw)) a.equal(K.feiertag(d), n, d);
+  const s = (q, datum) => K.passt(q, { titel: 'x', datum }, { art: 'Chor', titel: 'y', notiz: '', kat: 'Chorlied' }); a.ok(s('ostern', '2026-04-06')); a.ok(s('weihnachten', '2026-12-24')); a.ok(!s('ostern', '2026-12-17'));
+});
 test('Datum', () => { a.equal(K.datumAus('Hennef 20.12.2026 Gottesdienst'), '2026-12-20'); a.equal(K.datumAus('31.02.2026'), ''); });
 test('Suche', () => {
   const v = { titel: 'Gottesdienst', datum: '2026-12-13' }, k = { art: 'Predigt 1', titel: 'Matthäus 11, 2-10', notiz: '', kat: 'Predigt' };

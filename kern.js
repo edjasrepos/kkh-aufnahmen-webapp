@@ -119,6 +119,27 @@
     return (Array.isArray(l) ? l : []).slice(0, 400).map(x => { const k = x && sauberKapitel(x.kapitel); return k && ID.test(x.video) ? { video: x.video, kapitel: k } : null; }).filter(Boolean);
   }
 
+  // ---------- Feiertage ----------
+  const festtage = new Map(); // je Jahr: Datum -> Name
+  function feiertag(iso) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(iso)) return ''; const j = +iso.slice(0, 4);
+    if (!festtage.has(j)) {
+      const f = {}, d = (m, t) => Date.UTC(j, m - 1, t), T = 864e5, setze = (ms, n) => { f[new Date(ms).toISOString().slice(0, 10)] = n; };
+      const a = j % 19, b = Math.floor(j / 100), c = j % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), x = h + l - 7 * m + 114;
+      const ostern = d(Math.floor(x / 31), x % 31 + 1), ab = (ms, tag) => ms + (tag - new Date(ms).getUTCDay() + 7) % 7 * T; // erster Wochentag ab einem Datum
+      const advent = ab(d(11, 27), 0); // 1. Advent
+      // Spätere Einträge gewinnen, wenn zwei auf denselben Tag fallen
+      for (const [ms, n] of [[d(1, 6), 'Heilige Drei Könige'], [d(5, 1), 'Tag der Arbeit'], [d(10, 3), 'Tag der Deutschen Einheit'], [d(10, 31), 'Reformationstag'], [d(11, 1), 'Allerheiligen'], [ab(d(10, 1), 0), 'Erntedank'],
+        [advent - 11 * T, 'Buß- und Bettag'], [advent - 7 * T, 'Totensonntag'], ...[0, 1, 2, 3].map(i => [advent + i * 7 * T, (i + 1) + '. Advent']),
+        [ostern - 7 * T, 'Palmsonntag'], [ostern - 3 * T, 'Gründonnerstag'], [ostern - 2 * T, 'Karfreitag'], [ostern - T, 'Karsamstag'], [ostern, 'Ostersonntag'], [ostern + T, 'Ostermontag'], [ostern + 39 * T, 'Christi Himmelfahrt'], [ostern + 49 * T, 'Pfingstsonntag'], [ostern + 50 * T, 'Pfingstmontag'], [ostern + 60 * T, 'Fronleichnam'],
+        [d(1, 1), 'Neujahr'], [d(12, 24), 'Heiligabend'], [d(12, 25), '1. Weihnachtstag'], [d(12, 26), '2. Weihnachtstag'], [d(12, 31), 'Silvester']]) setze(ms, n);
+      festtage.set(j, f);
+    }
+    return festtage.get(j)[iso] || '';
+  }
+  // auch unter dem Namen des ganzen Festes zu finden; ohne Zahl, sonst träfe „Mt 3“ den 3. Advent
+  const festworte = n => n.replace(/^\d\. /, '') + (/^Oster/.test(n) ? ' Ostern' : /^Pfingst/.test(n) ? ' Pfingsten' : /Weihnacht|Heiligabend/.test(n) ? ' Weihnachten' : '');
+
   // ---------- Suche ----------
   const falte = s => String(s).toLowerCase().replace(/ß/g, 'ss').replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const woerter = s => falte(s).split(/[^a-z0-9]+/).filter(Boolean);
@@ -146,7 +167,7 @@
   function passt(anfrage, video, k) {
     const q = woerter(anfrage); if (!q.length) return true;
     let w = gemerkt.get(k);
-    if (!w) gemerkt.set(k, w = [...new Set(woerter([k.art, k.titel, k.notiz, k.kat, video.titel, deutsch(video.datum)].join(' ')))]);
+    if (!w) gemerkt.set(k, w = [...new Set(woerter([k.art, k.titel, k.notiz, k.kat, video.titel, deutsch(video.datum), festworte(feiertag(video.datum))].join(' ')))]);
     return q.every(q => w.some(x => wortPasst(q, x)));
   }
 
@@ -172,6 +193,6 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);
