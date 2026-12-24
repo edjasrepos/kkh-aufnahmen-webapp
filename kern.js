@@ -30,6 +30,7 @@
     const a = art.toLowerCase(), chor = /chor(?!al)/.test(a), lied = chor || /lied|gesang|singen|hymne|choral|solo|duett/.test(a);
     if (/predigt|andacht|botschaft/.test(a)) return 'Predigt';
     if (lied && /gemeinsam|gemeinde/.test(a)) return 'Gemeinsamer Gesang';
+    if (!lied && /gedicht|einsegnung/.test(a)) return 'Sonstiges'; // kein Lied, soll nicht in der Musik laufen
     if (/kinder|jungschar|sonntagsschul/.test(a)) return 'Kinder';
     if (/orchester|bläser|posaune|instrumental|musikstück/.test(a)) return 'Orchester';
     if (chor) return 'Chorlied';
@@ -41,6 +42,22 @@
   }
   // Chorlied "Titel" oder Chorlied „Titel“ (Zusatz): Art und Titel trennen
   function ausAnfuehrung(s) { const m = /^([^:"„“”«»]{2,40}?)[\s,–—-]*["„“”«»]\s*([^"„“”«»]+?)\s*["„“”«»]\s*(.*)$/.exec(s); return m && { art: m[1].trim(), titel: (m[2] + ' ' + m[3]).trim() }; }
+  const BUCH = /^(?:[1-5]\.?\s*)?(?:Mose|Josua|Richter|Rut|Samuel|Könige|Chronik|Esra|Nehemia|Ester|Hiob|Sprüche|Prediger|Hohelied|Jesaja|Jeremia|Klagelieder|Hesekiel|Daniel|Hosea|Joel|Amos|Obadja|Jona|Micha|Nahum|Habakuk|Zefanja|Haggai|Sacharja|Maleachi|Matthäus|Markus|Lukas|Johannes|Apostelgeschichte|Römer|Korinther|Galater|Epheser|Philipper|Kolosser|Thessalonicher|Timotheus|Titus|Philemon|Petrus|Hebräer|Jakobus|Judas|Offenbarung)\s*\d/;
+  // Schreibweisen vereinheitlichen: Tippfehler, "1.Predigt", "Galater 4,21"
+  const glatt = s => s.replace(/\s+/g, ' ').replace(/^(\d)\.(?=[A-ZÄÖÜ])/, '$1. ').trim();
+  const glattArt = s => glatt(s).replace(/^[.:]\d\d\s+/, '').replace(/\bGe\w*sam(er?|es) Ges+ang\b/gi, 'Gemeinsamer Gesang').replace(/\bAbschlus\b/g, 'Abschluss').replace(/\bJungscher\b/g, 'Jungschar').replace(/^Predigt\s*(\d)\.$/, 'Predigt $1');
+  const glattTitel = s => { s = glatt(s); return BUCH.test(s) || /^psalm\s*\d/i.test(s) ? s.replace(/(\d),(?=\d)/g, '$1, ') : s; };
+  // eine Kapitelzeile ohne Zeit in Art und Titel zerlegen
+  function erkenne(zeile) {
+    const z = glatt(zeile), q = ausAnfuehrung(z); let m, art = z, titel = '';
+    if (q) ({ art, titel } = q);
+    else if ((m = /^([^:]{2,40}):(?:\s+|(?=\D))(.+)$/.exec(z))) { art = m[1]; titel = m[2]; }
+    else if (/^psalm\s*\d/i.test(z)) { art = 'Psalm'; titel = z; }
+    else if (BUCH.test(z)) { art = 'Predigt'; titel = z; } // nur die Bibelstelle steht da
+    else if ((m = /^((?:\d\. )?Predigt(?: \d)?)\s*(\S.*)$/.exec(z)) && BUCH.test(m[2])) { art = m[1]; titel = m[2]; }
+    else if ((m = /^(Gruppenlied|Chorlied|Chor) ([A-ZÄÖÜ].*\s.*)$/.exec(z))) { art = m[1]; titel = m[2]; } // Trennzeichen vergessen
+    return { art: glattArt(art), titel: glattTitel(titel) };
+  }
   function kapitelAus(beschreibung) {
     const liste = [], da = new Set();
     for (const zeile of String(beschreibung || '').split(/\r?\n/)) {
@@ -49,9 +66,7 @@
       const t = sekunden(m[1]);
       if (t === null || da.has(t)) continue;
       da.add(t);
-      const q = ausAnfuehrung(m[2]), p = q ? [0, q.art, q.titel] : /^([^:]{2,40}):\s+(.+)$/.exec(m[2]);
-      let art = p ? p[1].trim() : m[2], titel = p ? p[2] : '';
-      if (!p && /^psalm\s*\d/i.test(art)) { titel = art; art = 'Psalm'; }
+      const { art, titel } = erkenne(m[2]);
       liste.push({ id: 'k' + t, t, art, titel, kat: kategorie(art), notiz: '' });
     }
     return liste.sort((a, b) => a.t - b.t);
@@ -148,6 +163,6 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, intent, zeit, sekunden, datumAus, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, intent, erkenne, zeit, sekunden, datumAus, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);

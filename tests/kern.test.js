@@ -15,6 +15,11 @@ test('Prüfliste', () => {
   const k = K.kapitelAus('0:10 Chorlied: Aha\n0:20 Chorlied: B - C\n0:30 Orchester\n0:40 Predigt: Joh 1, 1').map(x => ({ ...x, notiz: 'geheim' })), t = K.pruefliste({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-01-01', kapitel: k }], ohne: ['BBBBBBBBBBB'] });
   a.ok(!/AAAAAAAAAAA|BBBBBBBBBBB|geheim|http/.test(t)); a.match(t, /1 Aufnahmen, 4 Einträge, 1 ohne Titel, 1 Videos/); a.match(t, /^2 \| Chorlied \| Chorlied \| Aha$/m); a.match(t, /^1 \| Orchester \| Orchester \| ohne Titel$/m); a.match(t, /Auffällige Titel\nChorlied \| B - C$/);
 });
+test('Schreibweisen', () => {
+  const e = s => { const x = K.erkenne(s); return [x.art, x.titel, K.kategorie(x.art)].join('|'); };
+  a.deepEqual(['Gruppenlied:Ganz tief', 'Chor Christus hält mich fest', 'Gruppenlied O Herr, wer darf zu dir?', '2. PredigtJohannes 12,37-43', '1. Samuel 16, 1-13', '1.Predigt: 1.Korinther 9,24', 'Predigt2.: Jeremia 9, 22-23', 'Gemnsamer Gesang', 'Geminsamer Gesang', 'Gemeinsamer Gessang', 'Gemeinsame Gesang', 'Gemeinsamer GEsang + Abschlus', 'Kindergedichte', 'Kinderchor + Kindergedichte', 'Psalm 73, 1-3', 'Gruppenlied Schwarzach', 'Orchester', 'Chor und Orchester', 'Beginn 10:30'].map(e),
+    ['Gruppenlied|Ganz tief|Gruppenlied', 'Chor|Christus hält mich fest|Chorlied', 'Gruppenlied|O Herr, wer darf zu dir?|Gruppenlied', '2. Predigt|Johannes 12, 37-43|Predigt', 'Predigt|1. Samuel 16, 1-13|Predigt', '1. Predigt|1. Korinther 9, 24|Predigt', 'Predigt 2|Jeremia 9, 22-23|Predigt', ...Array(4).fill('Gemeinsamer Gesang||Gemeinsamer Gesang'), 'Gemeinsamer Gesang + Abschluss||Gemeinsamer Gesang', 'Kindergedichte||Sonstiges', 'Kinderchor + Kindergedichte||Kinder', 'Psalm|Psalm 73, 1-3|Psalm/Lesung', 'Gruppenlied Schwarzach||Gruppenlied', 'Orchester||Orchester', 'Chor und Orchester||Orchester', 'Beginn 10:30||Sonstiges']);
+});
 test('Datum', () => { a.equal(K.datumAus('Hennef 20.12.2026 Gottesdienst'), '2026-12-20'); a.equal(K.datumAus('31.02.2026'), ''); });
 test('Suche', () => {
   const v = { titel: 'Gottesdienst', datum: '2026-12-13' }, k = { art: 'Predigt 1', titel: 'Matthäus 11, 2-10', notiz: '', kat: 'Predigt' };
