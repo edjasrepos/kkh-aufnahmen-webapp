@@ -53,17 +53,17 @@ const bilder = process.env.BILDER;
     await c.selectOption('#zJahr', '2025'); a.equal(await n(), 1); a.equal(await z(), 'Zeit: 2025'); await c.selectOption('#zMonat', '2025-12'); a.equal(await n(), 1); a.equal(await z(), 'Zeit: Dezember 2025'); await c.selectOption('#zTag', '2026-12-13'); a.equal(await n(), 1); a.equal(await z(), 'Zeit: 3. Advent, So 13.12.2026'); a.match(await c.locator('.video h2').first().textContent(), /^3\. Advent, Sonntag/); a.ok(await c.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await c.fill('#zVon', '2026-01-01'); a.equal(await n(), 1); a.equal(await z(), 'Zeit: ab 01.01.2026'); await c.fill('#zBis', '2025-12-28'); a.equal(await n(), alle - 1 || 1); a.match(await z(), /28\.12\.2025 bis 01\.01\.2026/); await c.fill('#zVon', '2024-01-01'); await c.fill('#zBis', '2024-02-01'); a.equal(await n(), 0); a.match(await c.textContent('#videos'), /Nichts gefunden/);
     await c.check('[name=zArt][value=""]'); a.equal(await n(), alle); await c.click('h1'); a.ok(!await c.isVisible('#zVon')); }
-  a.equal(await c.locator('.kapitel a').nth(1).getAttribute('href'), 'https://www.youtube.com/watch?v=AAAAAAAAAAA&t=1270s');
+  const linkVon = async s => { await s.locator('.kapitel .punkte').nth(1).click(); const h = await s.locator('#mePunkte a').getAttribute('href'); await s.click('#dMenue [data-zu]'); return h; };
+  a.equal(await linkVon(c), 'https://www.youtube.com/watch?v=AAAAAAAAAAA&t=1270s');
   const code = await c.evaluate(() => localStorage['kkh:code']);
   // Nur lesen, Android
   const u = await geraet({ ...devices['Pixel 7'] }); await u.goto(url + '#e=' + code); await u.waitForSelector('.kapitel'); await u.click('#fText'); if (bilder) await u.screenshot({ path: bilder + '/filter.png' }); await u.click('#fAlle'); await u.click('h1');
   a.equal(new URL(u.url()).hash, ''); a.ok(!await u.isVisible('#zuNeu')); await u.locator('.vkopf .punkte').first().click(); if (bilder) await u.screenshot({ path: bilder + '/menue.png' }); a.equal(await u.textContent('#mePunkte'), 'Eintrag vorschlagen'); await u.click('#dMenue [data-zu]');
-  const link = () => u.locator('.kapitel a').nth(1).getAttribute('href');
+  const link = () => linkVon(u);
   // Öffnen: eigene Auswahl mit YouTube-App, Brave, Browser; fest einstellbar; Hinweis, wenn Brave fehlt
   const wahl = async () => { await u.waitForSelector('#dMenue[open] >> text=YouTube-App'); return u.locator('#mePunkte a').evaluateAll(l => l.map(x => x.textContent + ' ' + x.getAttribute('href'))); };
-  a.match(await link(), /^https:/); await u.locator('.kapitel a').nth(1).click(); const w = await wahl(); if (bilder) await u.screenshot({ path: bilder + '/oeffnen.png' });
+  a.match(await link(), /^https:/); await menue(u, '.kapitel', 1, 'In YouTube oder Brave öffnen'); const w = await wahl(); if (bilder) await u.screenshot({ path: bilder + '/oeffnen.png' });
   a.match(w[0], /^YouTube-App intent:\/\/www\.youtube\.com\/watch\?v=AAAAAAAAAAA&t=1270s#Intent;scheme=vnd\.youtube;.*package=com\.google\.android\.youtube;/); a.match(w[1], /^Brave intent:.*scheme=https;.*package=com\.brave\.browser;.*%23o%3DAAAAAAAAAAA\.1270;end$/); a.match(w[2], /^Browser https:/); await u.click('#dMenue [data-zu]');
-  await menue(u, '.kapitel', 1, 'Auf YouTube öffnen'); a.equal((await wahl()).length, 3); await u.click('#dMenue [data-zu]');
   await u.evaluate(() => { location.hash = '#o=AAAAAAAAAAA.1270'; }); await wahl(); a.match(await u.textContent('#meInfo'), /Brave wurde nicht/); await u.click('#dMenue [data-zu]');
   for (const [v, m] of [['brave', /com\.brave/], ['yt', /vnd\.youtube/], ['fragen', /^https:/]]) { await u.click('[data-tab=dEinst]'); await u.selectOption('#eOeffnen', v); await u.click('#eSpeichern'); await u.waitForSelector('#dEinst', { state: 'hidden' }); a.match(await link(), m); }
   await menue(u, '.kapitel', 0, 'Änderung vorschlagen'); await u.fill('#iTitel', 'Neuer Titel'); a.equal(await u.textContent('#kSpeichern'), 'Änderung vorschlagen'); if (bilder) await u.screenshot({ path: bilder + '/dialog.png' });
@@ -84,6 +84,10 @@ const bilder = process.env.BILDER;
   await warte(u, '#sPause', 'Pause'); a.match(await u.textContent('#sZeit'), /\/ 56:08$/); await u.click('#sPause'); await warte(u, '#sPause', 'Weiter'); a.equal(await u.locator('.pl .aktiv').count(), 1); if (bilder) await u.screenshot({ path: bilder + '/listen.png' });
   a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await u.click('#sPause'); await warte(u, '#sInfo', '2 von 3'); await u.click('#sNach'); await warte(u, '#sInfo', '3 von 3'); await warte(u, '#sInfo', 'Playlist zu Ende'); await u.click('[data-tab=liste]');
+  // Tippen auf die Zeile spielt ab, nochmal pausiert; auch in der Playlist
+  for (const sel of ['.kapitel:has-text("Das ist der Tag")', '.pl li:has-text("Das ist der Tag")']) {
+    if (sel[1] === 'p') await u.click('[data-tab=dListen]'); const z = u.locator(sel).first(); await z.locator('strong').click(); await u.waitForSelector(sel + '.aktiv .spielknopf.an'); a.equal(await u.locator('#dMenue[open]').count(), 0); await z.locator('strong').click(); await u.waitForSelector(sel + '.aktiv .spielknopf:not(.an)'); if (bilder) await u.screenshot({ path: bilder + '/tippen' + sel[1] + '.png' });
+  } await u.click('[data-tab=liste]');
   // 10 Sekunden vor und zurück, auch mehrfach schnell, bleibt im Lied
   await u.locator('.kapitel:has-text("Das ist der Tag") .spielknopf').click(); await warte(u, '#sPause', 'Pause'); await u.waitForFunction(() => /^\d+:\d\d \//.test(document.querySelector('#sZeit').textContent)); await u.click('#sPause'); await warte(u, '#sPause', 'Weiter');
   const sek = () => u.evaluate(() => { const [m, s] = document.querySelector('#sZeit').textContent.split(' / ')[0].split(':'); return m * 60 + +s; }), s0 = await sek();
