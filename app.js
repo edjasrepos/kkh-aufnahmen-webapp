@@ -402,6 +402,14 @@
   const setzeAus = l => { aus = l; schreib('filter', JSON.stringify(aus)); zeigen = SEITE; zeichne(); };
   $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...K.KATEGORIEN]); $('fLieder').onclick = () => setzeAus(K.KATEGORIEN.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
   document.addEventListener('click', e => { for (const d of document.querySelectorAll('.klapp[open]')) if (!d.contains(e.target)) d.open = false; });
+  // Griff am Player: runterziehen verkleinert auf eine Zeile, hochziehen vergrößert, Tippen wechselt. Das Video bleibt sichtbar, YouTube verlangt das.
+  const mini = an => { $('spieler').classList.toggle('klein', an); $('sGriff').setAttribute('aria-expanded', !an); $('sGriff').setAttribute('aria-label', an ? 'Player vergrößern' : 'Player verkleinern'); schreib('klein', an ? '1' : ''); };
+  mini(lies('klein') === '1');
+  { let y = null, gezogen = false; const g = $('sGriff');
+    g.onpointerdown = e => { y = e.clientY; gezogen = false; g.setPointerCapture(e.pointerId); };
+    g.onpointermove = e => { if (y !== null && Math.abs(e.clientY - y) > 16) { mini(e.clientY > y); y = null; gezogen = true; } };
+    g.onpointerup = g.onpointercancel = () => { y = null; };
+    g.onclick = () => { if (!gezogen) mini(!$('spieler').classList.contains('klein')); gezogen = false; }; }
   // Filterfenster endet immer über dem Player und scrollt in sich
   const passeFilter = () => { for (const f of document.querySelectorAll('.klapp[open] .klappfeld')) f.style.maxHeight = Math.max(120, $('unten').getBoundingClientRect().top - f.getBoundingClientRect().top - 8) + 'px'; };
   document.querySelectorAll('.klapp').forEach(d => d.addEventListener('toggle', passeFilter)); addEventListener('scroll', passeFilter, { passive: true }); addEventListener('resize', passeFilter);
