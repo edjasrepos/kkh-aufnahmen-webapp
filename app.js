@@ -158,6 +158,7 @@
     const b = el('button', null, 'punkte'); b.type = 'button'; b.setAttribute('aria-label', 'Mehr: ' + titel); b.append(symbol('M12 3.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 16.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4'));
     b.onclick = () => zeigeMenue(titel, info, eintraege()); return b;
   }
+  function plus(name, tun) { const b = el('button', null, 'plus'); b.type = 'button'; b.title = 'Zur Playlist'; b.setAttribute('aria-label', 'Zur Playlist: ' + name); b.append(symbol('M12 5v14M5 12h14')); b.onclick = tun; return b; }
   function zeigeMenue(titel, info, eintraege) {
       $('meTitel').textContent = titel; $('meInfo').textContent = info;
       $('mePunkte').replaceChildren(...eintraege.filter(Boolean).map(([was, tun, klasse]) => { if (!tun) { was.className = 'knopf'; was.addEventListener('click', () => $('dMenue').close()); return was; } const x = el('button', was, klasse); x.type = 'button'; x.onclick = () => { $('dMenue').close(); tun(); }; return x; }));
@@ -212,6 +213,7 @@
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
         const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, k.von || k.t);
+        if (K.istMusik(k)) kn.append(plus(name, () => oeffneMerken(v, k)));
         kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(k.t), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], [extern]]));
         li.append(a, kn); ul.append(li);
       }
@@ -265,7 +267,7 @@
   // merkt: ein Lied (Haken setzen und entfernen) oder alle gefundenen (nur hinzufügen, nie entfernen)
   const oeffneMerken = (v, k) => zeigeMerken([{ v: v.id, k: k.id }], k.titel || k.art);
   $('tKnoepfe').append(...starter(0, '', () => Spieler.spiele(gefunden, undefined, melde)));
-  $('treffer').append(punkte('Gefundene Lieder', 'Gilt für alle Lieder der aktuellen Suche', () => [[gefunden.length ? 'Alle ' + gefunden.length + ' zur Playlist hinzufügen' : 'Keine Lieder gefunden', () => { if (gefunden.length) zeigeMerken(gefunden.map(s => ({ v: s.video, k: s.kid })), zahlLieder(gefunden.length) + ' hinzufügen', true); }]]));
+  $('tKnoepfe').append(plus('alle gefundenen Lieder', () => zeigeMerken(gefunden.map(s => ({ v: s.video, k: s.kid })), zahlLieder(gefunden.length) + ' hinzufügen', true)));
   function zeigeMerken(l, titel, alle) {
     merkt = l; merkt.alle = !!alle; $('mTitel').textContent = titel; $('mName').value = ''; $('mFehler').textContent = '';
     $('mListen').replaceChildren(...listen.map(l => { const z = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.value = l.id; c.checked = !merkt.alle && drin(l, merkt[0]); z.append(c, l.name + ' (' + l.lieder.length + ')'); return z; })); $('dMerken').showModal();
@@ -297,7 +299,7 @@
         li.append(t, kn); ol.append(li);
       });
       zu(); d.append(r, ol); return d;
-    }) : [el('p', 'Noch keine Playlist. Tippe bei einem Lied auf die drei Punkte und dann auf „In Playlist merken“.')]));
+    }) : [el('p', 'Noch keine Playlist. Tippe bei einem Lied auf das Plus.')]));
     spielknoepfe();
   }
 
