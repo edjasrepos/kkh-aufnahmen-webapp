@@ -17,8 +17,6 @@
 <header>
   <h1>KKH Aufnahmen</h1>
   <button type="button" id="zuNeu" hidden>Hinzufügen</button>
-  <button type="button" id="zuListen">Playlists</button>
-  <button type="button" id="zuEinst">Einstellungen</button>
 </header>
 <p id="meldung" role="status" hidden></p>
 
@@ -30,15 +28,30 @@
   </section>
   <div id="suchTeil" role="search">
     <input type="search" id="q" placeholder="Lied, Bibelstelle, Chor oder Datum" aria-label="Aufnahmen durchsuchen" autocomplete="off">
-    <div id="kats" role="group" aria-label="Nach Inhalt filtern"></div>
-    <div class="reihe"><select id="jahr" aria-label="Jahr"></select><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label><span id="anzahl"></span></div>
+    <div class="reihe"><details id="filter"><summary id="fText"></summary><div id="fFeld"><div class="reihe"><button type="button" id="fAlle">Alles auswählen</button><button type="button" id="fLieder">Nur Lieder</button><button type="button" id="fNichts">Nichts</button></div><div id="kats" role="group" aria-label="Inhalte anzeigen"></div></div></details><select id="jahr" aria-label="Jahr"></select><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label><span id="anzahl"></span></div>
     <button type="button" id="alleSpielen" hidden></button>
   </div>
   <div id="videos"></div>
 </main>
-<section id="spieler" aria-label="Player" hidden><div id="sBild"></div><div id="sText"><strong id="sTitel"></strong><span id="sInfo"></span>
-  <div class="reihe"><button type="button" id="sVor">Zurück</button><button type="button" id="sPause" class="haupt">Pause</button><button type="button" id="sNach">Nächstes</button><button type="button" id="sZu">Schließen</button></div></div></section>
-<div id="sendeleiste" hidden><span id="sendeText"></span><button type="button" id="verwerfen">Verwerfen</button><a id="senden" class="knopf haupt" target="_blank" rel="noopener">Per WhatsApp senden</a></div>
+<section id="dListen" class="tab" aria-labelledby="lTitel" hidden><h2 id="lTitel">Playlists</h2>
+  <p class="hinweis">Deine Playlists liegen nur auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg.</p><div id="lInhalt"></div></section>
+<section id="dEinst" class="tab" aria-labelledby="eTitel" hidden><form id="fEinst">
+  <h2 id="eTitel">Einstellungen</h2>
+  <label for="eOeffnen">Videos öffnen mit</label>
+  <select id="eOeffnen"><option value="auto">Automatisch: Brave, YouTube-App, Browser</option><option value="brave">Brave</option><option value="yt">YouTube-App</option><option value="web">Browser</option></select>
+  <p class="leise">Die Auswahl von Brave und YouTube-App wirkt auf Android. Andere Geräte öffnen den normalen YouTube-Link.</p>
+  <details id="verwalten"><summary>Verwalten</summary>
+    <p class="leise">Nur nötig, wenn du Videos hinzufügst. Schlüssel bleiben in diesem Browser.</p>
+    <label for="ePat">GitHub-Schlüssel <span id="patStand"></span></label><input type="password" id="ePat" autocomplete="new-password" placeholder="github_pat_…">
+    <label for="eYt">YouTube-Schlüssel (empfohlen) <span id="ytStand"></span></label><input type="password" id="eYt" autocomplete="new-password">
+    <label for="eCode">Zugangscode <span id="codeStand"></span></label><input type="password" id="eCode" autocomplete="new-password" placeholder="Nur auf einem neuen Gerät nötig">
+    <div id="einladung" hidden><h3>Einladung</h3><p class="leise">Wer diesen Link hat, kann alle Aufnahmen sehen. Bewahre ihn auch für dich sicher auf: Er enthält den Zugangscode.</p>
+      <div class="reihe"><button type="button" id="kopieren">Einladungslink kopieren</button><button type="button" id="neuerCode" class="gefahr">Zugangscode ändern</button></div></div>
+    <div class="reihe"><button type="button" id="abmelden" class="gefahr">Schlüssel von diesem Gerät löschen</button></div>
+  </details>
+  <p class="fehler" id="eFehler" role="alert"></p>
+  <div class="reihe"><button class="haupt" id="eSpeichern">Speichern</button></div>
+</form></section>
 
 <dialog id="dKapitel" aria-labelledby="kTitel"><form id="fKapitel">
   <h2 id="kTitel"></h2><p id="kVideo" class="leise"></p>
@@ -46,7 +59,7 @@
   <details id="finden"><summary>Titel finden</summary><label for="iWorte">Ein paar gehörte Worte</label><input id="iWorte" maxlength="200" autocomplete="off"><a id="websuche" class="knopf" target="_blank" rel="noopener">Im Web suchen</a></details>
   <label for="iArt">Bezeichnung (z. B. Chorlied, Predigt 1)</label><input id="iArt" maxlength="100" autocomplete="off">
   <label for="iZeit">Beginn (z. B. 7:30 oder 1:33:12)</label><input id="iZeit" maxlength="9" autocomplete="off">
-  <fieldset id="iKat"><legend>Inhalt</legend></fieldset>
+  <label for="iKat">Inhalt</label><select id="iKat"></select>
   <label for="iNotiz">Notiz</label><input id="iNotiz" maxlength="500" autocomplete="off">
   <p class="fehler" id="kFehler" role="alert"></p>
   <div class="reihe"><button class="haupt" id="kSpeichern"></button><button type="button" data-zu>Abbrechen</button><button type="button" id="kLoeschen" class="gefahr">Löschen</button></div>
@@ -55,8 +68,6 @@
 <dialog id="dMerken" aria-labelledby="mTitel"><form id="fMerken"><h2 id="mTitel"></h2><div id="mListen"></div>
   <label for="mName">Neue Playlist</label><input id="mName" maxlength="60" autocomplete="off" placeholder="z. B. Chorlieder"><p class="fehler" id="mFehler" role="alert"></p>
   <div class="reihe"><button class="haupt">Speichern</button><button type="button" data-zu>Abbrechen</button></div></form></dialog>
-
-<dialog id="dListen" aria-labelledby="lTitel"><h2 id="lTitel">Playlists</h2><div id="lInhalt"></div><div class="reihe"><button type="button" data-zu>Schließen</button></div></dialog>
 
 <dialog id="dNeu" aria-labelledby="nTitel"><form id="fNeu">
   <h2 id="nTitel">Videos hinzufügen</h2>
@@ -78,22 +89,9 @@
 <dialog id="dOeffnen" aria-labelledby="oTitel"><h2 id="oTitel">Brave wurde nicht gefunden</h2><p>Womit soll das Video öffnen? Ab jetzt wird direkt die YouTube-App versucht.</p>
   <div class="reihe"><a class="knopf haupt" id="oYt">YouTube-App</a><a class="knopf" id="oWeb" target="_blank" rel="noopener">Browser</a><button type="button" data-zu>Schließen</button></div></dialog>
 
-<dialog id="dEinst" aria-labelledby="eTitel"><form id="fEinst">
-  <h2 id="eTitel">Einstellungen</h2>
-  <label for="eOeffnen">Videos öffnen mit</label>
-  <select id="eOeffnen"><option value="auto">Automatisch: Brave, YouTube-App, Browser</option><option value="brave">Brave</option><option value="yt">YouTube-App</option><option value="web">Browser</option></select>
-  <p class="leise">Die Auswahl von Brave und YouTube-App wirkt auf Android. Andere Geräte öffnen den normalen YouTube-Link.</p>
-  <details id="verwalten"><summary>Verwalten</summary>
-    <p class="leise">Nur nötig, wenn du Videos hinzufügst. Schlüssel bleiben in diesem Browser.</p>
-    <label for="ePat">GitHub-Schlüssel <span id="patStand"></span></label><input type="password" id="ePat" autocomplete="new-password" placeholder="github_pat_…">
-    <label for="eYt">YouTube-Schlüssel (empfohlen) <span id="ytStand"></span></label><input type="password" id="eYt" autocomplete="new-password">
-    <label for="eCode">Zugangscode <span id="codeStand"></span></label><input type="password" id="eCode" autocomplete="new-password" placeholder="Nur auf einem neuen Gerät nötig">
-    <div id="einladung" hidden><h3>Einladung</h3><p class="leise">Wer diesen Link hat, kann alle Aufnahmen sehen. Bewahre ihn auch für dich sicher auf: Er enthält den Zugangscode.</p>
-      <div class="reihe"><button type="button" id="kopieren">Einladungslink kopieren</button><button type="button" id="neuerCode" class="gefahr">Zugangscode ändern</button></div></div>
-    <div class="reihe"><button type="button" id="abmelden" class="gefahr">Schlüssel von diesem Gerät löschen</button></div>
-  </details>
-  <p class="fehler" id="eFehler" role="alert"></p>
-  <div class="reihe"><button class="haupt" id="eSpeichern">Speichern</button><button type="button" data-zu>Schließen</button></div>
-</form></dialog>
+<div id="unten"><section id="spieler" aria-label="Player" hidden><div id="sBild"></div><div id="sText"><strong id="sTitel"></strong><span id="sInfo"></span>
+  <div class="reihe"><button type="button" id="sVor">Zurück</button><button type="button" id="sPause" class="haupt">Pause</button><button type="button" id="sNach">Nächstes</button><button type="button" id="sZu">Schließen</button></div></div></section>
+<div id="sendeleiste" hidden><span id="sendeText"></span><button type="button" id="verwerfen">Verwerfen</button><a id="senden" class="knopf haupt" target="_blank" rel="noopener">Per WhatsApp senden</a></div>
+<nav aria-label="Bereiche"><button type="button" data-tab="liste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9v6l5-3z"/></svg>Aufnahmen</button><button type="button" data-tab="dListen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h6M17 18V7l4 1M17 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0"/></svg>Playlists</button><button type="button" data-tab="dEinst"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>Einstellungen</button></nav></div>
 <script src="kern.js"></script><script src="spieler.js"></script><script src="app.js"></script>
 </body></html>

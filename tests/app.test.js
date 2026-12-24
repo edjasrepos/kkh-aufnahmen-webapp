@@ -36,25 +36,24 @@ const bilder = process.env.BILDER;
   // Verwalten
   const c = await geraet({ viewport: { width: 900, height: 900 } }); await c.goto(url);
   a.ok(await c.isVisible('#willkommen')); a.ok(!await c.isVisible('#zuNeu'));
-  await c.click('#zuEinst'); await c.click('#verwalten summary'); await c.fill('#ePat', 'pat'); await c.fill('#eYt', 'yt'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
+  await c.click('[data-tab=dEinst]'); await c.click('#verwalten summary'); await c.fill('#ePat', 'pat'); await c.fill('#eYt', 'yt'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
   await c.click('#zuNeu'); await c.fill('#nLinks', 'https://m.youtube.com/watch?v=AAAAAAAAAAA https://youtu.be/BBBBBBBBBBB\nhttps://youtu.be/CCCCCCCCCCC'); konflikt = 1; await c.click('#nLos');
   await warte(c, '#nFehler', 'Hinzugefügt: 2, ohne Kapitel übersprungen: 1'); await c.click('#dNeu [data-zu]');
   a.equal(await c.locator('.video').count(), 2); a.equal(await c.evaluate(() => window.xss), undefined);
   a.ok(!/Gottesdienst|AAAA/.test(datei), 'verschlüsselt'); a.ok(nachrichten.every(x => x === 'Aktualisiert'));
   await c.fill('#q', 'mathäus 11'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.fill('#q', '');
-  await c.click('#kats >> text=Chor'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.click('#kats >> text=Alles');
-  await c.check('#fehlt'); a.equal(await c.textContent('#anzahl'), '2 Einträge'); await c.uncheck('#fehlt');
+  a.ok(!/Gemeinsamer Gesang/.test(await c.textContent('#videos')), 'anfangs ausgeblendet'); await c.click('#fText'); await c.click('#fNichts'); a.equal(await c.textContent('#anzahl'), '0 Einträge'); await c.click('#kats >> text=Chorlied'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.click('#fLieder'); a.equal(await c.textContent('#anzahl'), '2 Einträge'); if (bilder) await c.screenshot({ path: bilder + '/pc.png' }); await c.click('#fAlle'); a.equal(await c.textContent('#anzahl'), '5 Einträge'); await c.click('h1'); a.ok(!await c.isVisible('#fFeld'));
+  await c.check('#fehlt'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.uncheck('#fehlt');
   await c.selectOption('#jahr', '2025'); a.equal(await c.locator('.video').count(), 1); await c.selectOption('#jahr', '');
   a.equal(await c.locator('.kapitel a').nth(1).getAttribute('href'), 'https://www.youtube.com/watch?v=AAAAAAAAAAA&t=1270s');
-  if (bilder) await c.screenshot({ path: bilder + '/pc.png' });
   const code = await c.evaluate(() => localStorage['kkh:code']);
   // Nur lesen, Android
-  const u = await geraet({ ...devices['Pixel 7'] }); await u.goto(url + '#e=' + code); await u.waitForSelector('.kapitel');
+  const u = await geraet({ ...devices['Pixel 7'] }); await u.goto(url + '#e=' + code); await u.waitForSelector('.kapitel'); await u.click('#fText'); if (bilder) await u.screenshot({ path: bilder + '/filter.png' }); await u.click('#fAlle'); await u.click('h1');
   a.equal(new URL(u.url()).hash, ''); a.ok(!await u.isVisible('#zuNeu')); a.equal(await u.locator('text=Entfernen').count(), 0);
   const link = () => u.locator('.kapitel a').nth(1).getAttribute('href');
   a.match(await link(), /^intent:\/\/www\.youtube\.com\/watch\?v=AAAAAAAAAAA&t=1270s#Intent;.*package=com\.brave\.browser;.*%23o%3DAAAAAAAAAAA\.1270;end$/);
   await u.evaluate(() => { location.hash = '#o=AAAAAAAAAAA.1270'; }); await u.waitForSelector('#dOeffnen[open]'); a.match(await u.getAttribute('#oYt', 'href'), /com\.google\.android\.youtube/); await u.click('#dOeffnen [data-zu]'); a.match(await link(), /com\.google\.android\.youtube/);
-  await u.click('#zuEinst'); await u.selectOption('#eOeffnen', 'web'); await u.click('#eSpeichern'); await u.waitForSelector('#dEinst', { state: 'hidden' }); a.match(await link(), /^https:/);
+  await u.click('[data-tab=dEinst]'); await u.selectOption('#eOeffnen', 'web'); await u.click('#eSpeichern'); await u.waitForSelector('#dEinst', { state: 'hidden' }); a.match(await link(), /^https:/);
   await u.locator('.kapitel >> text=Ändern').first().click(); await u.fill('#iTitel', 'Neuer Titel'); a.equal(await u.textContent('#kSpeichern'), 'Änderung vorschlagen'); if (bilder) await u.screenshot({ path: bilder + '/dialog.png' });
   const vorher = datei; await u.click('#kSpeichern'); await u.waitForSelector('#sendeleiste:not([hidden])'); a.equal(datei, vorher); await u.waitForFunction(() => document.querySelector('#senden').href.startsWith('https://wa.me/'));
   a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (bilder) await u.screenshot({ path: bilder + '/handy.png' });
@@ -65,18 +64,18 @@ const bilder = process.env.BILDER;
   // Playlist: merken, sortieren, abspielen, von selbst weiter, Ende
   const merken = async (i, name) => { await u.locator('text=Merken').nth(i).click(); if (name) await u.fill('#mName', name); else await u.locator('#mListen input').first().check(); await u.click('#fMerken .haupt'); };
   await merken(0, 'Chorlieder'); await merken(1); await merken(2);
-  await u.reload(); await u.waitForSelector('.kapitel'); await u.click('#zuListen'); a.equal(await u.locator('.pl li').count(), 3);
+  await u.reload(); await u.waitForSelector('.kapitel'); await u.click('[data-tab=dListen]'); a.equal(await u.locator('.pl li').count(), 3);
   await u.locator('.pl li').nth(1).locator('text=↑').click(); a.match(await u.locator('.pl li').first().textContent(), /Das ist der Tag/); if (bilder) await u.screenshot({ path: bilder + '/listen.png' });
   await u.locator('.pl .haupt').click(); await warte(u, '#sInfo', '1 von 3'); a.match(await u.getAttribute('#sBild iframe', 'src'), /embed\/AAAAAAAAAAA\?.*start=2637&end=6005/);
   await warte(u, '#sPause', 'Pause'); await u.waitForTimeout(300); await u.click('#sPause'); await warte(u, '#sPause', 'Weiter'); if (bilder) await u.screenshot({ path: bilder + '/spieler.png' });
   a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await u.click('#sPause'); await warte(u, '#sInfo', '2 von 3'); await u.click('#sNach'); await warte(u, '#sInfo', '3 von 3'); await warte(u, '#sInfo', 'Playlist zu Ende'); await u.click('#sZu'); a.equal(await u.locator('#sBild iframe').count(), 0);
-  await u.click('#kats >> text=Orchester'); await u.click('#alleSpielen'); await warte(u, '#sInfo', '1 von 1'); await u.click('#sZu'); await u.click('#kats >> text=Alles');
+  await u.click('#sPause'); await warte(u, '#sInfo', '2 von 3'); await u.click('#sNach'); await warte(u, '#sInfo', '3 von 3'); await warte(u, '#sInfo', 'Playlist zu Ende'); await u.click('#sZu'); await u.click('[data-tab=liste]'); a.equal(await u.locator('#sBild iframe').count(), 0);
+  await u.click('#fText'); await u.click('#fNichts'); await u.click('#kats >> text=Orchester'); await u.click('h1'); await u.click('#alleSpielen'); await warte(u, '#sInfo', '1 von 1'); await u.click('#sZu'); await u.click('#fText'); await u.click('#fAlle'); await u.click('h1');
   // Codewechsel sperrt den alten Zugang, Abmelden lässt Lesen zu
-  await c.click('#zuEinst'); await c.click('#neuerCode'); await warte(c, '#eFehler', 'Neuer Code gilt'); a.notEqual(await c.evaluate(() => localStorage['kkh:code']), code); await c.click('#abmelden'); await c.click('#dEinst [data-zu]'); a.ok(!await c.isVisible('#zuNeu')); a.ok(await c.isVisible('.kapitel'));
+  await c.click('[data-tab=dEinst]'); await c.click('#neuerCode'); await warte(c, '#eFehler', 'Neuer Code gilt'); a.notEqual(await c.evaluate(() => localStorage['kkh:code']), code); await c.click('#abmelden'); await c.click('[data-tab=liste]'); a.ok(!await c.isVisible('#zuNeu')); a.ok(await c.isVisible('.kapitel'));
   await u.reload(); await warte(u, '#meldung', 'Zugang gilt nicht mehr');
   // Ohne YouTube-Schlüssel von Hand, danach Entfernen
-  await c.click('#zuEinst'); await c.click('#verwalten summary'); await c.fill('#ePat', 'pat'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
+  await c.click('[data-tab=dEinst]'); await c.click('#verwalten summary'); await c.fill('#ePat', 'pat'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
   await c.click('#zuNeu'); await c.fill('#nLinks', 'https://youtu.be/DDDDDDDDDDD'); await c.fill('#nName', 'Gottesdienst 1.11.2026'); await c.fill('#nText', '0:00 Lied: Test'); await c.click('#nLos'); await c.waitForSelector('#dNeu', { state: 'hidden' }); a.equal(await c.locator('.video').count(), 3);
   await c.locator('text=Entfernen').first().click(); await warte(c, '#meldung', 'entfernt'); a.equal(await c.locator('.video').count(), 2);
   // Startliste
@@ -84,7 +83,7 @@ const bilder = process.env.BILDER;
   // Viele Links auf einmal: 450 Videos mit je 9 Kapiteln
   const viele = Array.from({ length: 450 }, (_, i) => 'V' + String(i).padStart(10, '0'));
   viele.forEach((id, i) => { const d = new Date(Date.UTC(2023, 0, 1 + i * 3)); yt[id] = ['Klosterkirche Hennef ' + d.getUTCDate() + '.' + (d.getUTCMonth() + 1) + '.' + d.getUTCFullYear() + ' Gottesdienst', Array.from({ length: 9 }, (_, k) => k + ':00:00 ' + (k % 2 ? 'Chorlied: Lied ' : 'Predigt: Lukas ') + (i * 7 + k * 13) % 997 + ' ' + (i * 31 + k).toString(36)).join('\n')]; });
-  await c.click('#zuEinst'); await c.fill('#eYt', 'yt'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
+  await c.click('[data-tab=dEinst]'); await c.fill('#eYt', 'yt'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
   await c.click('#zuNeu'); await c.setInputFiles('#nDatei', { name: 'chat.txt', mimeType: 'text/plain', buffer: Buffer.from(viele.map(i => '01.01.24, 10:00 - X: https://youtu.be/' + i).join('\n')) });
   await c.waitForFunction(() => document.querySelector('#nLinks').value.length > 9000); await c.click('#nLos'); await c.waitForSelector('#dNeu', { state: 'hidden' });
   a.equal(await c.locator('.video').count(), 25); await c.click('#aeltere'); a.equal(await c.locator('.video').count(), 50);

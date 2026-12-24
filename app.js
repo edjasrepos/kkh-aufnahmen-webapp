@@ -11,8 +11,10 @@
   const LEER = () => ({ v: 1, videos: [], ohne: [] });
   const verwaltet = () => !!lies('pat');
   const SEITE = 25; // Gottesdienste auf einmal
-  let zeigen = SEITE, daten = LEER(), kat = '', offen = null, eingang = null, beschaeftigt = false;
+  let zeigen = SEITE, daten = LEER(), offen = null, eingang = null, beschaeftigt = false;
   let vorschlaege = []; try { vorschlaege = K.sauberVorschlaege(JSON.parse(lies('vorschlaege') || '[]')); } catch (e) { /* leer lassen */ }
+  // abgewählte Inhalte; Gemeinsamer Gesang ist anfangs ausgeblendet
+  let aus = [K.GESANG]; try { const x = JSON.parse(localStorage.getItem('kkh:aus')); if (Array.isArray(x)) aus = x.filter(k => K.KATEGORIEN.includes(k)); } catch (e) { /* Vorgabe */ }
   const melde = t => { $('meldung').textContent = t || ''; $('meldung').hidden = !t; };
 
   // ---------- Netz ----------
@@ -126,7 +128,6 @@
     return l.sort((a, b) => a.t - b.t);
   }
   const tag = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Ohne Datum';
-  const istMusik = k => k.kat.some(x => ['Lieder', 'Chor', 'Orchester'].includes(x));
   // Eintrag für den Player; Ende = Beginn des nächsten Kapitels
   function stueck(v, k, alle) { const n = alle[alle.findIndex(x => x.id === k.id) + 1]; return { video: v.id, t: k.t, ende: n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, titel: k.titel || k.art || 'Ohne Titel', info: v.datum.split('-').reverse().join('.') }; }
   let gefunden = [];
@@ -135,12 +136,15 @@
     const zugang = !!lies('code') || verwaltet(), jahre = [...new Set(daten.videos.map(v => v.datum.slice(0, 4)).filter(Boolean))].sort().reverse(), j = $('jahr').value;
     $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
     $('jahr').replaceChildren(...['', ...jahre].map(x => new Option(x || 'Alle Jahre', x))); $('jahr').value = jahre.includes(j) ? j : '';
-    $('kats').replaceChildren(...['', ...K.KATEGORIEN].map(x => { const b = el('button', x || 'Alles'); b.type = 'button'; b.setAttribute('aria-pressed', x === kat); b.onclick = () => { kat = x; zeigen = SEITE; const s = $('kats').scrollLeft; zeichne(); $('kats').scrollLeft = s; }; return b; }));
-    let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || kat || $('fehlt').checked);
+    if (!$('kats').children.length) $('kats').append(...K.KATEGORIEN.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'f' + i; c.value = x; c.onchange = () => setzeAus(c.checked ? aus.filter(y => y !== x) : [...aus, x]); l.append(c, el('span'), el('small', '', 'leise')); return l; }));
+    const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1;
+    for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = x; l.children[2].textContent = zahl[x] || 0; }
+    $('fText').textContent = aus.length ? 'Inhalte: ' + (K.KATEGORIEN.length - aus.length) + ' von ' + K.KATEGORIEN.length : 'Inhalte: alle';
+    let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked);
     const bloecke = daten.videos.filter(v => !$('jahr').value || v.datum.startsWith($('jahr').value)).map(v => {
-      const alle = sicht(v), l = alle.filter(k => (!kat || k.kat.includes(kat)) && (!$('fehlt').checked || K.titelFehlt(k)) && K.passt($('q').value, v, k));
-      if (!l.length && filtert) return null;
-      n += l.length; for (const k of l) if (istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
+      const alle = sicht(v), l = alle.filter(k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && K.passt($('q').value, v, k));
+      if (!l.length && (filtert || alle.length)) return null;
+      n += l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       t.append(el('h2', tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       if (verwaltet()) { const x = el('button', 'Entfernen', 'gefahr'); x.type = 'button'; x.onclick = () => entferne(v); kopfz.append(x); }
@@ -151,27 +155,28 @@
         const info = [k.titel ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
         if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu'));
         a.append(z, d); const e = el('button', 'Ändern'); e.type = 'button'; e.setAttribute('aria-label', 'Ändern: ' + (k.titel || k.art)); e.onclick = () => oeffneKapitel(v, k);
-        const kn = el('div', null, 'knoepfe'); if (istMusik(k)) { const p = el('button', 'Merken'); p.type = 'button'; p.setAttribute('aria-label', 'In Playlist merken: ' + (k.titel || k.art)); p.onclick = () => oeffneMerken(v, k); kn.append(p); }
+        const kn = el('div', null, 'knoepfe'); if (K.istMusik(k)) { const p = el('button', 'Merken'); p.type = 'button'; p.setAttribute('aria-label', 'In Playlist merken: ' + (k.titel || k.art)); p.onclick = () => oeffneMerken(v, k); kn.append(p); }
         kn.append(e); li.append(a, kn); ul.append(li);
       }
       const m = el('button', 'Eintrag ergänzen', 'mehr'); m.type = 'button'; m.onclick = () => oeffneKapitel(v, null);
       b.append(kopfz, ul, m); return b;
     }).filter(Boolean);
-    if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder einen anderen Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „Hinzufügen“.' : ''));
+    if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „Hinzufügen“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
-    $('alleSpielen').hidden = !filtert || !gefunden.length; $('alleSpielen').textContent = gefunden.length === 1 ? 'Gefundenes Lied abspielen' : gefunden.length + ' gefundene Lieder abspielen';
+    $('alleSpielen').hidden = !gefunden.length; $('alleSpielen').textContent = gefunden.length === 1 ? '1 Lied abspielen' : gefunden.length + ' Lieder abspielen';
+    if (!$('dListen').hidden) zeigeListen();
     sendeleiste();
   }
 
   // ---------- Eintrag ändern oder vorschlagen ----------
-  $('iKat').append(...K.KATEGORIEN.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'kat' + i; c.value = x; l.append(c, x); return l; }));
+  $('iKat').append(new Option('Automatisch nach Bezeichnung', ''), ...K.KATEGORIEN.map(x => new Option(x)));
   function oeffneKapitel(v, k) {
     offen = { video: v.id, id: k ? k.id : 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), neu: !k };
     $('kTitel').textContent = k ? 'Eintrag ändern' : 'Eintrag ergänzen'; $('kVideo').textContent = tag(v.datum);
     $('iTitel').value = k ? k.titel : ''; $('iArt').value = k ? k.art : ''; $('iZeit').value = k ? K.zeit(k.t) : ''; $('iNotiz').value = k ? k.notiz : ''; $('iWorte').value = ''; websuche();
-    $('iKat').querySelectorAll('input').forEach(c => c.checked = !!k && k.kat.includes(c.value));
-    $('bekannt').replaceChildren(...[...new Set(daten.videos.flatMap(x => x.kapitel).filter(x => x.titel && x.kat.includes('Lieder')).map(x => x.titel))].sort().map(x => new Option(x)));
+    $('iKat').value = k ? k.kat : '';
+    $('bekannt').replaceChildren(...[...new Set(daten.videos.flatMap(x => x.kapitel).filter(x => x.titel && K.istMusik(x)).map(x => x.titel))].sort().map(x => new Option(x)));
     $('finden').open = !!k && K.titelFehlt(k); $('kFehler').textContent = '';
     $('kSpeichern').textContent = verwaltet() ? 'Speichern' : 'Änderung vorschlagen'; $('kLoeschen').hidden = !verwaltet() || !k;
     $('dKapitel').showModal();
@@ -187,8 +192,7 @@
     const t = K.sekunden($('iZeit').value.trim()), art = $('iArt').value.trim(), titel = $('iTitel').value.trim();
     if (t === null) throw fehler('Bitte den Beginn als 7:30 oder 1:33:12 eintragen.');
     if (!art && !titel) throw fehler('Bitte einen Titel oder eine Bezeichnung eintragen.');
-    let kats = [...$('iKat').querySelectorAll('input:checked')].map(c => c.value); if (!kats.length) kats = K.kategorien(art);
-    const s = K.sauberVorschlaege([{ video: offen.video, kapitel: { id: offen.id, t, art, titel, kat: kats, notiz: $('iNotiz').value } }]);
+    const s = K.sauberVorschlaege([{ video: offen.video, kapitel: { id: offen.id, t, art, titel, kat: $('iKat').value || K.kategorie(art), notiz: $('iNotiz').value } }]);
     if (verwaltet()) await speichere(setzeKapitel(s));
     else { vorschlaege = vorschlaege.filter(x => x.video !== offen.video || x.kapitel.id !== offen.id).concat(s); merke(); zeichne(); }
     $('dKapitel').close();
@@ -211,12 +215,13 @@
     if (name) listen.push({ id: 'p' + Date.now().toString(36), name, lieder: [merkt] }); merkeListen(); $('dMerken').close(); };
   const aufloesen = s => { const v = daten.videos.find(x => x.id === s.v), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.k); return k ? stueck(v, k, alle) : null; };
   function zeigeListen(auf) {
+    const offene = [...$('lInhalt').querySelectorAll('details[open]')].map(d => d.dataset.id);
     const knopf = (t, f, b, aus) => { const x = el('button', t); x.type = 'button'; x.onclick = f; if (b) x.setAttribute('aria-label', b); x.disabled = !!aus; return x; };
     const neu = id => { merkeListen(); zeigeListen(id); };
     $('lInhalt').replaceChildren(...(listen.length ? listen.map(l => {
-      const d = el('details', null, 'pl'), st = l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'reihe'), ol = el('ol'); d.open = l.id === auf;
+      const d = el('details', null, 'pl'), st = l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'reihe'), ol = el('ol'); d.dataset.id = l.id; d.open = l.id === auf || offene.includes(l.id);
       d.append(el('summary', l.name + ' (' + l.lieder.length + ')'));
-      const los = ab => { $('dListen').close(); Spieler.spiele(da, ab, melde); };
+      const los = ab => { Spieler.spiele(da, ab, melde); };
       const p = knopf('Abspielen', () => los(0), 'Abspielen: ' + l.name, !da.length); p.className = 'haupt';
       const x = knopf('Playlist löschen', () => { if (confirm('Playlist „' + l.name + '“ löschen?')) { listen = listen.filter(y => y !== l); neu(); } }, 'Löschen: ' + l.name); x.className = 'gefahr';
       r.append(p, knopf('Umbenennen', () => { const n = prompt('Name der Playlist', l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 60); neu(l.id); } }), x);
@@ -228,7 +233,6 @@
       d.append(r, ol); return d;
     }) : [el('p', 'Noch keine Playlist. Tippe bei einem Lied auf „Merken“.')]));
   }
-  $('zuListen').onclick = () => { zeigeListen(listen.length === 1 ? listen[0].id : ''); $('dListen').showModal(); };
   $('alleSpielen').onclick = () => Spieler.spiele(gefunden, 0, melde);
 
   // ---------- Vorschläge ----------
@@ -249,7 +253,7 @@
     if (!eingang) return;
     if (!verwaltet()) { melde('Dieser Link enthält Vorschläge. Übernehmen kann sie nur, wer die App verwaltet.'); eingang = null; return; }
     const bekannte = eingang.filter(s => daten.videos.some(v => v.id === s.video));
-    const was = k => k ? [K.zeit(k.t), k.art, k.titel, k.kat.join(' + '), k.notiz].filter(Boolean).join(' | ') : '';
+    const was = k => k ? [K.zeit(k.t), k.art, k.titel, k.kat, k.notiz].filter(Boolean).join(' | ') : '';
     $('vListe').replaceChildren(...bekannte.map((s, i) => {
       const v = daten.videos.find(x => x.id === s.video), alt = v.kapitel.find(k => k.id === s.kapitel.id), d = el('div', null, 'vor'), l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.checked = true; c.dataset.i = i; l.append(c, tag(v.datum)); d.append(l);
       const p = el('p', 'Bisher: '); p.append(alt ? el('del', was(alt)) : 'kein Eintrag'); const q = el('p', 'Neu: '); q.append(el('strong', was(s.kapitel))); d.append(p, q); return d;
@@ -294,7 +298,12 @@
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
     $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt'); $('verwalten').open = verwaltet();
   }
-  $('zuEinst').onclick = () => { zeigeEinst(); $('dEinst').showModal(); };
+  function zeigeTab(id) {
+    for (const x of ['liste', 'dListen', 'dEinst']) $(x).hidden = x !== id;
+    document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    if (id === 'dListen') zeigeListen(listen.length === 1 ? listen[0].id : ''); if (id === 'dEinst') zeigeEinst(); scrollTo(0, 0);
+  }
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => zeigeTab(b.dataset.tab)); zeigeTab('liste');
   $('fEinst').onsubmit = e => { e.preventDefault(); mach('eSpeichern', 'eFehler', async () => {
     const w = $('eOeffnen').value, c = $('eCode').value.trim().replace(/^.*#e=/, '');
     if (c && !K.codeGueltig(c)) throw fehler('Der Zugangscode ist unvollständig.');
@@ -302,7 +311,7 @@
     schreib('oeffnen', w === 'auto' ? '' : w); if (c) schreib('code', c);
     for (const [f, n] of [['ePat', 'pat'], ['eYt', 'yt']]) if ($(f).value.trim() && !schreib(n, $(f).value.trim())) throw fehler('Dieser Browser erlaubt kein Speichern.');
     if ($('ePat').value.trim() || c) { if (verwaltet()) { const s = await holeStand(); if (!s.sha && !lies('code')) await speichere(d => d); } }
-    zeigeEinst(); zeichne(); $('dEinst').close(); await lade();
+    zeigeEinst(); zeichne(); zeigeTab('liste'); await lade();
   }); };
   $('kopieren').onclick = async () => { try { await navigator.clipboard.writeText(einladung()); $('kopieren').textContent = 'Kopiert'; } catch (e) { prompt('Einladungslink:', einladung()); } setTimeout(() => { $('kopieren').textContent = 'Einladungslink kopieren'; }, 2500); };
   $('neuerCode').onclick = () => { if (confirm('Alle brauchen danach einen neuen Einladungslink. Fortfahren?')) mach('neuerCode', 'eFehler', async () => { await speichere(d => d, K.neuerCode()); zeigeEinst(); $('eFehler').textContent = 'Neuer Code gilt. Verschicke jetzt den neuen Einladungslink.'; }); };
@@ -316,6 +325,10 @@
     if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
     if (o) { schreib('ohneBrave', '1'); $('oYt').href = K.intent(o[1], +o[2], 'com.google.android.youtube', K.ytLink(o[1], +o[2])); $('oWeb').href = K.ytLink(o[1], +o[2]); zeichne(); $('dOeffnen').showModal(); }
   }
+  const setzeAus = l => { aus = l; schreib('aus', JSON.stringify(aus)); zeigen = SEITE; zeichne(); };
+  $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...K.KATEGORIEN]); $('fLieder').onclick = () => setzeAus(K.KATEGORIEN.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
+  document.addEventListener('click', e => { if (!e.target.closest('#filter')) $('filter').open = false; });
+  new ResizeObserver(() => document.body.style.setProperty('--unten', $('unten').offsetHeight + 'px')).observe($('unten'));
   addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu) await lade(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
   $('q').oninput = $('jahr').onchange = $('fehlt').onchange = () => { zeigen = SEITE; zeichne(); };

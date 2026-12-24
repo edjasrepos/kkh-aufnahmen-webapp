@@ -1,8 +1,8 @@
 // Reine Logik ohne Oberfläche: Links, Kapitel, Kategorien, Suche, Verschlüsselung. Läuft im Browser und in Node (Tests).
 'use strict';
 (function (ziel) {
-  const KATEGORIEN = ['Lieder', 'Chor', 'Kinder', 'Orchester', 'Predigt', 'Psalm/Lesung', 'Gebet', 'Sonstiges'];
-  const MUSIK = ['Lieder', 'Chor', 'Orchester'];
+  const KATEGORIEN = ['Chorlied', 'Gruppenlied', 'Kinder', 'Orchester', 'Weitere Lieder', 'Gemeinsamer Gesang', 'Predigt', 'Psalm/Lesung', 'Gebet', 'Sonstiges'];
+  const MUSIK = KATEGORIEN.slice(0, 6), GESANG = 'Gemeinsamer Gesang';
   const ID = /^[\w-]{11}$/;
 
   // ---------- Links ----------
@@ -25,16 +25,19 @@
   }
 
   // ---------- Kapitel ----------
-  function kategorien(art) {
-    const a = art.toLowerCase(), k = [], predigt = /predigt|andacht|botschaft/.test(a);
-    if (/lied|gesang|singen|hymne|chor(?!al)|choral|solo|duett/.test(a)) k.push('Lieder');
-    if (/chor(?!al)/.test(a)) k.push('Chor');
-    if (/kinder|jungschar|sonntagsschul/.test(a)) k.push('Kinder');
-    if (/orchester|bläser|posaune|instrumental|musikstück/.test(a)) k.push('Orchester');
-    if (predigt) k.push('Predigt');
-    if (!predigt && /psalm|lesung/.test(a)) k.push('Psalm/Lesung');
-    if (/gebet|segen/.test(a)) k.push('Gebet');
-    return k.length ? k : ['Sonstiges'];
+  // genau eine Kategorie je Eintrag, damit An- und Abwählen im Filter eindeutig ist
+  function kategorie(art) {
+    const a = art.toLowerCase(), chor = /chor(?!al)/.test(a), lied = chor || /lied|gesang|singen|hymne|choral|solo|duett/.test(a);
+    if (/predigt|andacht|botschaft/.test(a)) return 'Predigt';
+    if (lied && /gemeinsam|gemeinde/.test(a)) return 'Gemeinsamer Gesang';
+    if (/kinder|jungschar|sonntagsschul/.test(a)) return 'Kinder';
+    if (/orchester|bläser|posaune|instrumental|musikstück/.test(a)) return 'Orchester';
+    if (chor) return 'Chorlied';
+    if (/gruppe/.test(a)) return 'Gruppenlied';
+    if (lied) return 'Weitere Lieder';
+    if (/psalm|lesung/.test(a)) return 'Psalm/Lesung';
+    if (/gebet|segen/.test(a)) return 'Gebet';
+    return 'Sonstiges';
   }
   function kapitelAus(beschreibung) {
     const liste = [], da = new Set();
@@ -47,18 +50,19 @@
       const p = /^([^:]{2,40}):\s+(.+)$/.exec(m[2]);
       let art = p ? p[1].trim() : m[2], titel = p ? p[2] : '';
       if (!p && /^psalm\s*\d/i.test(art)) { titel = art; art = 'Psalm'; }
-      liste.push({ id: 'k' + t, t, art, titel, kat: kategorien(art), notiz: '' });
+      liste.push({ id: 'k' + t, t, art, titel, kat: kategorie(art), notiz: '' });
     }
     return liste.sort((a, b) => a.t - b.t);
   }
-  const titelFehlt = k => !k.titel && k.kat.some(x => MUSIK.includes(x));
+  const istMusik = k => MUSIK.includes(k.kat);
+  const titelFehlt = k => !k.titel && istMusik(k) && k.kat !== GESANG;
 
   // ---------- Prüfung fremder oder geladener Daten ----------
   const text = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n) : '';
   function sauberKapitel(k) {
     if (!k || typeof k.id !== 'string' || !/^[\w-]{1,40}$/.test(k.id) || !Number.isInteger(k.t) || k.t < 0 || k.t > 359999) return null;
-    const kat = KATEGORIEN.filter(x => Array.isArray(k.kat) && k.kat.includes(x));
-    return { id: k.id, t: k.t, art: text(k.art, 100), titel: text(k.titel, 200), kat: kat.length ? kat : ['Sonstiges'], notiz: text(k.notiz, 500) };
+    const kat = KATEGORIEN.includes(k.kat) ? k.kat : kategorie(text(k.art, 100));
+    return { id: k.id, t: k.t, art: text(k.art, 100), titel: text(k.titel, 200), kat, notiz: text(k.notiz, 500) };
   }
   function sauberVideo(v) {
     if (!v || !ID.test(v.id) || !Array.isArray(v.kapitel)) return null;
@@ -103,7 +107,7 @@
   function passt(anfrage, video, k) {
     const q = woerter(anfrage); if (!q.length) return true;
     let w = gemerkt.get(k);
-    if (!w) gemerkt.set(k, w = [...new Set(woerter([k.art, k.titel, k.notiz, k.kat.join(' '), video.titel, deutsch(video.datum)].join(' ')))]);
+    if (!w) gemerkt.set(k, w = [...new Set(woerter([k.art, k.titel, k.notiz, k.kat, video.titel, deutsch(video.datum)].join(' ')))]);
     return q.every(q => w.some(x => wortPasst(q, x)));
   }
 
@@ -129,6 +133,6 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { KATEGORIEN, ID, videoIds, ytLink, intent, zeit, sekunden, datumAus, kategorien, kapitelAus, titelFehlt, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, intent, zeit, sekunden, datumAus, kategorie, kapitelAus, titelFehlt, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);
