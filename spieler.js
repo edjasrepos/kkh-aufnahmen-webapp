@@ -2,18 +2,19 @@
 'use strict';
 const Spieler = (() => {
   const YT = 'https://www.youtube.com', $ = id => document.getElementById(id);
-  let liste = [], nr = 0, rahmen = null, uhr = 0, dran = false, laeuft = false, pannen = 0, wach = null, melde = () => {};
+  let liste = [], nr = 0, rahmen = null, uhr = 0, dran = false, laeuft = false, fertig = false, pannen = 0, wach = null, melde = () => {};
   const sende = o => rahmen && rahmen.contentWindow && rahmen.contentWindow.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...o }), YT);
   const befehl = (func, ...args) => sende({ event: 'command', func, args });
   async function wachbleiben(an) { // Bildschirm anlassen, sonst hält YouTube an
     try { if (an && !wach && !document.hidden) { wach = await navigator.wakeLock.request('screen'); wach.addEventListener('release', () => { wach = null; }); } else if (!an && wach) await wach.release(); } catch (e) { /* nicht unterstützt */ }
   }
   function zeige() {
+    document.dispatchEvent(new Event('spieler')); // Knöpfe in der Liste nachziehen
     const s = liste[nr]; $('sTitel').textContent = s.titel; $('sInfo').textContent = (nr + 1) + ' von ' + liste.length + (s.info ? ', ' + s.info : '');
     $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sNach').disabled = nr >= liste.length - 1;
   }
   function starte(n) {
-    nr = n; dran = false; spielt = false; $('sZeit').textContent = ''; const s = liste[nr];
+    nr = n; dran = false; fertig = false; spielt = false; $('sZeit').textContent = ''; const s = liste[nr];
     if (!rahmen) {
       rahmen = document.createElement('iframe'); rahmen.title = 'YouTube-Player'; rahmen.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
       rahmen.src = YT + '/embed/' + s.video + '?enablejsapi=1&autoplay=1&playsinline=1&rel=0&start=' + s.t + '&origin=' + encodeURIComponent(location.origin);
@@ -23,7 +24,7 @@ const Spieler = (() => {
     } else befehl('loadVideoById', { videoId: s.video, startSeconds: s.t });
     $('spieler').hidden = false; document.body.classList.add('spielt'); zeige();
   }
-  function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = 'Playlist zu Ende'; } }
+  function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { fertig = true; dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = 'Playlist zu Ende'; } }
   let gemeldet = 0, spielt = false; // Zeitpunkt der letzten Zeitangabe; Player meldet ausdrücklich „spielt“
   // Das Ende überwacht die App selbst: YouTube beachtet eine mitgegebene Endzeit nicht zuverlässig.
   function stand(zustand, neu) {
@@ -54,8 +55,10 @@ const Spieler = (() => {
     if (d.event === 'onStateChange') return stand(typeof d.info === 'number' ? d.info : undefined);
     if (d.info && typeof d.info === 'object') { stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
   });
-  function schliesse() { clearInterval(uhr); if (rahmen) rahmen.remove(); rahmen = null; dran = false; spielt = false; laeuft = false; wachbleiben(false); $('spieler').hidden = true; klein(false); document.body.classList.remove('spielt'); }
-  $('sPause').onclick = () => befehl(laeuft ? 'pauseVideo' : 'playVideo');
+  const umschalten = () => fertig ? starte(nr) : befehl(laeuft ? 'pauseVideo' : 'playVideo'); // nach dem Ende: Lied von vorn
+  const aktuell = () => rahmen ? { video: liste[nr].video, kid: liste[nr].kid, laeuft } : null;
+  function schliesse() { clearInterval(uhr); if (rahmen) rahmen.remove(); rahmen = null; dran = false; spielt = false; laeuft = false; wachbleiben(false); $('spieler').hidden = true; klein(false); document.body.classList.remove('spielt'); document.dispatchEvent(new Event('spieler')); }
+  $('sPause').onclick = umschalten;
   $('sVor').onclick = () => nr > 0 && starte(nr - 1); $('sNach').onclick = () => nr < liste.length - 1 && starte(nr + 1);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
   // Griff: nach unten ziehen verkleinert, noch einmal schließt, nach oben vergrößert, Tippen wechselt. Das Video bleibt sichtbar.
@@ -66,5 +69,5 @@ const Spieler = (() => {
   griff.onpointerup = griff.onpointercancel = () => { if (y0 === null) return; y0 = null; sp.style.transform = ''; if (dy > 40) { if (sp.classList.contains('klein')) schliesse(); else klein(true); } else if (dy < -25) klein(false); };
   griff.onclick = () => { if (!gezogen) klein(!sp.classList.contains('klein')); gezogen = false; };
   // l: [{ video, t, ende, titel, info }]
-  return { schliesse, spiele(l, ab, melder) { if (!l.length) return; melde = melder || melde; schliesse(); liste = l; pannen = 0; zeit = undefined; starte(ab || 0); } };
+  return { schliesse, umschalten, aktuell, spiele(l, ab, melder) { if (!l.length) return; melde = melder || melde; schliesse(); liste = l; pannen = 0; zeit = undefined; starte(ab || 0); } };
 })();

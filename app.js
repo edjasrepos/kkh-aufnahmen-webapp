@@ -131,6 +131,18 @@
   // Eintrag für den Player; Ende = Beginn des nächsten Kapitels
   function stueck(v, k, alle) { const n = alle[alle.findIndex(x => x.id === k.id) + 1]; return { video: v.id, kid: k.id, t: k.t, ende: n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, titel: k.titel || k.art || 'Ohne Titel', info: v.datum.split('-').reverse().join('.') }; }
   let gefunden = [];
+  function symbol(pfad, klasse) { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (klasse) s.setAttribute('class', klasse); p.setAttribute('d', pfad); s.append(p); return s; }
+  // Drei Punkte: öffnet ein Menü. eintraege() liefert [Text, Aktion, Klasse] oder [Link]
+  function punkte(titel, info, eintraege) {
+    const b = el('button', null, 'punkte'); b.type = 'button'; b.setAttribute('aria-label', 'Mehr: ' + titel); b.append(symbol('M12 3.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 16.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4'));
+    b.onclick = () => { $('meTitel').textContent = titel; $('meInfo').textContent = info;
+      $('mePunkte').replaceChildren(...eintraege().filter(Boolean).map(([was, tun, klasse]) => { if (!tun) { was.className = 'knopf'; was.addEventListener('click', () => $('dMenue').close()); return was; } const x = el('button', was, klasse); x.type = 'button'; x.onclick = () => { $('dMenue').close(); tun(); }; return x; }));
+      $('dMenue').showModal(); };
+    return b;
+  }
+  function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && s.kid === b.dataset.kid, an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
+  document.addEventListener('spieler', spielknoepfe);
+  $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
   function zeichne() {
     gefunden = [];
     const zugang = !!lies('code') || verwaltet(), jahre = [...new Set(daten.videos.map(v => v.datum.slice(0, 4)).filter(Boolean))].sort().reverse(), j = $('jahr').value;
@@ -147,26 +159,29 @@
       n += l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       t.append(el('h2', tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
-      if (verwaltet()) { const x = el('button', 'Entfernen', 'gefahr'); x.type = 'button'; x.onclick = () => entferne(v); kopfz.append(x); }
+      kopfz.append(punkte(tag(v.datum), v.titel, () => [[verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       for (const k of l) {
         const i = alle.findIndex(x => x.id === k.id), ende = alle[i + 1] ? alle[i + 1].t : v.dauer, li = el('li', null, 'kapitel'), a = el('a'), d = el('div'), z = el('time', K.zeit(k.t));
         setzeLink(a, v.id, k.t);
         d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
         const info = [k.titel ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
         if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu'));
-        a.append(z, d); const e = el('button', 'Ändern'); e.type = 'button'; e.setAttribute('aria-label', 'Ändern: ' + (k.titel || k.art)); e.onclick = () => oeffneKapitel(v, k);
-        const kn = el('div', null, 'knoepfe'); if (K.istMusik(k)) { const p = el('button', 'Merken'); p.type = 'button'; p.setAttribute('aria-label', 'In Playlist merken: ' + (k.titel || k.art)); p.onclick = () => oeffneMerken(v, k); kn.append(p); }
-        kn.append(e); li.append(a, kn); ul.append(li);
+        a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe'), p = el('button', null, 'spielknopf'); p.type = 'button';
+        p.dataset.video = v.id; p.dataset.kid = k.id; p.dataset.name = name; p.append(symbol('M8 4.500v15L20 12z', 'iPlay'), symbol('M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', 'iPause'));
+        p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && s.kid === k.id) return Spieler.umschalten();
+          const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); }; // Lieder: danach geht es mit den nächsten gefundenen weiter
+        const extern = el('a', 'Auf YouTube öffnen'); setzeLink(extern, v.id, k.t);
+        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(k.t), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], [extern]]));
+        li.append(a, kn); ul.append(li);
       }
-      const m = el('button', 'Eintrag ergänzen', 'mehr'); m.type = 'button'; m.onclick = () => oeffneKapitel(v, null);
-      b.append(kopfz, ul, m); return b;
+      b.append(kopfz, ul); return b;
     }).filter(Boolean);
     if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     $('treffer').hidden = !gefunden.length; $('alleSpielen').textContent = gefunden.length === 1 ? '1 Lied abspielen' : gefunden.length + ' Lieder abspielen';
     if (!$('dListen').hidden) zeigeListen();
-    sendeleiste();
+    sendeleiste(); spielknoepfe();
   }
 
   // ---------- Eintrag ändern oder vorschlagen ----------

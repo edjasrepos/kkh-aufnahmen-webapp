@@ -55,7 +55,7 @@
     return liste.sort((a, b) => a.t - b.t);
   }
   const istMusik = k => MUSIK.includes(k.kat);
-  const titelFehlt = k => !k.titel && istMusik(k) && k.kat !== GESANG;
+  const titelFehlt = k => !k.titel && istMusik(k) && k.kat !== GESANG && !/gedicht|vortrag|aufführung|anspiel/i.test(k.art);
 
   // ---------- Prüfung fremder oder geladener Daten ----------
   const text = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n) : '';

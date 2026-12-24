@@ -36,7 +36,10 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 #websuche { margin-top: 8px; }
 .vor { border-top: 1px solid var(--linie); padding: 12px 0; } .vor p { margin: 4px 0 0 30px; overflow-wrap: anywhere; } .vor del { color: var(--leise); }
 #sendeleiste { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; background: var(--kopf); color: #fff; padding: 12px 16px; }
-.knoepfe { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; } @media (min-width: 640px) { .knoepfe { flex-direction: row; } }
+.knoepfe { display: flex; gap: 2px; } .knoepfe button, .punkte { border: 0; border-radius: 50%; width: 46px; height: 46px; padding: 0; flex: none; }
+.knoepfe svg, .punkte svg { width: 26px; height: 26px; fill: currentColor; } .punkte { color: var(--leise); } .kapitel .spielknopf { color: var(--link); }
+.spielknopf.an .iPlay, .spielknopf:not(.an) .iPause { display: none; } .aktiv .spielknopf { background: var(--akzent); color: #1d1500 !important; } .aktiv strong { color: var(--link); }
+#dMenue { margin: auto auto calc(12px + env(safe-area-inset-bottom)); } #dMenue button, #dMenue .knopf { display: flex; width: 100%; justify-content: flex-start; margin-top: 8px; } #dMenue > button { justify-content: center; border-color: transparent; }
 #treffer button { flex: 1 1 150px; }
 .pl { border-top: 1px solid var(--linie); } .pl ol { list-style: none; margin: 10px 0; padding: 0; } .pl .reihe { margin-top: 0; }
 .pl li { display: flex; gap: 6px; align-items: center; border-top: 1px solid var(--linie); padding: 6px 0; } .pl li button { flex: none; min-width: 44px; padding: 6px; } .pl .lied { flex: 1; display: block; border: 0; text-align: left; overflow-wrap: anywhere; } .lied strong, .lied span { display: block; }

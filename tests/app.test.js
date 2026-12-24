@@ -34,6 +34,7 @@ const bilder = process.env.BILDER;
     return p;
   }
   const warte = (p, sel, t) => p.waitForFunction(([s, x]) => document.querySelector(s).textContent.includes(x), [sel, t], { timeout: 5000 });
+  const menue = async (p, sel, i, text) => { await p.locator(sel + ' .punkte').nth(i).click(); await p.click('#mePunkte >> text=' + text); };
   // Verwalten
   const c = await geraet({ viewport: { width: 900, height: 900 } }); await c.goto(url);
   a.ok(await c.isVisible('#willkommen')); a.ok(!await c.isVisible('#zuNeu'));
@@ -50,12 +51,12 @@ const bilder = process.env.BILDER;
   const code = await c.evaluate(() => localStorage['kkh:code']);
   // Nur lesen, Android
   const u = await geraet({ ...devices['Pixel 7'] }); await u.goto(url + '#e=' + code); await u.waitForSelector('.kapitel'); await u.click('#fText'); if (bilder) await u.screenshot({ path: bilder + '/filter.png' }); await u.click('#fAlle'); await u.click('h1');
-  a.equal(new URL(u.url()).hash, ''); a.ok(!await u.isVisible('#zuNeu')); a.equal(await u.locator('text=Entfernen').count(), 0);
+  a.equal(new URL(u.url()).hash, ''); a.ok(!await u.isVisible('#zuNeu')); await u.locator('.vkopf .punkte').first().click(); if (bilder) await u.screenshot({ path: bilder + '/menue.png' }); a.equal(await u.textContent('#mePunkte'), 'Eintrag vorschlagen'); await u.click('#dMenue [data-zu]');
   const link = () => u.locator('.kapitel a').nth(1).getAttribute('href');
   a.match(await link(), /^intent:\/\/www\.youtube\.com\/watch\?v=AAAAAAAAAAA&t=1270s#Intent;.*package=com\.brave\.browser;.*%23o%3DAAAAAAAAAAA\.1270;end$/);
   await u.evaluate(() => { location.hash = '#o=AAAAAAAAAAA.1270'; }); await u.waitForSelector('#dOeffnen[open]'); a.match(await u.getAttribute('#oYt', 'href'), /com\.google\.android\.youtube/); await u.click('#dOeffnen [data-zu]'); a.match(await link(), /com\.google\.android\.youtube/);
   await u.click('[data-tab=dEinst]'); await u.selectOption('#eOeffnen', 'web'); await u.click('#eSpeichern'); await u.waitForSelector('#dEinst', { state: 'hidden' }); a.match(await link(), /^https:/);
-  await u.locator('.kapitel >> text=Ändern').first().click(); await u.fill('#iTitel', 'Neuer Titel'); a.equal(await u.textContent('#kSpeichern'), 'Änderung vorschlagen'); if (bilder) await u.screenshot({ path: bilder + '/dialog.png' });
+  await menue(u, '.kapitel', 0, 'Änderung vorschlagen'); await u.fill('#iTitel', 'Neuer Titel'); a.equal(await u.textContent('#kSpeichern'), 'Änderung vorschlagen'); if (bilder) await u.screenshot({ path: bilder + '/dialog.png' });
   const vorher = datei; await u.click('#kSpeichern'); await u.waitForSelector('#sendeleiste:not([hidden])'); a.equal(datei, vorher); await u.waitForFunction(() => document.querySelector('#senden').href.startsWith('https://wa.me/'));
   a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (bilder) await u.screenshot({ path: bilder + '/handy.png' });
   const nachricht = new URL(await u.getAttribute('#senden', 'href')).searchParams.get('text'), v = nachricht.slice(nachricht.indexOf('#v='));
@@ -63,8 +64,8 @@ const bilder = process.env.BILDER;
   await c.evaluate(h => { location.hash = h; }, v); await c.waitForSelector('#dVorschlag[open]'); a.match(await c.textContent('#vListe'), /Neuer Titel/); await c.click('#vJa'); await c.waitForSelector('#dVorschlag', { state: 'hidden' }); a.match(await c.textContent('#videos'), /Neuer Titel/);
   await u.reload(); await u.waitForSelector('text=Neuer Titel'); await u.waitForSelector('#sendeleiste', { state: 'hidden' });
   // Playlist: merken, sortieren, abspielen, von selbst weiter, Ende
-  const merken = async (i, name) => { await u.locator('text=Merken').nth(i).click(); if (name) await u.fill('#mName', name); else await u.locator('#mListen input').first().check(); await u.click('#fMerken .haupt'); };
-  await merken(0, 'Chorlieder'); await merken(1); await merken(2);
+  const merken = async (i, name) => { await menue(u, '.kapitel:has-text("' + i + '")', 0, 'In Playlist merken'); if (name) await u.fill('#mName', name); else await u.locator('#mListen input').first().check(); await u.click('#fMerken .haupt'); };
+  await merken('Neuer Titel', 'Chorlieder'); await merken('Das ist der Tag'); await merken('Orchester');
   await u.reload(); await u.waitForSelector('.kapitel'); await u.click('[data-tab=dListen]'); a.equal(await u.locator('.pl li').count(), 3);
   await u.locator('.pl li').nth(1).locator('text=↑').click(); a.match(await u.locator('.pl li').first().textContent(), /Das ist der Tag/); if (bilder) await u.screenshot({ path: bilder + '/listen.png' });
   await u.locator('.pl .haupt').click(); await warte(u, '#sInfo', '1 von 3'); a.match(await u.getAttribute('#sBild iframe', 'src'), /embed\/AAAAAAAAAAA\?.*start=2637&origin/);
@@ -74,6 +75,10 @@ const bilder = process.env.BILDER;
   const g2 = await u.locator('#sGriff').boundingBox(); await ziehe(g2.y + 15, g2.y - 60); a.equal(await u.locator('#spieler.klein').count(), 0); await u.click('#sGriff'); a.equal(await u.locator('#spieler.klein').count(), 1); await u.click('#sGriff'); if (bilder) await u.screenshot({ path: bilder + '/spieler.png' });
   a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await u.click('#sPause'); await warte(u, '#sInfo', '2 von 3'); await u.click('#sNach'); await warte(u, '#sInfo', '3 von 3'); await warte(u, '#sInfo', 'Playlist zu Ende'); await u.click('#sGriff'); const g3 = await u.locator('#sGriff').boundingBox(); await ziehe(g3.y + 15, g3.y + 90); a.ok(!await u.isVisible('#spieler'), 'zweites Ziehen schließt'); await u.click('[data-tab=liste]'); a.equal(await u.locator('#sBild iframe').count(), 0);
+  // Abspielen und Pause direkt in der Liste; nach dem Ende startet Play das Lied von vorn
+  const k = u.locator('.spielknopf').first(); await k.click(); await u.waitForSelector('.aktiv .spielknopf.an'); await k.click(); await u.waitForSelector('.aktiv .spielknopf:not(.an)'); a.match(await k.getAttribute('aria-label'), /^Abspielen/); if (bilder) await u.screenshot({ path: bilder + '/zeile.png' }); await k.click(); await u.waitForSelector('.aktiv .spielknopf.an');
+  await u.evaluate(() => Spieler.schliesse()); a.equal(await u.locator('.aktiv').count(), 0); await u.locator('.kapitel:has-text("Orchester") .spielknopf').click(); await warte(u, '#sInfo', 'Playlist zu Ende');
+  a.match(await u.evaluate(() => { Spieler.umschalten(); return document.querySelector('#sInfo').textContent; }), /^3 von 3/); await u.evaluate(() => Spieler.schliesse());
   await u.click('#fText'); await u.click('#fNichts'); await u.click('#kats >> text=Orchester'); await u.click('h1'); await u.click('#alleSpielen'); await warte(u, '#sInfo', '1 von 1'); await u.evaluate(() => Spieler.schliesse());
   await u.evaluate(() => Spieler.spiele([{ video: 'STUMMVIDEO1', t: 5, ende: 8, titel: 'A', info: '' }, { video: 'STUMMVIDEO1', t: 20, ende: 90, titel: 'B', info: '' }])); await warte(u, '#sTitel', 'A'); await u.waitForFunction(() => document.querySelector('#sTitel').textContent === 'B', null, { timeout: 7000 }); await u.evaluate(() => Spieler.schliesse());
   // Alle gefundenen Lieder merken: in vorhandene (ohne Doppelte, ohne zu entfernen) und in eine neue Playlist
@@ -86,7 +91,7 @@ const bilder = process.env.BILDER;
   // Ohne YouTube-Schlüssel von Hand, danach Entfernen
   await c.click('[data-tab=dEinst]'); await c.click('#verwalten summary'); await c.fill('#ePat', 'pat'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
   await c.click('#zuNeu'); await c.fill('#nLinks', 'https://youtu.be/DDDDDDDDDDD'); await c.fill('#nName', 'Gottesdienst 1.11.2026'); await c.fill('#nText', '0:00 Lied: Test'); await c.click('#nLos'); await c.waitForSelector('#dNeu', { state: 'hidden' }); a.equal(await c.locator('.video').count(), 3);
-  await c.locator('text=Entfernen').first().click(); await warte(c, '#meldung', 'entfernt'); a.equal(await c.locator('.video').count(), 2);
+  await menue(c, '.vkopf', 0, 'Aufnahme entfernen'); await warte(c, '#meldung', 'entfernt'); a.equal(await c.locator('.video').count(), 2);
   // Startliste
   if (process.env.START) { await c.click('#zuNeu'); await c.setInputFiles('#nDatei', process.env.START); await c.click('#nLos'); await c.waitForSelector('#dNeu', { state: 'hidden' }); a.equal(await c.locator('.video').count(), 4); a.match(await c.textContent('#videos'), /Niemals war die Nacht so dunkel/); }
   // Viele Links auf einmal: 450 Videos mit je 9 Kapiteln
