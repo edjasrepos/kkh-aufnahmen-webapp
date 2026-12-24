@@ -66,5 +66,14 @@ const bilder = process.env.BILDER;
   await c.locator('text=Entfernen').first().click(); await warte(c, '#meldung', 'entfernt'); a.equal(await c.locator('.video').count(), 2);
   // Startliste
   if (process.env.START) { await c.click('#zuNeu'); await c.setInputFiles('#nDatei', process.env.START); await c.click('#nLos'); await c.waitForSelector('#dNeu', { state: 'hidden' }); a.equal(await c.locator('.video').count(), 4); a.match(await c.textContent('#videos'), /Niemals war die Nacht so dunkel/); }
+  // Viele Links auf einmal: 450 Videos mit je 9 Kapiteln
+  const viele = Array.from({ length: 450 }, (_, i) => 'V' + String(i).padStart(10, '0'));
+  viele.forEach((id, i) => { const d = new Date(Date.UTC(2023, 0, 1 + i * 3)); yt[id] = ['Klosterkirche Hennef ' + d.getUTCDate() + '.' + (d.getUTCMonth() + 1) + '.' + d.getUTCFullYear() + ' Gottesdienst', Array.from({ length: 9 }, (_, k) => k + ':00:00 ' + (k % 2 ? 'Chorlied: Lied ' : 'Predigt: Lukas ') + (i * 7 + k * 13) % 997 + ' ' + (i * 31 + k).toString(36)).join('\n')]; });
+  await c.click('#zuEinst'); await c.fill('#eYt', 'yt'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
+  await c.click('#zuNeu'); await c.setInputFiles('#nDatei', { name: 'chat.txt', mimeType: 'text/plain', buffer: Buffer.from(viele.map(i => '01.01.24, 10:00 - X: https://youtu.be/' + i).join('\n')) });
+  await c.waitForFunction(() => document.querySelector('#nLinks').value.length > 9000); await c.click('#nLos'); await c.waitForSelector('#dNeu', { state: 'hidden' });
+  a.equal(await c.locator('.video').count(), 25); await c.click('#aeltere'); a.equal(await c.locator('.video').count(), 50);
+  const ms = await c.evaluate(() => { const q = document.querySelector('#q'), t = performance.now(); q.value = 'lukass 42'; q.dispatchEvent(new Event('input')); return Math.round(performance.now() - t); });
+  console.log('450 Videos: Datei ' + Math.round(datei.length / 1024) + ' KB, erste Suche ' + ms + ' ms'); a.ok(datei.length < 7e5 && ms < 1000);
   a.deepEqual(fehler, []); console.log('App-Test bestanden'); await b.close(); srv.close();
 })().catch(e => { console.error(e.message.split('\n')[0], e.stack.match(/app.test.js:[0-9:]+/)); process.exit(1); });

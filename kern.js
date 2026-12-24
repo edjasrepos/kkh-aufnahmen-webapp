@@ -99,9 +99,12 @@
     return max > 0 && !/^\d/.test(w) && (abstand(q, w, max) <= max || (w.length > q.length && abstand(q, w.slice(0, q.length), max) <= max));
   }
   const deutsch = iso => iso ? iso.split('-').reverse().map(x => String(+x)).join('.') + ' ' + iso.split('-').reverse().join('.') : '';
+  const gemerkt = new WeakMap(); // Wörter je Eintrag nur einmal zerlegen
   function passt(anfrage, video, k) {
-    const w = woerter([k.art, k.titel, k.notiz, k.kat.join(' '), video.titel, deutsch(video.datum)].join(' '));
-    return woerter(anfrage).every(q => w.some(x => wortPasst(q, x)));
+    const q = woerter(anfrage); if (!q.length) return true;
+    let w = gemerkt.get(k);
+    if (!w) gemerkt.set(k, w = [...new Set(woerter([k.art, k.titel, k.notiz, k.kat.join(' '), video.titel, deutsch(video.datum)].join(' ')))]);
+    return q.every(q => w.some(x => wortPasst(q, x)));
   }
 
   // ---------- Verschlüsselung (AES-GCM, 256 Bit; der Zugangscode ist der Schlüssel) ----------
@@ -110,15 +113,19 @@
   const neuerCode = () => zu64(crypto.getRandomValues(new Uint8Array(32)));
   const codeGueltig = c => /^[\w-]{43}$/.test(c);
   const schluessel = c => crypto.subtle.importKey('raw', von64(c), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  // gepackt bleibt die Datei auch bei vielen hundert Videos weit unter der 1-MB-Grenze von GitHub
+  const strom = async (b, s) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
   async function verschluessle(obj, code) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const g = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await schluessel(code), new TextEncoder().encode(JSON.stringify(obj))));
+    const g = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await schluessel(code), await strom(new TextEncoder().encode(JSON.stringify(obj)), new CompressionStream('gzip'))));
     return zu64(iv) + '.' + zu64(g);
   }
   async function entschluessle(t, code) {
     try {
       const [iv, g] = String(t).trim().split('.');
-      return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: von64(iv) }, await schluessel(code), von64(g))));
+      let b = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: von64(iv) }, await schluessel(code), von64(g)));
+      if (b[0] === 0x1f && b[1] === 0x8b) b = await strom(b, new DecompressionStream('gzip')); // ältere Stände sind ungepackt
+      return JSON.parse(new TextDecoder().decode(b));
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 

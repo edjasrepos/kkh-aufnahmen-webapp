@@ -10,7 +10,8 @@
   const fehler = (text, art) => Object.assign(new Error(text), { art });
   const LEER = () => ({ v: 1, videos: [], ohne: [] });
   const verwaltet = () => !!lies('pat');
-  let daten = LEER(), kat = '', offen = null, eingang = null, beschaeftigt = false;
+  const SEITE = 25; // Gottesdienste auf einmal
+  let zeigen = SEITE, daten = LEER(), kat = '', offen = null, eingang = null, beschaeftigt = false;
   let vorschlaege = []; try { vorschlaege = K.sauberVorschlaege(JSON.parse(lies('vorschlaege') || '[]')); } catch (e) { /* leer lassen */ }
   const melde = t => { $('meldung').textContent = t || ''; $('meldung').hidden = !t; };
 
@@ -129,12 +130,12 @@
     const zugang = !!lies('code') || verwaltet(), jahre = [...new Set(daten.videos.map(v => v.datum.slice(0, 4)).filter(Boolean))].sort().reverse(), j = $('jahr').value;
     $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
     $('jahr').replaceChildren(...['', ...jahre].map(x => new Option(x || 'Alle Jahre', x))); $('jahr').value = jahre.includes(j) ? j : '';
-    $('kats').replaceChildren(...['', ...K.KATEGORIEN].map(x => { const b = el('button', x || 'Alles'); b.type = 'button'; b.setAttribute('aria-pressed', x === kat); b.onclick = () => { kat = x; const s = $('kats').scrollLeft; zeichne(); $('kats').scrollLeft = s; }; return b; }));
-    let n = 0; const filtert = !!($('q').value.trim() || kat || $('fehlt').checked);
+    $('kats').replaceChildren(...['', ...K.KATEGORIEN].map(x => { const b = el('button', x || 'Alles'); b.type = 'button'; b.setAttribute('aria-pressed', x === kat); b.onclick = () => { kat = x; zeigen = SEITE; const s = $('kats').scrollLeft; zeichne(); $('kats').scrollLeft = s; }; return b; }));
+    let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || kat || $('fehlt').checked);
     const bloecke = daten.videos.filter(v => !$('jahr').value || v.datum.startsWith($('jahr').value)).map(v => {
       const alle = sicht(v), l = alle.filter(k => (!kat || k.kat.includes(kat)) && (!$('fehlt').checked || K.titelFehlt(k)) && K.passt($('q').value, v, k));
       if (!l.length && filtert) return null;
-      n += l.length;
+      n += l.length; if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       t.append(el('h2', tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       if (verwaltet()) { const x = el('button', 'Entfernen', 'gefahr'); x.type = 'button'; x.onclick = () => entferne(v); kopfz.append(x); }
@@ -151,6 +152,7 @@
       b.append(kopfz, ul, m); return b;
     }).filter(Boolean);
     if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder einen anderen Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „Hinzufügen“.' : ''));
+    if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     sendeleiste();
   }
@@ -274,7 +276,7 @@
   }
   addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu) await lade(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
-  $('q').oninput = $('jahr').onchange = $('fehlt').onchange = zeichne;
+  $('q').oninput = $('jahr').onchange = $('fehlt').onchange = () => { zeigen = SEITE; zeichne(); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !beschaeftigt && !document.querySelector('dialog[open]')) lade(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   (async () => { await anker(); await lade(); zeigeEingang(); })();
