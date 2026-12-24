@@ -11,10 +11,10 @@ const Spieler = (() => {
   function zeige() {
     document.dispatchEvent(new Event('spieler')); // Knöpfe in der Liste nachziehen
     const s = liste[nr]; $('sTitel').textContent = s.titel; $('sInfo').textContent = (nr + 1) + ' von ' + liste.length + (s.info ? ', ' + s.info : '');
-    $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sNach').disabled = nr >= liste.length - 1;
+    $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1;
   }
   function starte(n) {
-    nr = n; dran = false; fertig = false; spielt = false; $('sZeit').textContent = ''; const s = liste[nr];
+    nr = n; dran = false; fertig = false; sprung = 0; spielt = false; $('sZeit').textContent = ''; const s = liste[nr];
     if (rahmen && !steht) { rahmen.remove(); rahmen = null; } // lädt noch und hört noch nicht zu
     if (!rahmen) {
       rahmen = document.createElement('iframe'); rahmen.title = 'YouTube-Player'; rahmen.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -26,10 +26,11 @@ const Spieler = (() => {
     $('spieler').hidden = false; zeige();
   }
   function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { fertig = true; dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = 'Playlist zu Ende'; } }
-  let gemeldet = 0, spielt = false; // Zeitpunkt der letzten Zeitangabe; Player meldet ausdrücklich „spielt“
+  let sprung = 0, gemeldet = 0, spielt = false; // Zeitpunkt der letzten Zeitangabe; Player meldet ausdrücklich „spielt“
   // Das Ende überwacht die App selbst: YouTube beachtet eine mitgegebene Endzeit nicht zuverlässig.
   function stand(zustand, neu) {
     const s = liste[nr]; let l = laeuft;
+    if (neu !== undefined && Date.now() < sprung && Math.abs(neu - zeit) > 5) neu = undefined; // Nachzügler von vor dem Sprung
     if (neu !== undefined) {
       if (zeit !== undefined && neu > zeit && neu - zeit < 5) l = true; // Zeit läuft weiter, also läuft das Lied
       zeit = neu; gemeldet = Date.now();
@@ -77,6 +78,11 @@ const Spieler = (() => {
   $('sPause').onclick = umschalten;
   const gehe = n => { if (n >= 0 && n < liste.length) (rahmen ? starte : zeigeBereit)(n); };
   $('sVor').onclick = () => gehe(nr - 1); $('sNach').onclick = () => gehe(nr + 1);
+  function springe(um) { // bleibt innerhalb des Liedes
+    if (!rahmen || !dran) return; const s = liste[nr], da = zeit + (spielt ? Math.min(3, (Date.now() - gemeldet) / 1000) : 0);
+    zeit = Math.max(s.t, Math.min(da + um, s.ende ? Math.max(s.t, s.ende - 2) : Infinity)); gemeldet = Date.now(); sprung = gemeldet + 1500; befehl('seekTo', zeit, true); uhrzeit();
+  }
+  $('sMinus').onclick = () => springe(-10); $('sPlus').onclick = () => springe(10);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
   return { spiele, bereit, umschalten, aktuell, setzeZufall };
 })();

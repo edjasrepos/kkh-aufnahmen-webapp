@@ -163,7 +163,7 @@
   function starter(anzahl, name, los) {
     const p = el('button', null, 'pille haupt'); p.type = 'button'; p.append(symbol(PLAY), el('span', anzahl)); p.setAttribute('aria-label', name); p.disabled = !anzahl; p.onclick = los; return [p, zufallsknopf()];
   }
-  $('sText').querySelector('.reihe').append(zufallsknopf());
+  $('sKnoepfe').prepend(zufallsknopf());
   function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && s.kid === b.dataset.kid, an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', spielknoepfe);
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
