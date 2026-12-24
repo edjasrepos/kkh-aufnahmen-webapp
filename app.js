@@ -113,12 +113,16 @@
   // ---------- Öffnen ----------
   const android = /Android/i.test(navigator.userAgent);
   const heim = () => location.origin + location.pathname;
-  function setzeLink(a, id, t) {
-    let w = lies('oeffnen') || 'auto'; const web = K.ytLink(id, t);
-    if (w === 'auto') w = navigator.brave ? 'web' : lies('ohneBrave') ? 'yt' : 'brave';
-    if (!android || w === 'web') { a.href = web; a.target = '_blank'; a.rel = 'noopener'; }
-    else a.href = w === 'brave' ? K.intent(id, t, 'com.brave.browser', heim() + '#o=' + id + '.' + t) : K.intent(id, t, 'com.google.android.youtube', web);
+  const ziel = { yt: (id, t) => K.intent(id, t, K.YT_APP, K.ytLink(id, t)), brave: (id, t) => K.intent(id, t, 'com.brave.browser', heim() + '#o=' + id + '.' + t) };
+  function setzeLink(a, id, t, wie) {
+    const w = wie || lies('oeffnen');
+    if (android && ziel[w]) { a.href = ziel[w](id, t); return a; }
+    a.href = K.ytLink(id, t); a.target = '_blank'; a.rel = 'noopener';
+    if (android && !wie) a.onclick = e => { e.preventDefault(); setTimeout(() => waehle(id, t)); }; // erst ein offenes Menü schließen lassen
+    return a;
   }
+  // Eigene Auswahl, weil die von Android die YouTube-App nicht immer anbietet
+  const waehle = (id, t, info) => zeigeMenue('Öffnen mit', info || 'Fest einstellen kannst du das in den Einstellungen.', [['YouTube-App', 'yt'], ['Brave', 'brave'], ['Browser', 'web']].map(([name, w]) => [setzeLink(el('a', name), id, t, w)]));
 
   // ---------- Anzeige ----------
   if (verwaltet()) vorschlaege = []; // Verwalter speichern direkt
@@ -137,10 +141,12 @@
   // Drei Punkte: öffnet ein Menü. eintraege() liefert [Text, Aktion, Klasse] oder [Link]
   function punkte(titel, info, eintraege) {
     const b = el('button', null, 'punkte'); b.type = 'button'; b.setAttribute('aria-label', 'Mehr: ' + titel); b.append(symbol('M12 3.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 16.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4'));
-    b.onclick = () => { $('meTitel').textContent = titel; $('meInfo').textContent = info;
-      $('mePunkte').replaceChildren(...eintraege().filter(Boolean).map(([was, tun, klasse]) => { if (!tun) { was.className = 'knopf'; was.addEventListener('click', () => $('dMenue').close()); return was; } const x = el('button', was, klasse); x.type = 'button'; x.onclick = () => { $('dMenue').close(); tun(); }; return x; }));
-      $('dMenue').showModal(); };
-    return b;
+    b.onclick = () => zeigeMenue(titel, info, eintraege()); return b;
+  }
+  function zeigeMenue(titel, info, eintraege) {
+      $('meTitel').textContent = titel; $('meInfo').textContent = info;
+      $('mePunkte').replaceChildren(...eintraege.filter(Boolean).map(([was, tun, klasse]) => { if (!tun) { was.className = 'knopf'; was.addEventListener('click', () => $('dMenue').close()); return was; } const x = el('button', was, klasse); x.type = 'button'; x.onclick = () => { $('dMenue').close(); tun(); }; return x; }));
+      $('dMenue').showModal();
   }
   const PLAY = 'M8 4.500v15L20 12z';
   function spielknopf(video, kid, name, starte) {
@@ -336,7 +342,7 @@
   // ---------- Einstellungen ----------
   const einladung = () => heim() + '#e=' + lies('code');
   function zeigeEinst() {
-    $('eOeffnen').value = lies('oeffnen') || 'auto'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
+    $('eOeffnen').value = ziel[lies('oeffnen')] ? lies('oeffnen') : 'fragen'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
     $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
     $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt'); $('verwalten').open = verwaltet();
@@ -350,8 +356,7 @@
   $('fEinst').onsubmit = e => { e.preventDefault(); mach('eSpeichern', 'eFehler', async () => {
     const w = $('eOeffnen').value, c = $('eCode').value.trim().replace(/^.*#e=/, '');
     if (c && !K.codeGueltig(c)) throw fehler('Der Zugangscode ist unvollständig.');
-    if (w === 'auto' && lies('oeffnen')) schreib('ohneBrave', ''); // neu versuchen
-    schreib('oeffnen', w === 'auto' ? '' : w); if (c) schreib('code', c);
+    schreib('oeffnen', w === 'fragen' ? '' : w); if (c) schreib('code', c);
     for (const [f, n] of [['ePat', 'pat'], ['eYt', 'yt']]) if ($(f).value.trim() && !schreib(n, $(f).value.trim())) throw fehler('Dieser Browser erlaubt kein Speichern.');
     if ($('ePat').value.trim() || c) { if (verwaltet()) { const s = await holeStand(); if (!s.sha && !lies('code')) await speichere(d => d); } }
     zeigeEinst(); zeichne(); zeigeTab('liste'); await lade();
@@ -371,7 +376,7 @@
     history.replaceState(null, '', location.pathname); // Code nicht in der Adresse stehen lassen
     if (e) { if (verwaltet() && lies('code') && lies('code') !== e[1]) melde('Dieser Einladungslink passt nicht zu deinem Zugang und wurde ignoriert.'); else { schreib('code', e[1]); return true; } }
     if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
-    if (o) { schreib('ohneBrave', '1'); $('oYt').href = K.intent(o[1], +o[2], 'com.google.android.youtube', K.ytLink(o[1], +o[2])); $('oWeb').href = K.ytLink(o[1], +o[2]); zeichne(); $('dOeffnen').showModal(); }
+    if (o) waehle(o[1], +o[2], 'Brave wurde nicht gefunden.');
   }
   const setzeAus = l => { aus = l; schreib('aus', JSON.stringify(aus)); zeigen = SEITE; zeichne(); };
   $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...K.KATEGORIEN]); $('fLieder').onclick = () => setzeAus(K.KATEGORIEN.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));

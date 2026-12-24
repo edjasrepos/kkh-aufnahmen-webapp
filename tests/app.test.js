@@ -53,9 +53,13 @@ const bilder = process.env.BILDER;
   const u = await geraet({ ...devices['Pixel 7'] }); await u.goto(url + '#e=' + code); await u.waitForSelector('.kapitel'); await u.click('#fText'); if (bilder) await u.screenshot({ path: bilder + '/filter.png' }); await u.click('#fAlle'); await u.click('h1');
   a.equal(new URL(u.url()).hash, ''); a.ok(!await u.isVisible('#zuNeu')); await u.locator('.vkopf .punkte').first().click(); if (bilder) await u.screenshot({ path: bilder + '/menue.png' }); a.equal(await u.textContent('#mePunkte'), 'Eintrag vorschlagen'); await u.click('#dMenue [data-zu]');
   const link = () => u.locator('.kapitel a').nth(1).getAttribute('href');
-  a.match(await link(), /^intent:\/\/www\.youtube\.com\/watch\?v=AAAAAAAAAAA&t=1270s#Intent;.*package=com\.brave\.browser;.*%23o%3DAAAAAAAAAAA\.1270;end$/);
-  await u.evaluate(() => { location.hash = '#o=AAAAAAAAAAA.1270'; }); await u.waitForSelector('#dOeffnen[open]'); a.match(await u.getAttribute('#oYt', 'href'), /com\.google\.android\.youtube/); await u.click('#dOeffnen [data-zu]'); a.match(await link(), /com\.google\.android\.youtube/);
-  await u.click('[data-tab=dEinst]'); await u.selectOption('#eOeffnen', 'web'); await u.click('#eSpeichern'); await u.waitForSelector('#dEinst', { state: 'hidden' }); a.match(await link(), /^https:/);
+  // Öffnen: eigene Auswahl mit YouTube-App, Brave, Browser; fest einstellbar; Hinweis, wenn Brave fehlt
+  const wahl = async () => { await u.waitForSelector('#dMenue[open] >> text=YouTube-App'); return u.locator('#mePunkte a').evaluateAll(l => l.map(x => x.textContent + ' ' + x.getAttribute('href'))); };
+  a.match(await link(), /^https:/); await u.locator('.kapitel a').nth(1).click(); const w = await wahl(); if (bilder) await u.screenshot({ path: bilder + '/oeffnen.png' });
+  a.match(w[0], /^YouTube-App intent:\/\/www\.youtube\.com\/watch\?v=AAAAAAAAAAA&t=1270s#Intent;scheme=vnd\.youtube;.*package=com\.google\.android\.youtube;/); a.match(w[1], /^Brave intent:.*scheme=https;.*package=com\.brave\.browser;.*%23o%3DAAAAAAAAAAA\.1270;end$/); a.match(w[2], /^Browser https:/); await u.click('#dMenue [data-zu]');
+  await menue(u, '.kapitel', 1, 'Auf YouTube öffnen'); a.equal((await wahl()).length, 3); await u.click('#dMenue [data-zu]');
+  await u.evaluate(() => { location.hash = '#o=AAAAAAAAAAA.1270'; }); await wahl(); a.match(await u.textContent('#meInfo'), /Brave wurde nicht/); await u.click('#dMenue [data-zu]');
+  for (const [v, m] of [['brave', /com\.brave/], ['yt', /vnd\.youtube/], ['fragen', /^https:/]]) { await u.click('[data-tab=dEinst]'); await u.selectOption('#eOeffnen', v); await u.click('#eSpeichern'); await u.waitForSelector('#dEinst', { state: 'hidden' }); a.match(await link(), m); }
   await menue(u, '.kapitel', 0, 'Änderung vorschlagen'); await u.fill('#iTitel', 'Neuer Titel'); a.equal(await u.textContent('#kSpeichern'), 'Änderung vorschlagen'); if (bilder) await u.screenshot({ path: bilder + '/dialog.png' });
   const vorher = datei; await u.click('#kSpeichern'); await u.waitForSelector('#sendeleiste:not([hidden])'); a.equal(datei, vorher); await u.waitForFunction(() => document.querySelector('#senden').href.startsWith('https://wa.me/'));
   a.ok(await u.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (bilder) await u.screenshot({ path: bilder + '/handy.png' });

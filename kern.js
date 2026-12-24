@@ -12,7 +12,9 @@
   }
   const ytLink = (id, t) => 'https://www.youtube.com/watch?v=' + id + (t ? '&t=' + t + 's' : '');
   // Android: Paket gezielt starten; fehlt es, öffnet der Browser die Ausweichadresse
-  const intent = (id, t, paket, ausweich) => 'intent://' + ytLink(id, t).slice(8) + '#Intent;scheme=https;action=android.intent.action.VIEW;package=' + paket + ';S.browser_fallback_url=' + encodeURIComponent(ausweich) + ';end';
+  // YouTube über das eigene Schema: https-Links bekommt die App nur, wenn sie in Android dafür freigegeben ist
+  const YT_APP = 'com.google.android.youtube';
+  const intent = (id, t, paket, ausweich) => 'intent://' + ytLink(id, t).slice(8) + '#Intent;scheme=' + (paket === YT_APP ? 'vnd.youtube' : 'https') + ';action=android.intent.action.VIEW;package=' + paket + ';S.browser_fallback_url=' + encodeURIComponent(ausweich) + ';end';
 
   // ---------- Zeit und Datum ----------
   const zeit = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), z = x => String(x).padStart(2, '0'); return h ? h + ':' + z(m) + ':' + z(s % 60) : m + ':' + z(s % 60); };
@@ -167,6 +169,6 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, intent, erkenne, zeit, sekunden, datumAus, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);
