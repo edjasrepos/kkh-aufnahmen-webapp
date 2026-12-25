@@ -82,3 +82,4 @@ nav svg { box-sizing: content-box; padding: 3px 18px; border-radius: 15px; width
 #sBalken:disabled::-webkit-slider-thumb { visibility: hidden; } #sBalken:disabled::-moz-range-thumb { visibility: hidden; }
 @media (max-width: 700px) { #sBalken { order: 0; } }
 .klein #sBalken { display: none; }
+#dSperre #spApp { margin-bottom: 8px; font-size: 14px; letter-spacing: .04em; opacity: .4; } #dSperre.hell #spApp { opacity: .8; }
