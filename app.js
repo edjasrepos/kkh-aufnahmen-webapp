@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.74'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.75'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -180,7 +180,7 @@
     try { await navigator.clipboard.writeText(text); melde('Kopiert. Du kannst den Text jetzt einfügen, z. B. in WhatsApp.'); } catch (e) { prompt('Zum Teilen kopieren:', text); }
   }
   const kurzlink = (id, t) => 'https://youtu.be/' + id + (t ? '?t=' + t : '');
-  const bisDauer = (t, ende) => 'bis ' + K.zeit(ende) + ' (' + K.zeit(ende - t) + ')'; // in Klammern die Dauer
+  const vonBis = (t, ende) => K.zeit(t) + (ende > t ? '–\n' + K.zeit(ende) : ''), dauer = (t, ende) => 'Dauer: ' + K.zeit(ende - t);
   const teileStueck = s => teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? K.zeit(s.t) + ' bis ' + K.zeit(s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
   const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + mitFest(v.datum.split('-').reverse().join('.')) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
   let gefunden = [];
@@ -226,7 +226,7 @@
     const klappe = () => { const auf = offeneGruppen.has(id); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
     for (const z of zeilen) z.classList.add('ingruppe'); klappe();
     a.type = 'button'; a.onclick = () => { if (!offeneGruppen.delete(id)) offeneGruppen.add(id); klappe(); };
-    d.append(el('strong', art), el('span', anzahl + (ende ? ', ' + bisDauer(lieder[0].t, ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', K.zeit(lieder[0].t)), d);
+    d.append(el('strong', art), el('span', anzahl + (ende ? ', ' + dauer(lieder[0].t, ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', vonBis(lieder[0].t, ende)), d);
     const p = spielknopf(v.id, '', art + ', ' + anzahl, () => {}); p.gruppe = teil.map(k => k.id);
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
     kn.append(p); li.append(a, kn); return li;
@@ -253,10 +253,10 @@
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
-        const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', K.zeit(start));
+        const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
         d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
-        const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > start ? bisDauer(start, ende) : '', k.notiz].filter(Boolean).join(', ');
+        const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > start ? dauer(start, ende) : '', k.notiz].filter(Boolean).join(', ');
         if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu')); if (k.unsicher) d.append(el('span', 'unsicher', 'unsicher'));
         a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe');
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
