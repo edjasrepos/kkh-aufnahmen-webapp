@@ -19,3 +19,11 @@ Bei YouTube wird nichts geändert. Videolinks, Titel und Tabellen gehören nie i
 - Gilt für alle erkannten Einträge: **2 Sekunden davor und 2 Sekunden danach**, nie in den Nachbareintrag hinein.
 - Die App rechnet das selbst (`VOR` und `NACH` in `app.js`), die Liste zeigt die gespielten Zeiten.
 - In den Tabellen stehen immer die genauen gemessenen Zeiten **ohne** diese Ruhe, sonst käme sie doppelt.
+
+## Offener Punkt: neue Gottesdienste nach dem Transkript überarbeiten
+Gewünscht, noch nicht gebaut und noch nicht freigegeben. Das Transkript kommt meist erst Stunden bis zwei Tage nach dem Gottesdienst.
+1. Neue Aufnahme erscheint wie bisher sofort mit den Kapiteln aus der Beschreibung.
+2. Sie kommt auf eine verschlossene Warteliste „wartet auf Transkript“.
+3. Der Laptop sieht nach, ob das Transkript da ist, und wertet dann nach diesem Plan aus. Der YouTube-Schlüssel auf GitHub kann Transkripte nicht laden.
+4. Nach 3 Tagen ohne Transkript: Ton messen.
+5. Prüfen, automatisch eintragen, geänderte Einträge auflisten. Von Hand geänderte oder bestätigte Einträge bleiben unverändert.
