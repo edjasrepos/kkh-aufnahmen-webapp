@@ -28,6 +28,7 @@
 
   // ---------- Kapitel ----------
   const SPIELE = 'Gedichte/Anspiele', SPIEL = /gedicht|anspiel|theater|krippenspiel|weihnachtsspiel/i, KIND = /kinder|jungschar|sonntagsschul/i;
+  const KINDERLIEDER = ['jesus lebt, er hat gesiegt']; // Bezeichnung nur „Jungschar“ oder „Kinder“, am Titel aber als Lied bekannt
   // genau eine Kategorie je Eintrag, damit An- und Abwählen im Filter eindeutig ist
   function kategorie(art) {
     const a = art.toLowerCase(), chor = /chor(?!al)/.test(a), lied = chor || /lied|gesang|singen|hymne|choral|solo|duett/.test(a);
@@ -104,6 +105,7 @@
     if (q) { if (kat === kategorie(art)) kat = kategorie(q.art); art = q.art; titel = q.titel; }
     art = einheitlich(art);
     if (['Berichte/Beiträge', 'Kinderchor'].includes(kat) && (kategorie(art) === SPIELE || (kategorie(art) === 'Berichte/Beiträge' && SPIEL.test(titel)))) kat = SPIELE; // z. B. Jungschar: Anspiel
+    if (kat === 'Berichte/Beiträge' && KIND.test(art) && KINDERLIEDER.includes(titel.toLowerCase())) kat = 'Kinderchor';
     if (kat === 'Berichte/Beiträge' && /^(chorlied|gruppenlied|orchester|kinderchor|kinderlied|jungscharchor)$/i.test(art)) kat = kategorie(art); // Bezeichnung geändert, Gruppe war stehen geblieben
     if (kat === 'Begrüßung/Einleitung' && /^psalm\s*\d/i.test(titel)) kat = 'Psalm/Lesung'; // z. B. Begrüßung: Psalm 147
     const r = { id: k.id, t: k.t, art, titel, kat, notiz: text(k.notiz, 500) };
