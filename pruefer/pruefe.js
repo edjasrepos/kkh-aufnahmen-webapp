@@ -34,7 +34,7 @@ async function runde(faellig) {
     const s = await stand(), vorher = JSON.stringify(s.d), ids = faellig(s.d, jetzt()); if (!ids.length) { console.log('Nichts zu prüfen.'); return 0; }
     if (!gelesen || ids.some(i => !gefragt.includes(i))) { gelesen = await youtube(ids); gefragt = ids; }
     const kontrolle = s.d.videos.filter(v => ids.includes(v.id)), erg = K.wendeAn(s.d, gelesen.filter(x => ids.includes(x.id)), jetzt());
-    if (art === 'taeglich') for (const v of kontrolle) delete v.fund; // nur diese eine Kontrolle
+    if (art === 'taeglich') for (const v of kontrolle) { delete v.fund; delete v.seit; } // nur diese eine Kontrolle
     const d = K.sauberDaten(s.d); console.log('Geprüft: ' + ids.length + ', Kapitel gefunden: ' + erg.gefunden + ', geändert: ' + erg.geaendert);
     if (JSON.stringify(d) !== vorher) {
       const a = await hole('GitHub', API, { method: 'PUT', headers: kopf, body: JSON.stringify({ message: 'Aktualisiert', sha: s.sha, content: Buffer.from(await K.verschluessle(d, ZUGANGSCODE)).toString('base64') }) });

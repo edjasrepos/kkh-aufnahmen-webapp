@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.43'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.44'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -106,7 +106,7 @@
     for (const v of neue) {
       if (d.videos.some(x => x.id === v.id)) continue;
       d.ohne = d.ohne.filter(x => x.id !== v.id);
-      if (v.kapitel.length) d.videos.push({ ...v, yt: K.alsYt(v.kapitel), ...(warten && { fund: jetzt() }) }); else d.ohne.push({ ...v, ...(warten && { seit: jetzt() }) });
+      if (v.kapitel.length) d.videos.push({ ...v, yt: K.alsYt(v.kapitel), ...(warten && { fund: jetzt(), seit: jetzt() }) }); else d.ohne.push({ ...v, ...(warten && { seit: jetzt() }) });
     }
     return d;
   };

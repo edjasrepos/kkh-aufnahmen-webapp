@@ -66,9 +66,9 @@ test('Aktualisieren: ältere Aufnahmen fragen nach, statt zu überschreiben', ()
   a.deepEqual(K.wendeAn(d, [video('0:00 Chorlied: "Eins"\n10:00 Chorlied\n20:00 Orchester: Suite\n31:00 Chorlied: Drei\n50:00 Kinderchor\n40:00 Predigt: Johannes 3')], 9).fragen, []); // kein zweites Mal
   const d3 = daten([{ ...alt, yt: undefined }]); a.deepEqual(K.wendeAn(d3, [video('0:00 Chorlied: Eins')], 9).fragen.map(f => f.art), ['weg', 'weg', 'weg', 'weg']); a.equal(d3.videos[0].kapitel.length, 5);
 });
-test('Fälligkeit: 3 Stunden schnell, 14 Tage täglich, eine Kontrolle am nächsten Tag', () => {
-  const t0 = Date.UTC(2026, 11, 20, 9) / 1000, T = 86400, d = daten([{ id: 'BBBBBBBBBBB', titel: '', datum: '', kapitel: K.kapitelAus('0:00 Chor'), fund: t0 }, { id: 'CCCCCCCCCCC', titel: '', datum: '', kapitel: K.kapitelAus('0:00 Chor') }], [{ id: 'AAAAAAAAAAA', titel: '', datum: '', seit: t0 }, { id: 'DDDDDDDDDDD', titel: '', datum: '' }]);
-  a.deepEqual([K.schnellFaellig(d, t0 + 10000), K.schnellFaellig(d, t0 + 10900)], [['AAAAAAAAAAA'], []]); a.deepEqual([K.schnellFaellig(d, t0 + 600), K.schnellFaellig(d, t0 + 1200)], [['AAAAAAAAAAA', 'BBBBBBBBBBB'], ['AAAAAAAAAAA']]); const tag = n => K.taeglichFaellig(d, t0 + 11 * 3600 + n * T).join();
+test('Fälligkeit: 2,5 Stunden schnell, auch nach dem Fund, 14 Tage täglich, eine Kontrolle am nächsten Tag', () => {
+  const t0 = Date.UTC(2026, 11, 20, 9) / 1000, T = 86400, d = daten([{ id: 'BBBBBBBBBBB', titel: '', datum: '', kapitel: K.kapitelAus('0:00 Chor'), fund: t0, seit: t0 }, { id: 'CCCCCCCCCCC', titel: '', datum: '', kapitel: K.kapitelAus('0:00 Chor') }], [{ id: 'AAAAAAAAAAA', titel: '', datum: '', seit: t0 }, { id: 'DDDDDDDDDDD', titel: '', datum: '' }]);
+  const f = n => K.schnellFaellig(d, t0 + n).join(); a.equal(f(8900), 'AAAAAAAAAAA,BBBBBBBBBBB'); a.equal(f(9000), ''); const tag = n => K.taeglichFaellig(d, t0 + 11 * 3600 + n * T).join();
   a.equal(tag(0), 'AAAAAAAAAAA'); a.equal(tag(1), 'AAAAAAAAAAA,BBBBBBBBBBB'); a.equal(tag(13).slice(0, 11), 'AAAAAAAAAAA'); a.equal(tag(15), 'BBBBBBBBBBB');
 });
 test('Kinder heißt jetzt Kinderchor, auch bei gespeicherten Einträgen', () => { const k = (art, kat) => K.sauberKapitel({ id: 'a', t: 1, art, titel: '', kat, notiz: '' }).kat; a.equal(k('Lied', 'Kinder'), 'Kinderchor'); a.equal(k('Kinderchor', ''), 'Kinderchor'); a.ok(!K.KATEGORIEN.includes('Kinder')); a.ok(K.istMusik({ kat: 'Kinderchor' })); });

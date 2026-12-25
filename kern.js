@@ -109,7 +109,7 @@
   function sauberVideo(v) {
     if (!v || !ID.test(v.id) || !Array.isArray(v.kapitel)) return null;
     const r = { id: v.id, titel: text(v.titel, 200), datum: /^\d{4}-\d\d-\d\d$/.test(v.datum) ? v.datum : '', dauer: Number.isInteger(v.dauer) && v.dauer > 0 ? v.dauer : 0, kapitel: v.kapitel.map(sauberKapitel).filter(Boolean).sort((a, b) => a.t - b.t) };
-    // seit: Link eingestellt, Kapitel fehlen noch; fund: Kapitel gefunden, Kontrolle steht aus (Sekunden); yt: zuletzt bei YouTube gelesene Kapitel
+    // seit: Link eingestellt; fund: Kapitel gefunden, Kontrolle steht aus (Sekunden); yt: zuletzt bei YouTube gelesene Kapitel
     for (const f of ['seit', 'fund']) if (Number.isInteger(v[f]) && v[f] > 0) r[f] = v[f];
     if (Array.isArray(v.yt)) r.yt = v.yt.filter(x => Array.isArray(x) && /^[\w-]{1,40}$/.test(x[0]) && Number.isInteger(x[1])).map(x => [x[0], x[1], text(x[2], 100), text(x[3], 200)]);
     return r;
@@ -117,7 +117,7 @@
   function sauberDaten(d) {
     if (!d || !Array.isArray(d.videos)) throw new Error('Die Daten sind beschädigt.');
     const einmal = l => [...new Map(l.filter(Boolean).map(v => [v.id, v])).values()];
-    const videos = einmal(d.videos.map(sauberVideo)); for (const v of videos) delete v.seit;
+    const videos = einmal(d.videos.map(sauberVideo));
     const ohne = einmal((Array.isArray(d.ohne) ? d.ohne : []).map(v => sauberVideo({ ...v, kapitel: [] }))).filter(o => !videos.some(v => v.id === o.id)).map(({ id, titel, datum, seit }) => ({ id, titel, datum, ...(seit && { seit }) }));
     return { v: 1, videos: videos.sort((a, b) => b.datum.localeCompare(a.datum)), ohne };
   }
@@ -175,15 +175,15 @@
       if (v) {
         if (n.dauer) v.dauer = n.dauer; if (n.titel) v.titel = n.titel; if (!n.kapitel.length) continue; // nie alles leeren
         const vorher = JSON.stringify(v.kapitel); erg.fragen.push(...mische(v, n.kapitel)); if (JSON.stringify(v.kapitel) !== vorher) erg.geaendert++;
-      } else if (o && n.kapitel.length) { d.ohne = d.ohne.filter(x => x !== o); const s = sauberVideo(n); d.videos.push({ ...s, yt: alsYt(s.kapitel), fund: jetzt }); erg.gefunden++; }
+      } else if (o && n.kapitel.length) { d.ohne = d.ohne.filter(x => x !== o); const s = sauberVideo(n); d.videos.push({ ...s, yt: alsYt(s.kapitel), fund: jetzt, ...(o.seit && { seit: o.seit }) }); erg.gefunden++; }
       else if (o) { o.titel = n.titel || o.titel; o.datum = n.datum || o.datum; }
     }
     return erg;
   }
-  const NACH = 900, SCHNELL = 3 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
+  const SCHNELL = 2.5 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
   const tagHier = s => new Date(s * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-  // auch kurz nach dem Fund noch: eine Runde später könnten weitere Kapitel dazugekommen sein
-  const schnellFaellig = (d, jetzt) => [...d.ohne.filter(v => v.seit && jetzt - v.seit < SCHNELL), ...d.videos.filter(v => v.fund && jetzt - v.fund < NACH)].map(v => v.id);
+  // auch nach dem Fund bis zum Ende der Frist: die Kapitel werden oft nach und nach eingetragen
+  const schnellFaellig = (d, jetzt) => [...d.ohne, ...d.videos].filter(v => v.seit && jetzt - v.seit < SCHNELL).map(v => v.id);
   // täglich: noch ohne Kapitel; oder am Tag nach dem Fund einmal zur Kontrolle
   const taeglichFaellig = (d, jetzt) => [...d.ohne.filter(v => v.seit && jetzt - v.seit < LANGE), ...d.videos.filter(v => v.fund && tagHier(v.fund) < tagHier(jetzt))].map(v => v.id);
   const wartetNoch = (v, jetzt) => !!v.seit && jetzt - v.seit < LANGE;
