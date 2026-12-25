@@ -68,6 +68,6 @@ test('Aktualisieren: ältere Aufnahmen fragen nach, statt zu überschreiben', ()
 });
 test('Fälligkeit: 3 Stunden schnell, 14 Tage täglich, eine Kontrolle am nächsten Tag', () => {
   const t0 = Date.UTC(2026, 11, 20, 9) / 1000, T = 86400, d = daten([{ id: 'BBBBBBBBBBB', titel: '', datum: '', kapitel: K.kapitelAus('0:00 Chor'), fund: t0 }, { id: 'CCCCCCCCCCC', titel: '', datum: '', kapitel: K.kapitelAus('0:00 Chor') }], [{ id: 'AAAAAAAAAAA', titel: '', datum: '', seit: t0 }, { id: 'DDDDDDDDDDD', titel: '', datum: '' }]);
-  a.deepEqual([K.schnellFaellig(d, t0 + 10000), K.schnellFaellig(d, t0 + 10900)], [['AAAAAAAAAAA'], []]); const tag = n => K.taeglichFaellig(d, t0 + 11 * 3600 + n * T).join();
+  a.deepEqual([K.schnellFaellig(d, t0 + 10000), K.schnellFaellig(d, t0 + 10900)], [['AAAAAAAAAAA'], []]); a.deepEqual([K.schnellFaellig(d, t0 + 600), K.schnellFaellig(d, t0 + 1200)], [['AAAAAAAAAAA', 'BBBBBBBBBBB'], ['AAAAAAAAAAA']]); const tag = n => K.taeglichFaellig(d, t0 + 11 * 3600 + n * T).join();
   a.equal(tag(0), 'AAAAAAAAAAA'); a.equal(tag(1), 'AAAAAAAAAAA,BBBBBBBBBBB'); a.equal(tag(13).slice(0, 11), 'AAAAAAAAAAA'); a.equal(tag(15), 'BBBBBBBBBBB');
 });

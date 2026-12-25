@@ -5,7 +5,8 @@ const K = require('../kern.js');
 const { REPO, GITHUB_TOKEN, YT_KEY, ZUGANGSCODE, ZEITPLAN } = process.env, art = process.argv[2];
 const PAUSE = +process.env.PAUSE_MS || 600000, ENDE = Date.now() + 5.5 * 3600000;
 const API = 'https://api.github.com/repos/' + REPO + '/contents/daten.txt';
-const jetzt = () => Math.floor(Date.now() / 1000), warte = ms => new Promise(f => setTimeout(f, ms));
+// kürzere Pausen (Test) lassen auch die Uhr schneller laufen
+const START = Date.now(), jetzt = () => Math.floor((START + (Date.now() - START) * 600000 / PAUSE) / 1000), warte = ms => new Promise(f => setTimeout(f, ms));
 const panne = (text, endgueltig) => Object.assign(new Error(text), { eigen: true, endgueltig });
 async function hole(name, url, opt) {
   let r; try { r = await fetch(url, { ...opt, signal: AbortSignal.timeout(25000) }); return { status: r.status, ok: r.ok, text: await r.text() }; } catch (e) { throw panne(name + ' ist nicht erreichbar.'); }
@@ -26,7 +27,7 @@ async function youtube(ids) {
   }
   return l;
 }
-// eine Runde; liefert die Zahl der danach noch fälligen Videos
+// eine Runde; liefert die Zahl der Videos, die in der nächsten Runde fällig sind
 async function runde(faellig) {
   let gelesen = null, gefragt = [];
   for (let n = 0; n < 5; n++) {
@@ -40,7 +41,7 @@ async function runde(faellig) {
       if (a.status === 409 || a.status === 422) { await warte(Math.min(PAUSE, 1000 * (n + 1))); continue; } // die App hat gleichzeitig gespeichert
       if (!a.ok) throw panne('GitHub speichert nicht, Fehler ' + a.status + '.');
     }
-    return faellig(d, jetzt()).length;
+    return faellig(d, jetzt() + 600).length;
   }
   throw panne('Es wurde ständig gleichzeitig gespeichert.');
 }

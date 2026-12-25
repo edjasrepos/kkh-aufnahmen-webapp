@@ -177,9 +177,10 @@
     }
     return erg;
   }
-  const SCHNELL = 3 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
+  const NACH = 900, SCHNELL = 3 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
   const tagHier = s => new Date(s * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-  const schnellFaellig = (d, jetzt) => d.ohne.filter(v => v.seit && jetzt - v.seit < SCHNELL).map(v => v.id);
+  // auch kurz nach dem Fund noch: eine Runde später könnten weitere Kapitel dazugekommen sein
+  const schnellFaellig = (d, jetzt) => [...d.ohne.filter(v => v.seit && jetzt - v.seit < SCHNELL), ...d.videos.filter(v => v.fund && jetzt - v.fund < NACH)].map(v => v.id);
   // täglich: noch ohne Kapitel; oder am Tag nach dem Fund einmal zur Kontrolle
   const taeglichFaellig = (d, jetzt) => [...d.ohne.filter(v => v.seit && jetzt - v.seit < LANGE), ...d.videos.filter(v => v.fund && tagHier(v.fund) < tagHier(jetzt))].map(v => v.id);
   const wartetNoch = (v, jetzt) => !!v.seit && jetzt - v.seit < LANGE;

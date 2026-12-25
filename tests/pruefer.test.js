@@ -1,4 +1,4 @@
-// Prüfprogramm mit nachgebildetem GitHub und YouTube; Pausen auf 20 ms verkürzt
+// Prüfprogramm mit nachgebildetem GitHub und YouTube; Pausen auf 0,4 s verkürzt
 const test = require('node:test'), a = require('node:assert/strict'), http = require('http'), path = require('path'), { spawn } = require('child_process'), K = require('../kern.js');
 async function lauf(art, d, { yt = () => '', env = {}, konflikt = 0, stoer = () => {} } = {}) {
   const code = K.neuerCode(); let datei = await K.verschluessle(K.sauberDaten(d), code), sha = 1, fragen = 0, saves = 0;
@@ -9,13 +9,13 @@ async function lauf(art, d, { yt = () => '', env = {}, konflikt = 0, stoer = () 
     stoer(); gib(200, { sha: 's' + sha, content: Buffer.from(datei).toString('base64') });
   }); }).listen(0);
   const vor = "const f=fetch;globalThis.fetch=(u,o)=>f(u.replace(/^https:\\/\\/[^/]+/,'http://localhost:" + srv.address().port + "'),o)";
-  const p = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(vor), path.join(__dirname, '../pruefer/pruefe.js'), art], { env: { PATH: process.env.PATH, REPO: 'x/y', GITHUB_TOKEN: 't', YT_KEY: 'GEHEIMKEY', ZUGANGSCODE: code, PAUSE_MS: '20', ...env } });
+  const p = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(vor), path.join(__dirname, '../pruefer/pruefe.js'), art], { env: { PATH: process.env.PATH, REPO: 'x/y', GITHUB_TOKEN: 't', YT_KEY: 'GEHEIMKEY', ZUGANGSCODE: code, PAUSE_MS: '400', ...env } });
   let aus = ''; p.stdout.on('data', x => aus += x); p.stderr.on('data', x => aus += x); const ende = await new Promise(f => p.on('close', f)); srv.close();
   a.ok(!/GEHEIM|AAAAAAAAAAA|BBBBBBBBBBB/.test(aus) && !aus.includes(code), 'nichts Vertrauliches: ' + aus);
   return { d: K.sauberDaten(await K.entschluessle(datei, code)), fragen, saves, aus, ende };
 }
 const jetzt = Math.floor(Date.now() / 1000), offen = (seit, id = 'AAAAAAAAAAA') => ({ id, titel: 'x', datum: '2026-12-20', seit }), text = '0:00 Orchester\n5:00 Chorlied: Alpha';
-test('schnell: fragt, bis Kapitel da sind', async () => { const r = await lauf('schnell', { videos: [], ohne: [offen(jetzt)] }, { yt: n => n < 4 ? '' : text }); a.equal(r.ende, 0, r.aus); a.equal(r.fragen, 4); a.equal(r.d.videos[0].kapitel.length, 2); a.ok(r.d.videos[0].fund); a.equal(r.d.ohne.length, 0); });
+test('schnell: fragt, bis Kapitel da sind, und danach genau einmal nach', async () => { const r = await lauf('schnell', { videos: [], ohne: [offen(jetzt)] }, { yt: n => n < 4 ? '' : n === 4 ? '0:00 Orchester' : text }); a.equal(r.ende, 0, r.aus); a.equal(r.fragen, 5); a.equal(r.d.videos[0].kapitel.length, 2); a.ok(r.d.videos[0].fund); a.equal(r.d.ohne.length, 0); });
 test('schnell: nach 3 Stunden Schluss, alte bleiben unberührt', async () => { const r = await lauf('schnell', { videos: [], ohne: [offen(jetzt - 10801), offen(0, 'BBBBBBBBBBB')] }); a.equal(r.fragen, 0); a.equal(r.saves, 0); a.equal(r.ende, 0); });
 test('schnell: Konflikt und kurze Störung', async () => { const r = await lauf('schnell', { videos: [], ohne: [offen(jetzt)] }, { konflikt: 2, yt: n => n < 3 ? 500 : text }); a.equal(r.ende, 0, r.aus); a.equal(r.saves, 1); a.equal(r.d.videos.length, 1); });
 test('täglich: eine Kontrolle am Folgetag', async () => {
