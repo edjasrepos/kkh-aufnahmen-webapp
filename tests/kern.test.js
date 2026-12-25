@@ -101,5 +101,7 @@ test('Liederbuch-Nummern sind Gemeinsamer Gesang; heutiger Stand wird bereinigt'
   a.equal(K.sauberKapitel({ id: 'k1', t: 1, art: 'GB 95', titel: '', kat: B, notiz: '' }).kat, G); a.equal(K.sauberKapitel({ id: 'k1', t: 1, art: 'Bericht', titel: 'Missionsreise', kat: B, notiz: '' }).kat, B);
   const text = '1:43 Chorlied: Alpha\n21:20 GB 95\n1:32:44\n1:36:06\n1:36:31 GB 110\n1:39:12\n1:39:44 GL 102', alt = { id: 'AAAAAAAAAAA', titel: 'Hennef 25.12.2026', datum: '2026-12-25', dauer: 7200, fund: 1 };
   const roh = [[92, '44'], [96, '06'], [99, '12'], [1280, 'GB 95'], [5791, 'GB 110'], [5984, 'GL 102']]; alt.kapitel = roh.map(([t, x]) => ({ id: 'k' + t, t, art: x, titel: '', kat: B, notiz: '' })); alt.yt = roh.map(([t, x]) => ['k' + t, t, x, '']);
-  const d = K.sauberDaten(daten([alt])), e = K.wendeAn(d, [video(text)], 9); a.deepEqual(e.fragen, []); a.deepEqual(d.videos[0].kapitel.map(k => [k.t, k.art, k.titel, k.kat]), [[103, 'Chorlied', 'Alpha', 'Chorlied'], [1280, G, 'GB 95', G], [5791, G, 'GB 110', G], [5984, G, 'GL 102', G]]);
+  const d = K.sauberDaten(daten([alt])), e = K.wendeAn(d, [video(text)], 9); a.deepEqual(e.fragen, []); a.deepEqual(d.videos[0].kapitel.map(k => [k.t, k.art, k.titel, k.kat]), [[103, 'Chorlied', 'Alpha', 'Chorlied'], [1280, G, 'GB 95', G], [5564, G, '', G], [5766, G, '', G], [5791, G, 'GB 110', G], [5952, G, '', G], [5984, G, 'GL 102', G]]);
+  a.deepEqual(f('2:00 95\n5:00 Chorlied: Alpha'), [[120, G, '95', G], [300, 'Chorlied', 'Alpha', 'Chorlied']]);
+  a.deepEqual(d.videos[0].kapitel.map(k => K.sauberKapitel(k).kat), d.videos[0].kapitel.map(k => k.kat));
 });

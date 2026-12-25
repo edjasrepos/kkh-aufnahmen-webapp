@@ -56,8 +56,9 @@
     s = s.replace(/^Chor$/, 'Chorlied').replace(/^(\d)\. Predigt$/, 'Predigt $1').replace(/^(Gemeindelied|Gemeinsames Lied|Gemeinsame Lieder)$/, 'Gemeinsamer Gesang').replace(/^Begrüßung\/Beginn$/, 'Begrüßung');
     return /^(Gemeinsamer Gesang|Abschluss|Vermeldung)\b/.test(s) ? s.replace(/\s*(?:&|\+|\bund\b)\s*/g, ' + ').replace(/, Gottesdienst Abschluss$/, ' + Abschluss').replace(/\bAbschluss Gebet\b/g, 'Abschlussgebet') : s;
   };
-  // „GB 95“, „GL 102“: Nummer im Liederbuch, die Gemeinde singt
-  const liederbuch = (art, titel) => /^G[BL]\.?\s*\d/.test(art) ? ['Gemeinsamer Gesang', titel ? art + ': ' + titel : art] : [art, titel];
+  // „GB 95“, „GL 102“ oder nur „95“: Nummer im Liederbuch, die Gemeinde singt
+  const NUMMER = /^(?:G[BL]\.?\s*\d|\d{1,3}$)/;
+  const liederbuch = (art, titel) => NUMMER.test(art) ? ['Gemeinsamer Gesang', titel ? art + ': ' + titel : art] : [art, titel];
   const glattArt = s => einheitlich(glattRoh(s)), glattRoh = s => glatt(s).replace(/^[.:]\d\d\s+/, '').replace(/\bGe\w*sam(er?|es) Ges+ang\b/gi, 'Gemeinsamer Gesang').replace(/\bAbschlus\b/g, 'Abschluss').replace(/\bJungscher\b/g, 'Jungschar').replace(/^Predigt\s*(\d)\.$/, 'Predigt $1');
   const glattTitel = s => { s = glatt(s); return BUCH.test(s) || /^psalm\s*\d/i.test(s) ? s.replace(/(\d),(?=\d)/g, '$1, ') : s; };
   // eine Kapitelzeile ohne Zeit in Art und Titel zerlegen
@@ -79,8 +80,9 @@
     const neben = (i, d) => { const z = voll[voll.indexOf(zeilen[i]) + d]; return z && z.t === null ? z.text : ''; }; // Leerzeilen zählen nicht
     const bekannt = s => !!s && kategorie(erkenne(s).art) !== 'Berichte/Beiträge';
     const davor = nackt.length > 0 && bekannt(neben(nackt[0], -1)) && !bekannt(neben(nackt[nackt.length - 1], 1));
+    const wortZu = (z, i) => z.t === null ? '' : z.text || neben(i, davor ? -1 : 1), echte = zeilen.some((z, i) => wortZu(z, i));
     zeilen.forEach((z, i) => {
-      const t = z.t, wort = t === null ? '' : z.text || neben(i, davor ? -1 : 1);
+      const t = z.t, wort = wortZu(z, i) || (t !== null && echte ? 'Gemeinsamer Gesang' : ''); // nur eine Zeit zwischen anderen Kapiteln: da singt die Gemeinde
       if (!wort || da.has(t)) return;
       da.add(t);
       const { art, titel } = erkenne(wort);
@@ -109,7 +111,7 @@
     let art = text(k.art, 100), titel = text(k.titel, 200), kat = KATEGORIEN.includes(k.kat) ? k.kat : k.kat === 'Kinder' && !KIND.test(art) ? 'Kinderchor' : kategorie(art); // „Kinder“: frühere Gruppe, von Hand gewählt bleibt sie
     const q = !titel && ausAnfuehrung(art); // auch bei schon gespeicherten Einträgen; eine selbst gewählte Kategorie bleibt
     if (q) { if (kat === kategorie(art)) kat = kategorie(q.art); art = q.art; titel = q.titel; }
-    [art, titel] = liederbuch(einheitlich(art), titel); if (kat === 'Berichte/Beiträge' && /^G[BL]\.?\s*\d/.test(titel)) kat = kategorie(art);
+    [art, titel] = liederbuch(einheitlich(art), titel); if (kat === 'Berichte/Beiträge' && NUMMER.test(titel) && art === 'Gemeinsamer Gesang') kat = kategorie(art);
     if (['Berichte/Beiträge', 'Kinderchor'].includes(kat) && (kategorie(art) === SPIELE || (kategorie(art) === 'Berichte/Beiträge' && SPIEL.test(titel)))) kat = SPIELE; // z. B. Jungschar: Anspiel
     if (kat === 'Berichte/Beiträge' && KIND.test(art) && KINDERLIEDER.includes(titel.toLowerCase())) kat = 'Kinderchor';
     if (kat === 'Berichte/Beiträge' && /^(chorlied|gruppenlied|orchester|kinderchor|kinderlied|jungscharchor)$/i.test(art)) kat = kategorie(art); // Bezeichnung geändert, Gruppe war stehen geblieben
