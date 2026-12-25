@@ -75,20 +75,21 @@
   // Zeit und Text stehen in einer Zeile oder in zwei: meist erst die Zeit, sonst erst der Text
   const ZEILE = /^\s*[([]?((?:\d{1,2}:)?\d{1,3}:[0-5]\d)(?![:\d])[)\]]?\s*[-–—|:]?\s*(.*?)\s*$/;
   function kapitelAus(beschreibung) {
-    const liste = [], da = new Set(), zeilen = String(beschreibung || '').split(/\r?\n/).map(z => { const m = ZEILE.exec(z); return { t: m ? sekunden(m[1]) : null, text: m ? m[2] : z.trim() }; });
+    const liste = [], enden = [], da = new Set(), zeilen = String(beschreibung || '').split(/\r?\n/).map(z => { const m = ZEILE.exec(z); return { t: m ? sekunden(m[1]) : null, text: m ? m[2] : z.trim() }; });
     const nackt = zeilen.map((z, i) => i).filter(i => zeilen[i].t !== null && !zeilen[i].text), voll = zeilen.filter(z => z.t !== null || z.text);
     const neben = (i, d) => { const z = voll[voll.indexOf(zeilen[i]) + d]; return z && z.t === null ? z.text : ''; }; // Leerzeilen zählen nicht
     const bekannt = s => !!s && kategorie(erkenne(s).art) !== 'Berichte/Beiträge';
     const davor = nackt.length > 0 && bekannt(neben(nackt[0], -1)) && !bekannt(neben(nackt[nackt.length - 1], 1));
-    const wortZu = (z, i) => z.t === null ? '' : z.text || neben(i, davor ? -1 : 1), echte = zeilen.some((z, i) => wortZu(z, i));
+    const wortZu = (z, i) => z.t === null ? '' : z.text || neben(i, davor ? -1 : 1);
     zeilen.forEach((z, i) => {
-      const t = z.t, wort = wortZu(z, i) || (t !== null && echte ? 'Gemeinsamer Gesang' : ''); // nur eine Zeit zwischen anderen Kapiteln: da singt die Gemeinde
+      const t = z.t, wort = wortZu(z, i); if (t !== null && !wort) enden.push(t); // eine Zeit ohne Text ist kein Eintrag, sondern das Ende des vorherigen
       if (!wort || da.has(t)) return;
       da.add(t);
       const { art, titel } = erkenne(wort);
       liste.push({ id: 'k' + t, t, art, titel, kat: kategorie(art), notiz: '' });
     });
-    return liste.sort((a, b) => a.t - b.t);
+    liste.sort((a, b) => a.t - b.t).forEach((k, i) => { const e = Math.min(...enden.filter(e => e > k.t && !(liste[i + 1] && e >= liste[i + 1].t))); if (e < Infinity) k.bis = e; });
+    return liste;
   }
   const istMusik = k => MUSIK.includes(k.kat);
   const titelFehlt = k => !k.titel && istMusik(k) && k.kat !== GESANG && !/gedicht|vortrag|aufführung|anspiel/i.test(k.art);
@@ -170,6 +171,7 @@
       stand.push({ ...n, id: b.id });
       const k = v.kapitel.find(x => x.id === b.id); if (!k) continue; // von Hand gelöscht: bleibt gelöscht
       if (n.t !== b.t && k.t === b.t) { k.t = n.t; delete k.von; delete k.bis; }
+      if (n.bis > k.t && !k.bis && !k.hand && k.t === n.t) k.bis = n.bis;
       if (n.art === b.art && n.titel === b.titel) continue;
       const auto = k.kat === sauberKapitel({ ...b, kat: '', notiz: '' }).kat, ganz = () => ({ ...k, art: n.art, titel: n.titel, kat: auto ? n.kat : k.kat });
       if (alt) {

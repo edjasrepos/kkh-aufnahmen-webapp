@@ -101,7 +101,7 @@ test('Liederbuch-Nummern sind Gemeinsamer Gesang; heutiger Stand wird bereinigt'
   a.equal(K.sauberKapitel({ id: 'k1', t: 1, art: 'GB 95', titel: '', kat: B, notiz: '' }).kat, G); a.equal(K.sauberKapitel({ id: 'k1', t: 1, art: 'Bericht', titel: 'Missionsreise', kat: B, notiz: '' }).kat, B);
   const text = '1:43 Chorlied: Alpha\n21:20 GB 95\n1:32:44\n1:36:06\n1:36:31 GB 110\n1:39:12\n1:39:44 GL 102', alt = { id: 'AAAAAAAAAAA', titel: 'Hennef 25.12.2026', datum: '2026-12-25', dauer: 7200, fund: 1 };
   const roh = [[92, '44'], [96, '06'], [99, '12'], [1280, 'GB 95'], [5791, 'GB 110'], [5984, 'GL 102']]; alt.kapitel = roh.map(([t, x]) => ({ id: 'k' + t, t, art: x, titel: '', kat: B, notiz: '' })); alt.yt = roh.map(([t, x]) => ['k' + t, t, x, '']);
-  const d = K.sauberDaten(daten([alt])), e = K.wendeAn(d, [video(text)], 9); a.deepEqual(e.fragen, []); a.deepEqual(d.videos[0].kapitel.map(k => [k.t, k.art, k.titel, k.kat]), [[103, 'Chorlied', 'Alpha', 'Chorlied'], [1280, G, 'GB 95', G], [5564, G, '', G], [5766, G, '', G], [5791, G, 'GB 110', G], [5952, G, '', G], [5984, G, 'GL 102', G]]);
+  const d = K.sauberDaten(daten([alt])), e = K.wendeAn(d, [video(text)], 9); a.deepEqual(e.fragen, []); a.deepEqual(d.videos[0].kapitel.map(k => [k.t, k.art, k.titel, k.kat]), [[103, 'Chorlied', 'Alpha', 'Chorlied'], [1280, G, 'GB 95', G], [5791, G, 'GB 110', G], [5984, G, 'GL 102', G]]);
   a.deepEqual(f('2:00 95\n5:00 Chorlied: Alpha'), [[120, G, '95', G], [300, 'Chorlied', 'Alpha', 'Chorlied']]);
   a.deepEqual(d.videos[0].kapitel.map(k => K.sauberKapitel(k).kat), d.videos[0].kapitel.map(k => k.kat));
 });
@@ -128,4 +128,13 @@ test('Tabelle: Zeiten ohne Text entfallen, Sammelkapitel werden aufgeteilt', () 
   const z = (von, bis, kat, titel) => ({ von, bis, kat, titel }), d = K.sauberDaten({ videos: [v] });
   K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: v.id, datum: v.datum, kapitel: [z('0:20', '2:44', 'Gemeinsamer Gesang', 'A'), z('3:20', '6:00', 'Gemeinsamer Gesang', 'B'), z('50:49', '52:26', 'Gebet/Abschluss', 'Gemeinsames Gebet'), z('53:22', '56:00', 'Kinderchor', 'Er'), z('57:14', '1:00:21', 'Chorlied', 'W'), z('1:22:18', '1:23:40', 'Gemeinsamer Gesang', 'GB 81'), z('1:34:03', '1:37:26', 'Gebet/Abschluss', 'Schlussgebet')] }] }));
   a.deepEqual(K.sauberDaten(d).videos[0].kapitel.map(k => [k.t, k.art, k.titel, k.kat]), [[20, 'Gemeinsamer Gesang', 'A', 'Gemeinsamer Gesang'], [200, 'Gemeinsamer Gesang', 'B', 'Gemeinsamer Gesang'], [3049, 'Gemeinsames Gebet', '', 'Gebet/Abschluss'], [3202, 'Kinderchor', 'Er', 'Kinderchor'], [3434, 'Chorlied', 'W', 'Chorlied'], [4938, 'Gemeinsamer Gesang', 'GB 81', 'Gemeinsamer Gesang'], [5643, 'Gebet/Abschluss', 'Schlussgebet', 'Gebet/Abschluss']]);
+});
+
+test('Zeiten ohne Text sind das Ende des Eintrags davor; schon gespeicherte verschwinden beim Aktualisieren', () => {
+  const text = '0:00 Gemeinsamer Gesang\n53:02 Kinderchor: Er\n56:07\n56:53 Chorlied: W\n1:03:32 Predigt 2: Lukas 2\n1:32:44\n1:33:12 Gruppenlied: O\n1:36:06\n1:39:44 GL 102\n1:43:41', kap = K.kapitelAus(text);
+  a.deepEqual(kap.map(k => [k.t, k.bis, k.titel || k.art]), [[0, undefined, 'Gemeinsamer Gesang'], [3182, 3367, 'Er'], [3413, undefined, 'W'], [3812, 5564, 'Lukas 2'], [5592, 5766, 'O'], [5984, 6221, 'GL 102']]);
+  a.deepEqual(K.kapitelAus('5:00 Chorlied: A\n9:00\n44\n12:00 Gebet').map(k => [k.t, k.bis, k.titel]), [[300, undefined, 'A'], [540, undefined, '44'], [720, undefined, '']], 'Nummer unter der Zeit bleibt ein Lied');
+  const G = 'Gemeinsamer Gesang', alt = [...kap.map(({ bis, ...k }) => k), ...[3367, 5564, 5766, 6221].map(t => ({ id: 'k' + t, t, art: G, titel: '', kat: G, notiz: '' }))], v = { id: 'AAAAAAAAAAA', titel: 'H', datum: '2026-12-25', dauer: 7000, kapitel: alt, yt: alt.map(k => [k.id, k.t, k.art, k.titel]) };
+  let d = K.sauberDaten({ videos: [v] }); d.videos[0].kapitel.find(k => k.t === 5592).bis = 5760; const e = K.wendeAn(d, [{ ...v, kapitel: K.kapitelAus(text) }], 1); d = K.sauberDaten(d);
+  a.deepEqual(e.fragen, []); a.deepEqual(d.videos[0].kapitel.map(k => [k.t, k.bis]), [[0, undefined], [3182, 3367], [3413, undefined], [3812, 5564], [5592, 5760], [5984, 6221]], 'genaueres Ende bleibt');
 });
