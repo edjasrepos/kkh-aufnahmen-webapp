@@ -84,3 +84,4 @@ nav svg { box-sizing: content-box; padding: 3px 18px; border-radius: 15px; width
 .klein #sBalken { display: none; }
 #dSperre #spApp { margin-bottom: 8px; font-size: 14px; letter-spacing: .04em; opacity: .4; } #dSperre.hell #spApp { opacity: .8; }
 #dEinst .gruppe { border-bottom: 1px solid var(--linie); } #dEinst .gruppe[open] { padding-bottom: 18px; } #dEinst .gruppe > summary { padding: 14px 0; font-size: 18px; } #version { margin-top: 20px; }
+#gStreamen ol { margin: 12px 0; padding-left: 24px; } #gStreamen li { margin-bottom: 10px; }
