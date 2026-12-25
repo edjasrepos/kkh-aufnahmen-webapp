@@ -219,10 +219,11 @@
       const alt = v.kapitel.filter(k => k.auto), fest = v.kapitel.filter(k => !k.auto), frei = new Set(fest), paar = new Map(), worte = k => woerter(k.titel).join(' ');
       const suche = passt => { for (const z of g.kapitel) { if (paar.has(z)) continue; const k = [...frei].filter(k => passt(z, k)).sort((x, y) => Math.abs(x.t - z.t) - Math.abs(y.t - z.t))[0]; if (k) { paar.set(z, k); frei.delete(k); } } };
       suche((z, k) => z.kat === k.kat && z.titel && worte(z) === worte(k) && Math.abs(z.t - k.t) <= 300); suche((z, k) => z.kat === k.kat && Math.abs(z.t - k.t) <= 120); suche((z, k) => Math.abs(z.t - k.t) <= 20);
-      const belegt = new Set(fest.map(k => k.id)); v.kapitel = fest;
+      const belegt = new Set(fest.map(k => k.id)); // Zeiten ohne Text bei YouTube markieren meist nur ein Ende: ohne Gegenstück in der Tabelle entfallen sie
+      v.kapitel = fest.filter(k => !(frei.has(k) && !k.titel && !k.hand && !eigenesT(k) && k.art === 'Gemeinsamer Gesang'));
       for (const z of g.kapitel) {
         const k = paar.get(z);
-        if (k) { if (!k.hand) { k.t = z.t; delete k.von; delete k.bis; if (z.bis) k.bis = z.bis; } if (!k.titel && z.titel) { k.titel = z.titel; if (z.unsicher) k.unsicher = true; } continue; }
+        if (k) { if (!k.hand) { k.t = z.t; delete k.von; delete k.bis; if (z.bis) k.bis = z.bis; } if (!k.titel && z.titel && worte(z) !== woerter(k.art).join(' ')) { k.titel = z.titel; if (/[&+]|\bund\b/.test(k.art)) { k.art = z.art; k.kat = z.kat; } if (z.unsicher) k.unsicher = true; } continue; } // Sammelkapitel wie „Gemeinsamer Gesang & Abschluss“ werden aufgeteilt
         const a = alt.find(x => x.kat === z.kat && Math.abs(x.t - z.t) <= 60 && !belegt.has(x.id)); let id = a ? a.id : z.id; while (belegt.has(id)) id += 'a'; belegt.add(id); v.kapitel.push({ ...z, id }); // gleiche Kennung: Playlists bleiben heil
       }
       v.kapitel.sort((a, b) => a.t - b.t); erg.geaendert.push(v.datum);

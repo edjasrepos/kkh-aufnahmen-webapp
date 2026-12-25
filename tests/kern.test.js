@@ -122,3 +122,10 @@ test('Tabelle: Vorhandenes behält Titel und Kennung, Neues kommt dazu, von Hand
   a.equal(d.ohne.length, 0); a.equal(d.videos.length, 2); a.deepEqual(e.fehlt, ['1999-01-01']); d = K.sauberDaten(K.nimmZurueck(d, e.vorher)); a.equal(d.ohne.length, 1); a.equal(d.videos.length, 1);
   a.equal(K.liesTabelle({}), null); a.equal(tab(zeile('0:10', '', 'Quatsch', 'X')), null);
 });
+
+test('Tabelle: Zeiten ohne Text entfallen, Sammelkapitel werden aufgeteilt', () => {
+  const v = { id: 'AAAAAAAAAAA', titel: 'G', datum: '2026-12-25', dauer: 7000, kapitel: K.kapitelAus('0:00 Gemeinsamer Gesang\n50:52 Gemeinsames Gebet\n53:02 Kinderchor: Er\n56:07\n56:53 Chorlied: W\n1:22:00 Gemeinsamer Gesang & Abschluss Gebet') };
+  const z = (von, bis, kat, titel) => ({ von, bis, kat, titel }), d = K.sauberDaten({ videos: [v] });
+  K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: v.id, datum: v.datum, kapitel: [z('0:20', '2:44', 'Gemeinsamer Gesang', 'A'), z('3:20', '6:00', 'Gemeinsamer Gesang', 'B'), z('50:49', '52:26', 'Gebet/Abschluss', 'Gemeinsames Gebet'), z('53:22', '56:00', 'Kinderchor', 'Er'), z('57:14', '1:00:21', 'Chorlied', 'W'), z('1:22:18', '1:23:40', 'Gemeinsamer Gesang', 'GB 81'), z('1:34:03', '1:37:26', 'Gebet/Abschluss', 'Schlussgebet')] }] }));
+  a.deepEqual(K.sauberDaten(d).videos[0].kapitel.map(k => [k.t, k.art, k.titel, k.kat]), [[20, 'Gemeinsamer Gesang', 'A', 'Gemeinsamer Gesang'], [200, 'Gemeinsamer Gesang', 'B', 'Gemeinsamer Gesang'], [3049, 'Gemeinsames Gebet', '', 'Gebet/Abschluss'], [3202, 'Kinderchor', 'Er', 'Kinderchor'], [3434, 'Chorlied', 'W', 'Chorlied'], [4938, 'Gemeinsamer Gesang', 'GB 81', 'Gemeinsamer Gesang'], [5643, 'Gebet/Abschluss', 'Schlussgebet', 'Gebet/Abschluss']]);
+});
