@@ -59,7 +59,7 @@ const Spieler = (() => {
     if (d.info && typeof d.info === 'object') { stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
   });
   const umschalten = () => !rahmen ? spiele(basis, basis.indexOf(liste[nr]), melde) : fertig ? starte(nr) : befehl(laeuft ? 'pauseVideo' : 'playVideo'); // nach dem Ende: Lied von vorn
-  const aktuell = () => rahmen ? { video: liste[nr].video, kid: liste[nr].kid, laeuft } : null;
+  const aktuell = () => rahmen ? { video: liste[nr].video, kid: liste[nr].kid, laeuft, fertig, liste: basis } : null;
   // Noch nichts gestartet: Lied nur anzeigen, YouTube wird erst beim Abspielen geladen
   function zeigeBereit(n) {
     nr = n; const s = liste[nr], b = document.createElement('img'); b.alt = ''; b.src = 'https://i.ytimg.com/vi/' + s.video + '/mqdefault.jpg'; b.onclick = umschalten;

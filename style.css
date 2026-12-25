@@ -37,7 +37,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 #sendeleiste { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; background: var(--kopf); color: #fff; padding: 12px 16px; }
 .knoepfe { display: flex; gap: 2px; } .knoepfe button, .punkte { border: 0; border-radius: 50%; width: 46px; height: 46px; padding: 0; flex: none; }
 .knoepfe svg, .punkte svg { width: 26px; height: 26px; fill: currentColor; } .punkte { color: var(--leise); } .kapitel .spielknopf { color: var(--link); }
-.spielknopf.an .iPlay, .spielknopf:not(.an) .iPause { display: none; } .aktiv .spielknopf { background: var(--akzent); color: #1d1500 !important; } .aktiv strong { color: var(--link); }
+.spielknopf.an .iPlay, .spielknopf:not(.an) .iPause, .pille.an .iPlay, .pille:not(.an) .iPause { display: none; } .aktiv .spielknopf { background: var(--akzent); color: #1d1500 !important; } .aktiv strong { color: var(--link); }
 #dMenue { margin: auto auto calc(12px + env(safe-area-inset-bottom)); } #dMenue button, #dMenue .knopf { display: flex; width: 100%; justify-content: flex-start; margin-top: 8px; } #dMenue > button { justify-content: center; border-color: transparent; }
 #treffer { flex-wrap: nowrap; margin-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--linie); } #tKnoepfe { display: flex; gap: 8px; }
 .pille { border-radius: 24px; padding: 6px 18px 6px 12px; gap: 6px; font-size: 17px; flex: none; } .pille svg { width: 26px; height: 26px; fill: currentColor; }
