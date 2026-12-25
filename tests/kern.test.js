@@ -84,3 +84,14 @@ test('Bezeichnungen vereinheitlicht, neu und gespeichert', () => {
   // schon gespeicherter Stand mit alter Schreibweise: beim Aktualisieren weder Änderung noch Frage
   for (const mitYt of [true, false]) { const alt = { id: 'AAAAAAAAAAA', titel: 'Hennef 20.12.2026', datum: '2026-12-20', dauer: 7200, kapitel: [{ id: 'k0', t: 0, art: '1. Predigt', titel: 'Lukas 2', kat: 'Predigt', notiz: '' }, { id: 'k600', t: 600, art: 'Chor', titel: '', kat: 'Chorlied', notiz: '' }], ...(mitYt && { yt: [['k0', 0, '1. Predigt', 'Lukas 2'], ['k600', 600, 'Chor', '']] }) }; const d = daten([alt]), e = K.wendeAn(d, [video('0:00 1. Predigt: Lukas 2\n10:00 Chor')], 9); a.equal(e.geaendert, 0); a.deepEqual(e.fragen, []); a.deepEqual(d.videos[0].kapitel.map(x => x.art), ['Predigt 1', 'Chorlied']); }
 });
+test('Zeit und Text in getrennten Zeilen', () => {
+  const soll = [[312, 'Chorlied', 'Hosianna'], [5564, 'Predigt 1', 'Lukas 2, 1-14'], [5766, 'Gemeinsamer Gesang', '']], f = s => K.kapitelAus(s).map(k => [k.t, k.art, k.titel]);
+  a.deepEqual(f('Herzlich willkommen\n\n5:12\nChorlied: Hosianna\n1:32:44\nPredigt 1: Lukas 2, 1-14\n1:36:06\nGemeinsamer Gesang\n\nKlosterkirche Hennef'), soll);
+  a.deepEqual(f('5:12\n\nChorlied: Hosianna\n\n1:32:44 -\n\nPredigt 1: Lukas 2, 1-14\n\n1:36:06\n\nGemeinsamer Gesang'), soll);
+  a.deepEqual(f('Chorlied: Hosianna\n5:12\nPredigt 1: Lukas 2, 1-14\n1:32:44\nGemeinsamer Gesang\n1:36:06\n\nKlosterkirche Hennef'), soll);
+  a.deepEqual(f('5:12 Chorlied: Hosianna\n1:32:44\nPredigt 1: Lukas 2, 1-14\n1:36:06 Gemeinsamer Gesang'), soll);
+  a.deepEqual(f('Hallo zusammen\n1:32:44\n1:36:06'), []);
+  // falsch gelesener Stand („1:32“ + „44“) wird beim Aktualisieren ersetzt, ohne Nachfrage
+  const alt = { id: 'AAAAAAAAAAA', titel: 'Hennef 25.12.2026', datum: '2026-12-25', dauer: 7200, fund: 1, kapitel: [[92, '44'], [96, '06']].map(([t, x]) => ({ id: 'k' + t, t, art: x, titel: '', kat: 'Berichte/Beiträge', notiz: '' })), yt: [['k92', 92, '44', ''], ['k96', 96, '06', '']] }, d = K.sauberDaten(daten([alt]));
+  const e = K.wendeAn(d, [video('5:12\nChorlied: Hosianna\n1:32:44\nPredigt 1: Lukas 2, 1-14\n1:36:06\nGemeinsamer Gesang')], 9); a.deepEqual(e.fragen, []); a.deepEqual(d.videos[0].kapitel.map(k => [k.t, k.art, k.titel]), soll);
+});

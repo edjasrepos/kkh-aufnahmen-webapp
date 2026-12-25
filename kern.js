@@ -69,17 +69,21 @@
     else if ((m = /^(Gruppenlied|Chorlied|Chor) ([A-ZÄÖÜ].*\s.*)$/.exec(z))) { art = m[1]; titel = m[2]; } // Trennzeichen vergessen
     return { art: glattArt(art), titel: glattTitel(titel) };
   }
+  // Zeit und Text stehen in einer Zeile oder in zwei: meist erst die Zeit, sonst erst der Text
+  const ZEILE = /^\s*[([]?((?:\d{1,2}:)?\d{1,3}:[0-5]\d)(?![:\d])[)\]]?\s*[-–—|:]?\s*(.*?)\s*$/;
   function kapitelAus(beschreibung) {
-    const liste = [], da = new Set();
-    for (const zeile of String(beschreibung || '').split(/\r?\n/)) {
-      const m = /^\s*[([]?((?:\d{1,2}:)?\d{1,3}:[0-5]\d)[)\]]?\s*[-–—|:]?\s*(\S.*?)\s*$/.exec(zeile);
-      if (!m) continue;
-      const t = sekunden(m[1]);
-      if (t === null || da.has(t)) continue;
+    const liste = [], da = new Set(), zeilen = String(beschreibung || '').split(/\r?\n/).map(z => { const m = ZEILE.exec(z); return { t: m ? sekunden(m[1]) : null, text: m ? m[2] : z.trim() }; });
+    const nackt = zeilen.map((z, i) => i).filter(i => zeilen[i].t !== null && !zeilen[i].text), voll = zeilen.filter(z => z.t !== null || z.text);
+    const neben = (i, d) => { const z = voll[voll.indexOf(zeilen[i]) + d]; return z && z.t === null ? z.text : ''; }; // Leerzeilen zählen nicht
+    const bekannt = s => !!s && kategorie(erkenne(s).art) !== 'Berichte/Beiträge';
+    const davor = nackt.length > 0 && bekannt(neben(nackt[0], -1)) && !bekannt(neben(nackt[nackt.length - 1], 1));
+    zeilen.forEach((z, i) => {
+      const t = z.t, wort = t === null ? '' : z.text || neben(i, davor ? -1 : 1);
+      if (!wort || da.has(t)) return;
       da.add(t);
-      const { art, titel } = erkenne(m[2]);
+      const { art, titel } = erkenne(wort);
       liste.push({ id: 'k' + t, t, art, titel, kat: kategorie(art), notiz: '' });
-    }
+    });
     return liste.sort((a, b) => a.t - b.t);
   }
   const istMusik = k => MUSIK.includes(k.kat);
