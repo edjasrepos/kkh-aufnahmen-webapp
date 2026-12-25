@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.60'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.61'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -519,9 +519,9 @@
   // Derselbe Player, nur bildschirmfüllend mit großen Knöpfen. Das Video bleibt dabei an seinem Platz im Dokument, sonst würde es neu laden.
   { const s = $('spieler'), an = () => document.body.classList.contains('auto');
     const setze = ja => { document.body.classList.toggle('auto', ja); s.classList.toggle('auto', ja); $('sAuto').setAttribute('aria-pressed', ja); s.classList.toggle('klein', !ja && lies('klein') === '1'); };
-    $('sAuto').onclick = async () => { if (an()) return history.back(); history.pushState({ auto: 1 }, ''); setze(true); try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { /* geht auch ohne Vollbild */ } };
-    $('aZu').onclick = () => history.back(); // „Zurück“ am Handy schließt ebenso, statt die App zu verlassen
-    addEventListener('popstate', () => { if (!an()) return; setze(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }); }
+    // kein Vollbild: Chrome blendet dabei unten eine Meldung über den Knöpfen ein. „Zurück“ am Handy schließt ebenso, statt die App zu verlassen
+    $('sAuto').onclick = () => { if (an()) return history.back(); history.pushState({ auto: 1 }, ''); setze(true); };
+    addEventListener('popstate', () => { if (an()) setze(false); }); }
   // ---------- Tippschutz ----------
   // Schwarzes Fenster über allem fängt Berührungen ab; die Musik läuft weiter. Entsperrt wird durch Nachfahren des Viertelkreises unten rechts.
   { const d = $('dSperre'); let weg = -1, hell = 0, frei = false; // weg: gefüllter Teil in Grad, -1 = kein Finger auf dem Bogen
@@ -545,7 +545,7 @@
     d.onpointerup = d.onpointercancel = () => { weg = -1; fuelle(0); };
     d.oncontextmenu = e => e.preventDefault(); d.oncancel = e => { e.preventDefault(); zeigeKurz(); };
     d.addEventListener('close', () => { if (!frei) { d.showModal(); return zeigeKurz(); } // mehrfaches „Zurück“ schließt Dialoge sonst trotzdem
-      clearTimeout(hell); if (document.fullscreenElement && !document.body.classList.contains('auto')) document.exitFullscreen().catch(() => {}); });
+      clearTimeout(hell); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
     $('spBogen').onclick = e => { if (e.detail === 0) entsperre(); }; // Tastatur und Vorlesehilfe
     document.addEventListener('spieler', () => setTimeout(titel)); }
   // Filterfenster endet immer über dem Player und scrollt in sich
