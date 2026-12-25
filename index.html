@@ -40,13 +40,19 @@
   <div id="videos"></div>
 </main>
 <section id="dListen" class="tab" aria-labelledby="lTitel" hidden><h2 id="lTitel">Playlists</h2>
-  <p class="hinweis">Deine Playlists liegen nur auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg.</p><div id="lInhalt"></div></section>
+  <div class="hinweis"><p>Deine Playlists liegen nur auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Die App sichert sie nicht von selbst, das musst du ab und zu selbst machen.</p><p class="gesichert"></p><div class="reihe"><button type="button" id="zuSichern">Zur Sicherung</button></div></div><div id="lInhalt"></div></section>
 <section id="dEinst" class="tab" aria-labelledby="eTitel" hidden><form id="fEinst">
   <h2 id="eTitel">Einstellungen</h2>
   <details class="gruppe" id="gOeffnen"><summary>Öffnen mit</summary>
     <label for="eOeffnen">YouTube-Links aus dem Menü ⋮ öffnen mit</label>
     <select id="eOeffnen"><option value="fragen">Jedes Mal fragen</option><option value="yt">YouTube-App</option><option value="brave">Brave</option></select>
     <p class="leise">Gilt sofort, nur auf diesem Gerät und nur für Android.</p></details>
+  <details class="gruppe" id="gSichern"><summary>Sicherung</summary>
+    <p class="leise">Speichert deine Playlists und den Stand des Players als Datei auf diesem Gerät. Das geht nicht von selbst: Sichere am besten nach jeder Änderung an deinen Playlists.</p>
+    <p class="leise gesichert"></p>
+    <div class="reihe"><button type="button" id="sichern">Sichern</button><button type="button" id="zurueckholen">Wiederherstellen</button></div><input type="file" id="sDatei" accept=".json,application/json" hidden aria-label="Sicherungsdatei">
+    <p id="sMeldung" role="status"></p>
+    <p class="leise">Wiederherstellen ergänzt nur, was fehlt. Zugangscode und Schlüssel sind nicht in der Datei. Gib sie nicht weiter, sie verweist auf die Aufnahmen.</p></details>
   <details class="gruppe" id="einladung" hidden><summary>Andere einladen</summary>
     <p class="leise">Wer den Link hat, kann alle Aufnahmen ansehen, aber nichts ändern. Er enthält den Zugangscode, bewahre ihn auch für dich sicher auf.</p>
     <div class="reihe"><button type="button" id="kopieren">Einladungslink kopieren</button></div>

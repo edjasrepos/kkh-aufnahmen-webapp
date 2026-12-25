@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.48'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.49'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -401,7 +401,7 @@
   function zeigeTab(id) {
     for (const x of ['liste', 'dListen', 'dEinst']) $(x).hidden = x !== id;
     document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    if (id === 'dListen') zeigeListen(listen.length === 1 ? listen[0].id : ''); if (id === 'dEinst') { zeigeEinst(); document.querySelectorAll('#dEinst details').forEach(d => { d.open = false; }); } scrollTo(0, 0);
+    if (id === 'dListen') zeigeListen(listen.length === 1 ? listen[0].id : ''); if (id === 'dEinst') { zeigeEinst(); $('sMeldung').textContent = ''; document.querySelectorAll('#dEinst details').forEach(d => { d.open = false; }); } scrollTo(0, 0);
   }
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => zeigeTab(b.dataset.tab)); zeigeTab('liste');
   $('fEinst').onsubmit = e => { e.preventDefault(); mach('eSpeichern', 'eFehler', async () => {
@@ -424,19 +424,46 @@
 
   // ---------- Player-Stand merken ----------
   // Wiedergabeliste nur bei Änderung, Stelle laufend. Nur auf diesem Gerät; ändert sich allein durch Bedienung des Players.
+  let ladePlayer;
   { let b = null, l = null, alt = '';
     const merkePlayer = () => {
       const z = Spieler.zustand(); if (!z) return;
       if (z.basis !== b || z.liste !== l) { b = z.basis; l = z.liste; const platz = new Map(b.map((s, i) => [s, i])); schreib('playerliste', JSON.stringify({ b, o: l.map(s => platz.get(s)) })); }
       const s = JSON.stringify([z.nr, z.zeit]); if (s !== alt) schreib('player', alt = s);
     };
-    if (lies('code') || verwaltet()) try {
-      const p = JSON.parse(lies('playerliste')), [nr, zeit] = JSON.parse(lies('player')), zahl = x => Number.isInteger(x) && x >= 0;
+    ladePlayer = (pl, stelle) => { try {
+      const p = JSON.parse(pl), [nr, zeit] = JSON.parse(stelle), zahl = x => Number.isInteger(x) && x >= 0;
       const gut = p.b.length && p.b.every(s => K.ID.test(s.video) && typeof s.kid === 'string' && zahl(s.t) && zahl(s.ende) && typeof s.titel === 'string') && p.o.length === p.b.length && new Set(p.o).size === p.b.length && p.o.every(i => p.b[i]) && p.b[p.o[nr]] && zahl(zeit);
       if (gut) Spieler.stelleHer({ basis: p.b, liste: p.o.some((x, i) => x !== i) ? p.o.map(i => p.b[i]) : p.b, nr, zeit });
-    } catch (e) { /* nichts gemerkt */ }
+    } catch (e) { /* nichts gemerkt */ } };
+    if (lies('code') || verwaltet()) ladePlayer(lies('playerliste'), lies('player'));
     document.addEventListener('spieler', merkePlayer); setInterval(merkePlayer, 2000);
     addEventListener('pagehide', merkePlayer); document.addEventListener('visibilitychange', merkePlayer); }
+
+  // ---------- Sicherung ----------
+  // Datei ohne Schlüssel und Zugangscode. Wiederherstellen ergänzt nur; ein vorhandener Player-Stand bleibt.
+  { const zeigeGesichert = () => document.querySelectorAll('.gesichert').forEach(p => { p.textContent = 'Zuletzt gesichert: ' + (lies('gesichert') || 'noch nie'); }); zeigeGesichert();
+    $('zuSichern').onclick = () => { zeigeTab('dEinst'); $('gSichern').open = true; $('gSichern').scrollIntoView({ block: 'nearest' }); $('sichern').focus({ preventScroll: true }); };
+    $('sichern').onclick = () => {
+      const j = new Date(), zwei = x => String(x).padStart(2, '0'), t = [j.getFullYear(), zwei(j.getMonth() + 1), zwei(j.getDate())];
+      const a = el('a'), u = URL.createObjectURL(new Blob([JSON.stringify({ kkhSicherung: 1, listen, playerliste: lies('playerliste'), player: lies('player') })], { type: 'application/json' }));
+      a.href = u; a.download = 'KKH-Sicherung-' + t.join('-') + '.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+      schreib('gesichert', t.reverse().join('.')); zeigeGesichert(); $('sMeldung').textContent = 'Gesichert: ' + a.download + ', normalerweise unter „Downloads“.';
+    };
+    $('zurueckholen').onclick = () => { $('sDatei').value = ''; $('sDatei').click(); };
+    $('sDatei').onchange = async () => {
+      const f = $('sDatei').files[0]; if (!f) return; let s = null; try { if (f.size < 5e6) s = JSON.parse(await f.text()); } catch (e) { /* unten gemeldet */ }
+      if (!s || s.kkhSicherung !== 1 || !Array.isArray(s.listen)) { $('sMeldung').textContent = 'Das ist keine Sicherung von KKH Aufnahmen. Es wurde nichts geändert.'; return; }
+      let neu = 0, dazu = 0;
+      for (const l of s.listen) {
+        if (!l || typeof l.id !== 'string' || !l.id || typeof l.name !== 'string' || !Array.isArray(l.lieder)) continue;
+        const lieder = l.lieder.filter(x => x && K.ID.test(x.v) && typeof x.k === 'string').map(x => ({ v: x.v, k: x.k })); let da = listen.find(x => x.id === l.id);
+        if (!da) { da = { id: l.id, name: l.name.slice(0, 200), lieder: [] }; listen.push(da); neu++; }
+        for (const x of lieder) if (!drin(da, x)) { da.lieder.push(x); dazu++; }
+      }
+      merkeListen(); if (!Spieler.zustand() && (lies('code') || verwaltet())) ladePlayer(s.playerliste, s.player); zeichne();
+      $('sMeldung').textContent = neu || dazu ? 'Wiederhergestellt. Playlists neu: ' + neu + ', Lieder ergänzt: ' + dazu + '.' : 'Es war schon alles da.';
+    }; }
 
   // ---------- Start ----------
   async function anker() {
