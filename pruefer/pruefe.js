@@ -48,6 +48,10 @@ async function runde(faellig) {
 (async () => {
   if (!YT_KEY || !ZUGANGSCODE) { console.log('Noch nicht eingerichtet: Die Secrets YT_KEY und ZUGANGSCODE fehlen.'); return; }
   if (!K.codeGueltig(ZUGANGSCODE)) throw panne('Das Secret ZUGANGSCODE ist kein gültiger Zugangscode (43 Zeichen hinter #e=).', true);
+  if (art === 'taeglich' && !ZEITPLAN) { // von Hand gestartet: beide Schlüssel wirklich benutzen
+    const { d } = await stand(), ids = [...d.videos, ...d.ohne].slice(0, 5).map(v => v.id), l = await youtube(ids);
+    console.log('Probe: Zugangscode passt, ' + d.videos.length + ' Aufnahmen mit und ' + d.ohne.length + ' ohne Kapitel; YouTube antwortet, ' + l.length + ' von ' + ids.length + ' Videos gefunden.');
+  }
   if (art === 'taeglich') {
     // GitHub kennt nur Weltzeit: zwei Termine, der zur Jahreszeit passende zählt (21 Uhr deutscher Zeit)
     const sommer = /\+0?2/.test(new Intl.DateTimeFormat('en', { timeZone: 'Europe/Berlin', timeZoneName: 'shortOffset' }).format(new Date(+process.env.JETZT_MS || Date.now())));

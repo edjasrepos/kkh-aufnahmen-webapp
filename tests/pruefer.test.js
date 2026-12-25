@@ -9,7 +9,7 @@ async function lauf(art, d, { yt = () => '', env = {}, konflikt = 0, stoer = () 
     stoer(); gib(200, { sha: 's' + sha, content: Buffer.from(datei).toString('base64') });
   }); }).listen(0);
   const vor = "const f=fetch;globalThis.fetch=(u,o)=>f(u.replace(/^https:\\/\\/[^/]+/,'http://localhost:" + srv.address().port + "'),o)";
-  const p = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(vor), path.join(__dirname, '../pruefer/pruefe.js'), art], { env: { PATH: process.env.PATH, REPO: 'x/y', GITHUB_TOKEN: 't', YT_KEY: 'GEHEIMKEY', ZUGANGSCODE: code, PAUSE_MS: '400', ...env } });
+  const p = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(vor), path.join(__dirname, '../pruefer/pruefe.js'), art], { env: { PATH: process.env.PATH, REPO: 'x/y', GITHUB_TOKEN: 't', YT_KEY: 'GEHEIMKEY', ZUGANGSCODE: code, PAUSE_MS: '400', ZEITPLAN: '7 ' + (/2$/.test(new Intl.DateTimeFormat('en', { timeZone: 'Europe/Berlin', timeZoneName: 'shortOffset' }).format(new Date())) ? 19 : 20) + ' * * *', ...env } });
   let aus = ''; p.stdout.on('data', x => aus += x); p.stderr.on('data', x => aus += x); const ende = await new Promise(f => p.on('close', f)); srv.close();
   a.ok(!/GEHEIM|AAAAAAAAAAA|BBBBBBBBBBB/.test(aus) && !aus.includes(code), 'nichts Vertrauliches: ' + aus);
   return { d: K.sauberDaten(await K.entschluessle(datei, code)), fragen, saves, aus, ende };
@@ -27,4 +27,9 @@ test('täglich: nur der Termin um 21 Uhr deutscher Zeit', async () => { const f 
 test('Einrichtung: fehlt, falscher Code, Schlüssel abgelehnt', async () => {
   const d = { videos: [], ohne: [offen(jetzt)] }; let r = await lauf('schnell', d, { env: { YT_KEY: '' } }); a.equal(r.ende, 0); a.match(r.aus, /Noch nicht eingerichtet/);
   r = await lauf('schnell', d, { env: { ZUGANGSCODE: K.neuerCode() } }); a.equal(r.ende, 1); a.match(r.aus, /Zugangscode passt nicht/); r = await lauf('schnell', d, { yt: () => 403 }); a.equal(r.ende, 1); a.match(r.aus, /YT_KEY/); a.equal(r.fragen, 1);
+});
+test('Probe von Hand: benutzt beide Schlüssel, auch wenn nichts fällig ist', async () => {
+  const d = { videos: [{ id: 'BBBBBBBBBBB', titel: 'x', datum: '2026-12-20', kapitel: K.kapitelAus('0:00 Orchester') }], ohne: [] }, env = { ZEITPLAN: '' };
+  let r = await lauf('taeglich', d, { env }); a.equal(r.ende, 0, r.aus); a.equal(r.fragen, 1); a.equal(r.saves, 0); a.match(r.aus, /Zugangscode passt, 1 Aufnahmen.*1 von 1/);
+  r = await lauf('taeglich', d, { env, yt: () => 403 }); a.equal(r.ende, 1); a.match(r.aus, /YT_KEY/);
 });
