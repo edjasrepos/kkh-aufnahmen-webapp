@@ -93,9 +93,9 @@ const bilder = process.env.BILDER;
   // Playlist: merken, sortieren, abspielen, von selbst weiter, Ende
   const merken = async (i, name) => { await menue(u, '.kapitel:has-text("' + i + '")', 0, 'In Playlist merken'); if (name) await u.fill('#mName', name); else await u.locator('#mListen input').first().check(); await u.click('#fMerken .haupt'); };
   await merken('Neuer Titel', 'Chorlieder'); await merken('Das ist der Tag'); await merken('Orchester');
-  await u.reload(); await u.waitForSelector('.kapitel'); await u.waitForSelector('#sBild img'); a.equal(await u.textContent('#sTitel'), 'Neuer Titel'); a.equal(await u.locator('#sBild iframe').count(), 0); // bereit, aber pausiert
-  if (bilder) await u.screenshot({ path: bilder + '/bereit.png' }); await u.click('#sNach'); a.equal(await u.textContent('#sTitel'), 'Das ist der Tag'); a.equal(await u.locator('#sBild iframe').count(), 0);
-  await u.fill('#q', 'orchester'); a.equal(await u.textContent('#sTitel'), 'Orchester'); await u.fill('#q', ''); a.equal(await u.textContent('#sTitel'), 'Neuer Titel');
+  await u.reload(); await u.waitForSelector('.kapitel'); await u.waitForSelector('#sBild img'); a.equal(await u.textContent('#sTitel'), 'Das ist der Tag'); a.equal(await u.locator('#sBild iframe').count(), 0); // bereit, aber pausiert
+  if (bilder) await u.screenshot({ path: bilder + '/bereit.png' }); await u.click('#sNach'); a.equal(await u.textContent('#sTitel'), 'Orchester'); a.equal(await u.locator('#sBild iframe').count(), 0);
+  await u.fill('#q', 'orchester'); a.equal(await u.textContent('#sTitel'), 'Orchester'); await u.fill('#q', ''); a.equal(await u.textContent('#sTitel'), 'Das ist der Tag');
   await u.click('[data-tab=dListen]'); a.equal(await u.locator('.pl li').count(), 3); await menue(u, '.pl li', 1, 'Nach oben'); a.match(await u.locator('.pl li').first().textContent(), /Das ist der Tag/);
   await u.locator('.pl .pille').click(); await warte(u, '#sInfo', '1 von 3'); a.match(await u.textContent('#sInfo'), /^1 von 3, \d\d\.\d\d\.2026, \d\. Advent$/); a.ok(!/Touchsperre/.test(await u.content())); if (bilder) await u.screenshot({ path: bilder + '/fest.png' }); a.match(await u.getAttribute('#sBild iframe', 'src'), /embed\/AAAAAAAAAAA\?.*start=2637&origin/);
   await warte(u, '#sPause', 'Pause'); a.match(await u.textContent('#sZeit'), /\/ 56:08$/); await u.click('#sPause'); await warte(u, '#sPause', 'Weiter'); a.equal(await u.locator('.pl .aktiv').count(), 1); if (bilder) await u.screenshot({ path: bilder + '/listen.png' });
@@ -137,6 +137,9 @@ const bilder = process.env.BILDER;
     // Predigt in eine Playlist legen und dort abspielen; oben spielt weiter nur Musik
     await s.locator('.kapitel:has-text("Lukas 2") .plus').click(); await e.fill('#mName', 'Predigten'); await e.click('#fMerken .haupt'); await e.click('[data-tab=dListen]'); a.match(await e.textContent('#lInhalt'), /Predigten1 Eintrag/); await e.locator('.pl .pille').click(); a.deepEqual(await e.evaluate(() => Spieler.zustand().liste.map(x => x.titel)), ['Lukas 2']);
     await e.click('[data-tab=liste]'); await e.locator('#tKnoepfe .pille').click(); a.ok(!(await e.evaluate(() => Spieler.zustand().liste.map(x => x.titel))).includes('Lukas 2'));
+    // Großer Play-Knopf: nur Chor, Gruppe, Kinderchor, Orchester; Gemeinsamer Gesang nur, wenn sonst nichts davon in der Liste steht
+    { const arten = () => e.evaluate(() => Spieler.zustand().liste.map(x => x.kid).map(id => document.querySelector('[data-kid="' + id + '"].spielknopf').closest('li').textContent)); await e.locator('#tKnoepfe .pille').click(); const l = await arten(); a.ok(l.length > 1); a.deepEqual(l.filter(t => !/Chorlied|Gruppenlied|Kinderchor|Orchester/.test(t)), []);
+      await e.click('#fText'); await e.click('#fNichts'); await e.click('#kats >> text=Gemeinsamer Gesang'); await e.click('h1'); const n = await e.locator('#treffer .pille span').textContent(); if (await e.locator('.kapitel').count()) a.ok(+n > 0, 'nicht leer'); await e.click('#fText'); await e.click('#fAlle'); await e.click('h1'); }
     // Teilen-Knopf im großen Player, ganz links; teilt das Lied im Player. Nicht im Mini-Player und nicht im Auto-Player
     await s.locator('.kapitel:has-text("Er hatte") .spielknopf').click(); await e.evaluate(() => { raus = []; navigator.share = async x => { raus.push(x.text); }; }); a.equal(await e.evaluate(() => document.querySelector('#sKnoepfe').firstElementChild.id), 'sTeilen');
     await e.click('#sTeilen'); a.deepEqual(await e.evaluate(() => raus), [soll]); if (bilder) await e.screenshot({ path: bilder + '/teilenknopf.png' });
@@ -229,7 +232,7 @@ const bilder = process.env.BILDER;
   // Abspielen und Pause direkt in der Liste; nach dem Ende startet Play das Lied von vorn
   const k = u.locator('#videos .spielknopf').first(); await k.click(); await u.waitForSelector('#videos .aktiv .spielknopf.an'); await k.click(); await u.waitForSelector('#videos .aktiv .spielknopf:not(.an)'); a.match(await k.getAttribute('aria-label'), /^Abspielen/); if (bilder) await u.screenshot({ path: bilder + '/zeile.png' });
   await u.locator('.kapitel:has-text("Orchester") .spielknopf').click(); await warte(u, '#sInfo', 'Playlist zu Ende');
-  a.match(await u.evaluate(() => { Spieler.umschalten(); return document.querySelector('#sInfo').textContent; }), /^3 von 3/); await warte(u, '#sInfo', 'Playlist zu Ende');
+  a.match(await u.evaluate(() => { Spieler.umschalten(); return document.querySelector('#sInfo').textContent; }), /^2 von 2/); await warte(u, '#sInfo', 'Playlist zu Ende');
   await u.evaluate(() => Spieler.spiele([{ video: 'STUMMVIDEO1', t: 5, ende: 8, titel: 'A', info: '' }, { video: 'STUMMVIDEO1', t: 20, ende: 90, titel: 'B', info: '' }], 0)); await warte(u, '#sTitel', 'A'); await u.waitForFunction(() => document.querySelector('#sTitel').textContent === 'B', null, { timeout: 7000 });
   await u.click('#fText'); await u.click('#fNichts'); await u.click('#kats >> text=Orchester'); await u.click('h1'); a.equal((await u.textContent('#treffer .pille')).trim(), '1'); await u.click('#treffer .pille'); await warte(u, '#sInfo', '1 von 1');
   // Play mit Anzahl wird zu Pause, solange genau diese Liste läuft; andere Auswahl startet neu

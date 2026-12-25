@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.76'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.77'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -183,7 +183,8 @@
   const vonBis = (t, ende) => K.zeit(t) + (ende > t ? '–\n' + K.zeit(ende) : ''), dauer = (t, ende) => 'Dauer: ' + K.zeit(ende - t);
   const teileStueck = s => teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? K.zeit(s.t) + ' bis ' + K.zeit(s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
   const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + mitFest(v.datum.split('-').reverse().join('.')) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
-  let gefunden = [];
+  let gefunden = [], uebrige = []; // gefunden: was der große Play-Knopf und Zufall spielen, nur VORTRAG; uebrige Musik nur, wenn davon nichts in der Liste ist
+  const VORTRAG = ['Chorlied', 'Gruppenlied', 'Kinderchor', 'Orchester'];
   function symbol(pfad, klasse) { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (klasse) s.setAttribute('class', klasse); p.setAttribute('d', pfad); s.append(p); return s; }
   // Drei Punkte: öffnet ein Menü. eintraege() liefert [Text, Aktion, Klasse] oder [Link]
   function punkte(titel, info, eintraege) {
@@ -232,7 +233,7 @@
     kn.append(p); li.append(a, kn); return li;
   }
   function zeichne() {
-    gefunden = [];
+    gefunden = []; uebrige = [];
     const zugang = !!lies('code') || verwaltet();
     $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
     fuelleZeit(); const [ab, bis, ztext] = zeitraum(); $('zText').textContent = 'Zeit: ' + ztext;
@@ -248,7 +249,7 @@
     const bloecke = sichtbare().filter(v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis))).map(v => {
       const alle = sicht(v), l = alle.filter(k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k));
       if (!l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
-      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
+      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k)) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
@@ -280,6 +281,7 @@
     if (!bloecke.length && zugang) bloecke.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ und „Zeit“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
+    if (!gefunden.length) gefunden = uebrige;
     $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').dataset.name = zahlLieder(gefunden.length) + ' abspielen'; Spieler.bereit(gefunden);
     if (!$('dListen').hidden) zeigeListen();
     sendeleiste(); spielknoepfe();
