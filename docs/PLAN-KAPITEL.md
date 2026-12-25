@@ -10,6 +10,7 @@ Bei YouTube wird nichts geändert. Videolinks, Titel und Tabellen gehören nie i
 ## Ablauf je Block
 1. Auftrag mit 8 Videos im Auswertungs-Chat auf dem Laptop einfügen.
 2. Auswerten: Beschreibung, dann Transkript, sonst Tonmessung und Hinsehen. Unklares wird „unsicher“.
+   Eine leise Stelle direkt vor dem Lied gilt als Vorspiel und gehört dazu. Nur eine klar verstandene Ansage wird weggelassen; im Zweifel früher beginnen.
 3. Ergebnis prüfen: Zeiten aufsteigend, keine Überschneidungen, nur erlaubte Arten.
 4. Tabelle mit `pruefer/umschlag.js` verschließen und als `tabellen/eingang.txt` ins Daten-Repo legen. GitHub trägt sie ein (`pruefer/tabelle.js`). Niemand muss etwas einlesen.
 5. Geänderte Gottesdienste auflisten, nächsten Auftrag schicken.
