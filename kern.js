@@ -1,7 +1,7 @@
 // Reine Logik ohne Oberfläche: Links, Kapitel, Kategorien, Suche, Verschlüsselung. Läuft im Browser und in Node (Tests).
 'use strict';
 (function (ziel) {
-  const KATEGORIEN = ['Chorlied', 'Gruppenlied', 'Kinder', 'Orchester', 'Weitere Lieder', 'Gemeinsamer Gesang', 'Predigt', 'Psalm/Lesung', 'Gedicht', 'Begrüßung/Einleitung', 'Gebet/Abschluss', 'Abendmahl/Taufe/Segnung', 'Berichte/Beiträge'];
+  const KATEGORIEN = ['Chorlied', 'Gruppenlied', 'Kinderchor', 'Orchester', 'Weitere Lieder', 'Gemeinsamer Gesang', 'Predigt', 'Psalm/Lesung', 'Gedicht', 'Begrüßung/Einleitung', 'Gebet/Abschluss', 'Abendmahl/Taufe/Segnung', 'Berichte/Beiträge'];
   const MUSIK = KATEGORIEN.slice(0, 6), GESANG = 'Gemeinsamer Gesang';
   const ID = /^[\w-]{11}$/;
 
@@ -34,7 +34,7 @@
     if (lied && /gemeinsam|gemeinde/.test(a)) return 'Gemeinsamer Gesang';
     if (!lied && /gedicht/.test(a)) return 'Gedicht'; // auch von Kindern: kein Lied, soll nicht in der Musik laufen
     if (!lied && /abendmahl|tauf|beichte|segnung|konfirmation|trauung/.test(a)) return 'Abendmahl/Taufe/Segnung';
-    if (/kinder|jungschar|sonntagsschul/.test(a)) return 'Kinder';
+    if (/kinder|jungschar|sonntagsschul/.test(a)) return 'Kinderchor';
     if (/orchester|bläser|posaune|instrumental|musikstück/.test(a)) return 'Orchester';
     if (chor) return 'Chorlied';
     if (/gruppe/.test(a)) return 'Gruppenlied';
@@ -93,7 +93,7 @@
   const text = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n) : '';
   function sauberKapitel(k) {
     if (!k || typeof k.id !== 'string' || !/^[\w-]{1,40}$/.test(k.id) || !Number.isInteger(k.t) || k.t < 0 || k.t > 359999) return null;
-    let art = text(k.art, 100), titel = text(k.titel, 200), kat = KATEGORIEN.includes(k.kat) ? k.kat : kategorie(art);
+    let art = text(k.art, 100), titel = text(k.titel, 200), kat = k.kat === 'Kinder' ? 'Kinderchor' : KATEGORIEN.includes(k.kat) ? k.kat : kategorie(art); // „Kinder“ hieß die Gruppe früher
     const q = !titel && ausAnfuehrung(art); // auch bei schon gespeicherten Einträgen; eine selbst gewählte Kategorie bleibt
     if (q) { if (kat === kategorie(art)) kat = kategorie(q.art); art = q.art; titel = q.titel; }
     if (kat === 'Begrüßung/Einleitung' && /^psalm\s*\d/i.test(titel)) kat = 'Psalm/Lesung'; // z. B. Begrüßung: Psalm 147
