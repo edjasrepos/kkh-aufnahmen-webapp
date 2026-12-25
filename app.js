@@ -417,11 +417,13 @@
     const zeigeKurz = () => { d.classList.add('hell'); clearTimeout(hell); hell = setTimeout(() => { d.classList.remove('hell'); info(false); }, $('spText').hidden ? 4000 : 25000); };
     const info = an => { $('spText').hidden = !an; $('spInfo').setAttribute('aria-expanded', an); };
     $('spInfo').onclick = () => { info($('spText').hidden); zeigeKurz(); };
-    const titel = () => { if (d.open) $('spTitel').textContent = $('sTitel').textContent; };
+    const titel = () => { if (!d.open) return; for (const [ziel, quelle] of [['spTitel', 'sTitel'], ['spZeit', 'sZeit']]) if ($(ziel).textContent !== $(quelle).textContent) $(ziel).textContent = $(quelle).textContent; };
+    new MutationObserver(() => titel()).observe($('sZeit'), { childList: true, characterData: true, subtree: true });
     const ort = e => { const r = $('spBogen').getBoundingClientRect(), x = r.left + 212 - e.clientX, y = r.top + 212 - e.clientY; return { grad: Math.atan2(y, x) * 180 / Math.PI, radius: Math.hypot(x, y) }; };
     const entsperre = () => { weg = -1; frei = true; if (d.open) d.close(); };
-    // bewusst ohne Vollbild: Chrome blendet dabei eine Meldung ein, die den Bogen verdeckt
-    $('sSperre').onclick = () => {
+    // Chrome blendet beim Vollbild unten kurz eine Meldung ein; der Bogen sitzt deshalb höher
+    $('sSperre').onclick = async () => {
+      try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { /* geht auch ohne Vollbild */ }
       if (d.open) return; frei = false; fuelle(0); info(false); d.showModal(); titel(); zeigeKurz();
     };
     d.onpointerdown = e => { zeigeKurz(); const o = ort(e); if (e.isPrimary && o.grad > -14 && o.grad < 18 && o.radius > 105 && o.radius < 195) { weg = Math.max(0, o.grad); fuelle(weg); d.setPointerCapture(e.pointerId); } };
@@ -431,7 +433,7 @@
     d.onpointerup = d.onpointercancel = () => { weg = -1; fuelle(0); };
     d.oncontextmenu = e => e.preventDefault(); d.oncancel = e => { e.preventDefault(); zeigeKurz(); };
     d.addEventListener('close', () => { if (!frei) { d.showModal(); return zeigeKurz(); } // mehrfaches „Zurück“ schließt Dialoge sonst trotzdem
-      clearTimeout(hell); });
+      clearTimeout(hell); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
     $('spBogen').onclick = e => { if (e.detail === 0) entsperre(); }; // Tastatur und Vorlesehilfe
     document.addEventListener('spieler', () => setTimeout(titel)); }
   // Filterfenster endet immer über dem Player und scrollt in sich
