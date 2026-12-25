@@ -1,0 +1,39 @@
+// Läuft bei GitHub im Daten-Repo: trägt eine verschlossene Tabelle (tabellen/eingang.txt) in die Daten ein und räumt sie weg.
+// Inhalt: Tabelle wie in kern.js oder { zurueck: true } für den Stand vor der letzten Tabelle.
+// Die Ausgaben sind öffentlich: nur Anzahlen, nie Titel, Daten, Links, Video-IDs oder Schlüssel.
+'use strict';
+const K = require('../kern.js'), U = require('./umschlag.js');
+const { REPO, GITHUB_TOKEN, ZUGANGSCODE } = process.env, PAUSE = +process.env.PAUSE_MS || 1000;
+const kopf = { Authorization: 'Bearer ' + GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'kkh-aufnahmen' };
+const panne = text => Object.assign(new Error(text), { eigen: true }), warte = ms => new Promise(f => setTimeout(f, ms));
+async function api(datei, method, body) {
+  let r; try { r = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + datei, { method: method || 'GET', headers: kopf, body: body && JSON.stringify({ message: 'Aktualisiert', ...body }), signal: AbortSignal.timeout(25000) }); } catch (e) { throw panne('GitHub ist nicht erreichbar.'); }
+  if ([404, 409, 422].includes(r.status)) return { status: r.status }; if (!r.ok) throw panne('GitHub antwortet mit Fehler ' + r.status + '.');
+  const j = await r.json(); return { status: 200, sha: j.sha, text: typeof j.content === 'string' ? Buffer.from(j.content, 'base64').toString() : '' };
+}
+const b64 = t => Buffer.from(t).toString('base64');
+// anlegen oder ersetzen; true, wenn gespeichert
+const lege = async (datei, text, sha) => (await api(datei, 'PUT', { content: b64(text), ...(sha && { sha }) })).status === 200;
+const wieder = async f => { for (let n = 0; n < 5; n++) { if (await f()) return; await warte(PAUSE * (n + 1)); } throw panne('Es wurde ständig gleichzeitig gespeichert.'); };
+(async () => {
+  if (!ZUGANGSCODE) throw panne('Das Secret ZUGANGSCODE fehlt.');
+  if (!K.codeGueltig(ZUGANGSCODE)) throw panne('Das Secret ZUGANGSCODE ist kein gültiger Zugangscode (43 Zeichen hinter #e=).');
+  const adresse = U.adresse(ZUGANGSCODE);
+  await wieder(async () => { const s = await api('tabellen/schluessel.txt'); return s.text === adresse || lege('tabellen/schluessel.txt', adresse, s.sha); });
+  const ein = await api('tabellen/eingang.txt'); if (ein.status === 404) return console.log('Schlüssel liegt bereit, keine Tabelle da.');
+  let t; try { t = U.oeffne(ein.text, ZUGANGSCODE); } catch (e) { throw panne('Die Tabelle lässt sich nicht öffnen. Wurde der Zugangscode geändert? Dann muss sie neu verschlossen werden.'); }
+  const zurueck = t && t.zurueck === true, tab = zurueck ? null : K.liesTabelle(t); if (!zurueck && !tab) throw panne('Der Umschlag enthält keine Tabelle.');
+  let vorher, meldung;
+  if (zurueck) { const v = await api('tabellen/vorher.txt'); if (v.status === 404) throw panne('Es gibt keinen Stand zum Zurückholen.'); vorher = await K.entschluessle(v.text, ZUGANGSCODE); }
+  await wieder(async () => {
+    const s = await api('daten.txt'); if (s.status === 404) throw panne('Es sind keine Daten da.');
+    let d; try { d = K.sauberDaten(await K.entschluessle(s.text, ZUGANGSCODE)); } catch (e) { throw panne('Der Zugangscode passt nicht. Bitte das Secret ZUGANGSCODE erneuern.'); }
+    const alt = JSON.stringify(d);
+    if (zurueck) { K.nimmZurueck(d, vorher); meldung = 'Zurückgenommen: ' + vorher.length + ' Gottesdienste.'; }
+    else { const e = K.wendeTabelleAn(d, tab); vorher = e.vorher; meldung = 'Eingetragen: ' + e.geaendert.length + ' Gottesdienste, nicht gefunden: ' + e.fehlt.length + '.'; if (!e.geaendert.length) return true; }
+    d = K.sauberDaten(d); return JSON.stringify(d) === alt || lege('daten.txt', await K.verschluessle(d, ZUGANGSCODE), s.sha); // false: die App hat gleichzeitig gespeichert
+  });
+  if (!zurueck && vorher.length) { const text = await K.verschluessle(vorher, ZUGANGSCODE); await wieder(async () => lege('tabellen/vorher.txt', text, (await api('tabellen/vorher.txt')).sha)); }
+  await wieder(async () => { const x = await api('tabellen/eingang.txt'); return x.status === 404 || x.sha !== ein.sha || (await api('tabellen/eingang.txt', 'DELETE', { sha: x.sha })).status === 200; }); // eine neuere Tabelle bleibt liegen
+  console.log(meldung);
+})().catch(e => { console.log('::error::' + (e.eigen ? e.message : 'Unerwarteter Fehler.')); process.exit(1); });
