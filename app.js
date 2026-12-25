@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.67'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.68'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -168,12 +168,12 @@
     return l.sort((a, b) => a.t - b.t);
   }
   const tag = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Ohne Datum';
-  // Eintrag für den Player; Ende = Beginn des nächsten Kapitels. bis: Ende zum Anzeigen
+  // Eintrag für den Player; Ende = Beginn des nächsten Kapitels. Die Liste zeigt dieselben Zeiten
   // Ist das Ende bekannt, spielt der Player etwas Ruhe mit: VOR und NACH in Sekunden, aber nie in den Nachbareintrag hinein. Ein gehörter Liedanfang (von) bleibt genau.
-  const VOR = 1, NACH = 2;
+  const VOR = 2, NACH = 2;
   function stueck(v, k, alle) { const i = alle.findIndex(x => x.id === k.id), n = alle[i + 1], p = alle[i - 1], e = n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, t = k.von && (!e || k.von < e) ? k.von : k.t, genau = k.bis > t && (!e || k.bis < e), bis = genau ? k.bis : e;
     const start = t !== k.t || (p ? !(p.bis <= t) : !k.bis) ? t : Math.max(p ? p.bis : 0, t - VOR);
-    return { video: v.id, kid: k.id, t: start, bis, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || k.art || 'Ohne Titel', info: mitFest(v.datum.split('-').reverse().join('.')) }; }
+    return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || k.art || 'Ohne Titel', info: mitFest(v.datum.split('-').reverse().join('.')) }; }
   let gefunden = [];
   function symbol(pfad, klasse) { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (klasse) s.setAttribute('class', klasse); p.setAttribute('d', pfad); s.append(p); return s; }
   // Drei Punkte: öffnet ein Menü. eintraege() liefert [Text, Aktion, Klasse] oder [Link]
@@ -211,11 +211,11 @@
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
   const offeneGruppen = new Set();
   function gruppe(v, teil, zeilen, alle) {
-    const id = v.id + teil[0].id, li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].bis;
+    const id = v.id + teil[0].id, li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
     const klappe = () => { const auf = offeneGruppen.has(id); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
     for (const z of zeilen) z.classList.add('ingruppe'); klappe();
     a.type = 'button'; a.onclick = () => { if (!offeneGruppen.delete(id)) offeneGruppen.add(id); klappe(); };
-    d.append(el('strong', K.GESANG), el('span', teil.length + ' Lieder' + (ende ? ', bis ' + K.zeit(ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', K.zeit(teil[0].t)), d);
+    d.append(el('strong', K.GESANG), el('span', teil.length + ' Lieder' + (ende ? ', bis ' + K.zeit(ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', K.zeit(lieder[0].t)), d);
     const p = spielknopf(v.id, '', K.GESANG + ', ' + teil.length + ' Lieder', () => {}); p.gruppe = teil.map(k => k.id);
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
     kn.append(p); li.append(a, kn); return li;
@@ -242,17 +242,17 @@
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
-        const i = alle.findIndex(x => x.id === k.id), ende = stueck(v, k, alle).bis, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', K.zeit(k.t));
+        const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', K.zeit(start));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
         d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
-        const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
+        const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > start ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
         if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu')); if (k.unsicher) d.append(el('span', 'unsicher', 'unsicher'));
         a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe');
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
-        const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, k.von || k.t);
+        const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, start);
         if (K.istMusik(k)) kn.append(plus(name, () => oeffneMerken(v, k)));
-        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(k.t), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern]]));
+        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern]]));
         li.append(a, kn); return li;
       };
       // Mehrmals Gemeinsamer Gesang direkt nacheinander: eine Zeile zum Aufklappen, Play spielt alle der Reihe nach
