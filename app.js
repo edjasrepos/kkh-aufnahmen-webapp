@@ -414,13 +414,15 @@
   // Schwarzes Fenster über allem fängt Berührungen ab; die Musik läuft weiter. Entsperrt wird durch Nachfahren des Viertelkreises unten rechts.
   { const d = $('dSperre'); let weg = -1, hell = 0, frei = false; // weg: gefüllter Teil in Grad, -1 = kein Finger auf dem Bogen
     const fuelle = g => { $('spVoll').style.strokeDasharray = Math.max(0, g) / 90 * 100 + ' 200'; };
-    const zeigeKurz = () => { d.classList.add('hell'); clearTimeout(hell); hell = setTimeout(() => d.classList.remove('hell'), 4000); };
+    const zeigeKurz = () => { d.classList.add('hell'); clearTimeout(hell); hell = setTimeout(() => { d.classList.remove('hell'); info(false); }, $('spText').hidden ? 4000 : 25000); };
+    const info = an => { $('spText').hidden = !an; $('spInfo').setAttribute('aria-expanded', an); };
+    $('spInfo').onclick = () => { info($('spText').hidden); zeigeKurz(); };
     const titel = () => { if (d.open) $('spTitel').textContent = $('sTitel').textContent; };
     const ort = e => { const r = $('spBogen').getBoundingClientRect(), x = r.left + 212 - e.clientX, y = r.top + 212 - e.clientY; return { grad: Math.atan2(y, x) * 180 / Math.PI, radius: Math.hypot(x, y) }; };
     const entsperre = () => { weg = -1; frei = true; if (d.open) d.close(); };
     $('sSperre').onclick = async () => {
       try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { /* geht auch ohne Vollbild */ }
-      if (d.open) return; frei = false; fuelle(0); d.showModal(); titel(); zeigeKurz();
+      if (d.open) return; frei = false; fuelle(0); info(false); d.showModal(); titel(); zeigeKurz();
     };
     d.onpointerdown = e => { zeigeKurz(); const o = ort(e); if (e.isPrimary && o.grad > -14 && o.grad < 18 && o.radius > 105 && o.radius < 195) { weg = Math.max(0, o.grad); fuelle(weg); d.setPointerCapture(e.pointerId); } };
     d.onpointermove = e => { if (weg < 0 || !e.isPrimary) return; const o = ort(e);
