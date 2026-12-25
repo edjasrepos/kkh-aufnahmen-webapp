@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.52'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.53'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -9,6 +9,8 @@
   const schreib = (n, w) => { try { if (w) localStorage.setItem('kkh:' + n, w); else localStorage.removeItem('kkh:' + n); return true; } catch (e) { return false; } };
   const el = (n, text, klasse) => { const e = document.createElement(n); if (text != null) e.textContent = text; if (klasse) e.className = klasse; return e; };
   const fehler = (text, art) => Object.assign(new Error(text), { art });
+  // „25.12.2026“ -> „25.12.2026, 1. Weihnachtstag“; alles andere bleibt
+  const mitFest = t => { const m = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(t), f = m && K.feiertag(m[3] + '-' + m[2] + '-' + m[1]); return f ? t + ', ' + f : t; };
   const LEER = () => ({ v: 1, videos: [], ohne: [] });
   const verwaltet = () => !!lies('pat');
   const SEITE = 25; // Gottesdienste auf einmal
@@ -168,7 +170,7 @@
   const tag = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Ohne Datum';
   // Eintrag für den Player; Ende = Beginn des nächsten Kapitels
   function stueck(v, k, alle) { const n = alle[alle.findIndex(x => x.id === k.id) + 1], e = n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, t = k.von && (!e || k.von < e) ? k.von : k.t;
-    return { video: v.id, kid: k.id, t, ende: k.bis > t && (!e || k.bis < e) ? k.bis : e, titel: k.titel || k.art || 'Ohne Titel', info: v.datum.split('-').reverse().join('.') }; }
+    return { video: v.id, kid: k.id, t, ende: k.bis > t && (!e || k.bis < e) ? k.bis : e, titel: k.titel || k.art || 'Ohne Titel', info: mitFest(v.datum.split('-').reverse().join('.')) }; }
   let gefunden = [];
   function symbol(pfad, klasse) { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (klasse) s.setAttribute('class', klasse); p.setAttribute('d', pfad); s.append(p); return s; }
   // Drei Punkte: öffnet ein Menü. eintraege() liefert [Text, Aktion, Klasse] oder [Link]
@@ -434,6 +436,7 @@
     ladePlayer = (pl, stelle) => { try {
       const p = JSON.parse(pl), [nr, zeit] = JSON.parse(stelle), zahl = x => Number.isInteger(x) && x >= 0;
       const gut = p.b.length && p.b.every(s => K.ID.test(s.video) && typeof s.kid === 'string' && zahl(s.t) && zahl(s.ende) && typeof s.titel === 'string') && p.o.length === p.b.length && new Set(p.o).size === p.b.length && p.o.every(i => p.b[i]) && p.b[p.o[nr]] && zahl(zeit);
+      if (gut) p.b.forEach(s => { s.info = mitFest(s.info); }); // früher ohne Feiertag gemerkt
       if (gut) Spieler.stelleHer({ basis: p.b, liste: p.o.some((x, i) => x !== i) ? p.o.map(i => p.b[i]) : p.b, nr, zeit });
     } catch (e) { /* nichts gemerkt */ } };
     if (lies('code') || verwaltet()) ladePlayer(lies('playerliste'), lies('player'));
@@ -484,7 +487,7 @@
     g.onpointermove = e => { if (y !== null && Math.abs(e.clientY - y) > 16) { mini(e.clientY > y); y = null; gezogen = true; } };
     g.onpointerup = g.onpointercancel = () => { y = null; };
     g.onclick = () => { if (!gezogen) mini(!$('spieler').classList.contains('klein')); gezogen = false; }; }
-  // ---------- Touchsperre ----------
+  // ---------- Tippschutz ----------
   // Schwarzes Fenster über allem fängt Berührungen ab; die Musik läuft weiter. Entsperrt wird durch Nachfahren des Viertelkreises unten rechts.
   { const d = $('dSperre'); let weg = -1, hell = 0, frei = false; // weg: gefüllter Teil in Grad, -1 = kein Finger auf dem Bogen
     const fuelle = g => { $('spVoll').style.strokeDasharray = Math.max(0, g) / 90 * 100 + ' 200'; };
