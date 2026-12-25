@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.35'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.36'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -15,7 +15,8 @@
   let zeigen = SEITE, daten = LEER(), offen = null, eingang = null, beschaeftigt = false;
   let vorschlaege = []; try { vorschlaege = K.sauberVorschlaege(JSON.parse(lies('vorschlaege') || '[]')); } catch (e) { /* leer lassen */ }
   // abgewählte Inhalte; Gemeinsamer Gesang ist anfangs ausgeblendet
-  let aus = []; try { const x = JSON.parse(localStorage.getItem('kkh:filter')); if (Array.isArray(x)) aus = x.filter(k => K.KATEGORIEN.includes(k)); } catch (e) { /* Vorgabe */ }
+  const OHNE = 'Gottesdienst ohne Kapitel', INHALTE = [...K.KATEGORIEN, OHNE]; // OHNE gibt es nur im Filter, nicht als Kategorie eines Eintrags
+  let aus = []; try { const x = JSON.parse(localStorage.getItem('kkh:filter')); if (Array.isArray(x)) aus = x.filter(k => INHALTE.includes(k)); if (aus.length && !lies('filterOhne')) aus.push(OHNE); } catch (e) { /* Vorgabe */ }
   const melde = t => { $('meldung').textContent = t || ''; $('meldung').hidden = !t; };
 
   // ---------- Netz ----------
@@ -122,9 +123,10 @@
       if (erg.fragen.length) { eingang = erg.fragen; zeigeEingang(true); }
     } catch (e) { melde(e.message); } finally { beschaeftigt = false; }
   }
-  // Aufnahmen für die Liste: auch neue, deren Kapitel noch fehlen
-  const wartende = () => daten.ohne.filter(v => v.seit).map(v => ({ ...v, dauer: 0, kapitel: [], wartet: true }));
-  const sichtbare = () => { const w = wartende(); return w.length ? [...w, ...daten.videos].sort((a, b) => b.datum.localeCompare(a.datum)) : daten.videos; };
+  // Aufnahmen für die Liste: auch die ohne Kapitel
+  let ohneStand = null, ohneListe = []; // Suche merkt sich die Wörter je Objekt, deshalb nicht jedes Mal neu bauen
+  const ohneKapitel = () => { if (ohneStand !== daten.ohne) { ohneStand = daten.ohne; ohneListe = daten.ohne.map(v => ({ ...v, dauer: 0, kapitel: [], wartet: true, such: { art: OHNE, titel: '', notiz: '', kat: '' } })); } return ohneListe; };
+  const sichtbare = () => { const w = ohneKapitel(); return w.length ? [...w, ...daten.videos].sort((a, b) => b.datum.localeCompare(a.datum)) : daten.videos; };
 
   // ---------- Zeitfilter ----------
   const kurz = d => d.split('-').reverse().join('.');
@@ -204,18 +206,18 @@
     const zugang = !!lies('code') || verwaltet();
     $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
     fuelleZeit(); const [ab, bis, ztext] = zeitraum(); $('zText').textContent = 'Zeit: ' + ztext;
-    if (!$('kats').children.length) $('kats').append(...K.KATEGORIEN.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'f' + i; c.value = x; c.onchange = () => setzeAus(c.checked ? aus.filter(y => y !== x) : [...aus, x]); l.append(c, el('span'), el('small', '', 'leise')); return l; }));
-    const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1;
+    if (!$('kats').children.length) $('kats').append(...INHALTE.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'f' + i; c.value = x; c.onchange = () => setzeAus(c.checked ? aus.filter(y => y !== x) : [...aus, x]); l.append(c, el('span'), el('small', '', 'leise')); return l; }));
+    const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1; if (daten.ohne.length) zahl[OHNE] = daten.ohne.length;
     const reihe = [...$('kats').children].sort((a, b) => (zahl[b.children[0].value] || 0) - (zahl[a.children[0].value] || 0)); // häufigste zuerst
     if (reihe.some((l, i) => l !== $('kats').children[i])) $('kats').append(...reihe);
     for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = x; l.children[2].textContent = zahl[x] || 0; l.hidden = !zahl[x]; }
-    const da = K.KATEGORIEN.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)).length; // leere Gruppen nicht zeigen
+    const da = INHALTE.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)).length; // leere Gruppen nicht zeigen
     $('fText').textContent = an < da.length ? 'Inhalte: ' + an + ' von ' + da.length : 'Inhalte: alle';
     let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked);
     const bloecke = sichtbare().filter(v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis))).map(v => {
       const alle = sicht(v), l = alle.filter(k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && K.passt($('q').value, v, k));
-      if (!l.length && (v.wartet ? $('fehlt').checked || !K.passt($('q').value, v, { art: 'Gottesdienst', titel: '', notiz: '', kat: '' }) : filtert || alle.length)) return null;
-      n += l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
+      if (!l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
+      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
@@ -239,7 +241,7 @@
       }
       b.append(kopfz, ul); return b;
     }).filter(Boolean);
-    if (!bloecke.length && zugang) bloecke.push(el('p', daten.videos.length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ und „Zeit“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
+    if (!bloecke.length && zugang) bloecke.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ und „Zeit“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').setAttribute('aria-label', zahlLieder(gefunden.length) + ' abspielen'); Spieler.bereit(gefunden);
@@ -356,9 +358,8 @@
 
   // ---------- Hinzufügen ----------
   function zeigeOhne() {
-    $('ohne').replaceChildren(); const alle = [...daten.videos, ...daten.ohne], l = daten.ohne.filter(v => !v.seit);
+    $('ohne').replaceChildren(); const alle = [...daten.videos, ...daten.ohne];
     if (lies('yt') && alle.length) { const b = el('button', 'Alle aktualisieren'); b.type = 'button'; b.id = 'alleAkt'; b.onclick = () => { $('dNeu').close(); aktualisiere(alle.map(v => v.id)); }; $('ohne').append(el('h3', 'Vorhandene Aufnahmen'), el('p', 'Holt geänderte Kapitel von YouTube. Deine eigenen Änderungen bleiben erhalten.', 'leise'), b); }
-    if (l.length) $('ohne').append(el('h3', 'Übersprungen, weil ohne Kapitel'), ...l.map(v => el('p', [v.titel || v.id, v.titel.includes('20') ? '' : v.datum].filter(Boolean).join(', '), 'leise')));
   }
   const handModus = () => { $('nHand').hidden = !!lies('yt') || K.videoIds($('nLinks').value).length !== 1; };
   $('zuNeu').onclick = () => { $('fNeu').reset(); $('nFehler').textContent = ''; handModus(); zeigeOhne(); $('dNeu').showModal(); };
@@ -378,8 +379,8 @@
     }
     const da = new Set(daten.videos.map(v => v.id)), mit = neue.filter(v => v.kapitel.length && !da.has(v.id)).length, ohne = neue.filter(v => !v.kapitel.length).length;
     const warten = !f && neue.length <= 10; await speichere(fuegeEin(neue, warten)); $('fNeu').reset(); handModus(); zeigeOhne();
-    const text = ['Hinzugefügt: ' + mit, ohne ? (warten ? 'Kapitel folgen: ' : 'ohne Kapitel übersprungen: ') + ohne : '', neue.fehlt ? 'bei YouTube nicht gefunden: ' + neue.fehlt : ''].filter(Boolean).join(', ') + '.';
-    melde(text); if ((!ohne || warten) && !neue.fehlt) $('dNeu').close(); else $('nFehler').textContent = text;
+    const text = ['Hinzugefügt: ' + mit, ohne ? (warten ? 'Kapitel folgen: ' : 'ohne Kapitel: ') + ohne : '', neue.fehlt ? 'bei YouTube nicht gefunden: ' + neue.fehlt : ''].filter(Boolean).join(', ') + '.';
+    melde(text); if (!neue.fehlt) $('dNeu').close(); else $('nFehler').textContent = text;
   }); };
 
   // ---------- Einstellungen ----------
@@ -422,8 +423,8 @@
     if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
     if (o) waehle(o[1], +o[2], 'Brave wurde nicht gefunden.');
   }
-  const setzeAus = l => { aus = l; schreib('filter', JSON.stringify(aus)); zeigen = SEITE; zeichne(); };
-  $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...K.KATEGORIEN]); $('fLieder').onclick = () => setzeAus(K.KATEGORIEN.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
+  const setzeAus = l => { aus = l; schreib('filter', JSON.stringify(aus)); schreib('filterOhne', '1'); zeigen = SEITE; zeichne(); };
+  $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...INHALTE]); $('fLieder').onclick = () => setzeAus(INHALTE.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
   document.addEventListener('click', e => { for (const d of document.querySelectorAll('.klapp[open]')) if (!d.contains(e.target)) d.open = false; });
   // Griff am Player: runterziehen verkleinert auf eine Zeile, hochziehen vergrößert, Tippen wechselt. Das Video bleibt sichtbar, YouTube verlangt das.
   const mini = an => { $('spieler').classList.toggle('klein', an); $('sGriff').setAttribute('aria-expanded', !an); $('sGriff').setAttribute('aria-label', an ? 'Player vergrößern' : 'Player verkleinern'); schreib('klein', an ? '1' : ''); };
