@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.70'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.71'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -173,7 +173,15 @@
   const VOR = 2, NACH = 2;
   function stueck(v, k, alle) { const i = alle.findIndex(x => x.id === k.id), n = alle[i + 1], p = alle[i - 1], e = n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, t = k.von && (!e || k.von < e) ? k.von : k.t, genau = k.bis > t && (!e || k.bis < e), bis = genau ? k.bis : e;
     const start = t !== k.t || (p ? !(p.bis <= t) : !k.bis) ? t : Math.max(p ? p.bis : 0, t - VOR);
-    return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || k.art || 'Ohne Titel', info: mitFest(v.datum.split('-').reverse().join('.')) }; }
+    return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || k.art || 'Ohne Titel', art: k.titel ? k.art : '', info: mitFest(v.datum.split('-').reverse().join('.')) }; }
+  // Teilen: YouTube-Link mit Startzeit und kurzem Text. Nie einen Link zur App: er würde ohne Zugang nichts nützen, der Zugangscode bleibt hier.
+  async function teile(text) {
+    if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); melde('Kopiert. Du kannst den Text jetzt einfügen, z. B. in WhatsApp.'); } catch (e) { prompt('Zum Teilen kopieren:', text); }
+  }
+  const kurzlink = (id, t) => 'https://youtu.be/' + id + (t ? '?t=' + t : '');
+  const teileStueck = s => teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? K.zeit(s.t) + ' bis ' + K.zeit(s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
+  const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + mitFest(v.datum.split('-').reverse().join('.')) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
   let gefunden = [];
   function symbol(pfad, klasse) { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (klasse) s.setAttribute('class', klasse); p.setAttribute('d', pfad); s.append(p); return s; }
   // Drei Punkte: öffnet ein Menü. eintraege() liefert [Text, Aktion, Klasse] oder [Link]
@@ -240,7 +248,7 @@
       n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
-      kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
+      kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', K.zeit(start));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
@@ -252,7 +260,7 @@
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
         const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, start);
         if (K.istMusik(k)) kn.append(plus(name, () => oeffneMerken(v, k)));
-        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern]]));
+        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern], ['Teilen', () => teileStueck(stueck(v, k, alle))]]));
         li.append(a, kn); return li;
       };
       // Mehrmals Gemeinsamer Gesang oder Gedichte direkt nacheinander: eine Zeile zum Aufklappen, Play spielt alle der Reihe nach
@@ -356,7 +364,7 @@
         t.append(el('strong', name), el('span', k ? k.info : '', 'leise')); t.type = 'button'; t.disabled = !k;
         if (k) { const p = spielknopf(k.video, k.kid, name, () => Spieler.spiele(da, da.indexOf(k), melde)); t.onclick = () => p.click(); kn.append(p); }
         kn.append(punkte(name, l.name, () => { const extern = el('a', 'In YouTube oder Brave öffnen'); if (k) setzeLink(extern, k.video, k.t);
-          return [i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)], k && [extern], ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']]; }));
+          return [i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)], k && [extern], k && ['Teilen', () => teileStueck(k)], ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']]; }));
         li.append(t, kn); ol.append(li);
       });
       zu(); d.append(r, ol); return d;
