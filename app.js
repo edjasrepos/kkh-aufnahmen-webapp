@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.69'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.70'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -209,14 +209,14 @@
   function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', spielknoepfe);
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
-  const offeneGruppen = new Set();
+  const offeneGruppen = new Set(), GRUPPEN = { [K.GESANG]: 'Lieder', 'Gedichte/Anspiele': 'Beiträge' }; // mehrere hintereinander: eine Zeile zum Aufklappen
   function gruppe(v, teil, zeilen, alle) {
-    const id = v.id + teil[0].id, li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
+    const art = teil[0].kat, anzahl = teil.length + ' ' + GRUPPEN[art], id = v.id + teil[0].id, li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
     const klappe = () => { const auf = offeneGruppen.has(id); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
     for (const z of zeilen) z.classList.add('ingruppe'); klappe();
     a.type = 'button'; a.onclick = () => { if (!offeneGruppen.delete(id)) offeneGruppen.add(id); klappe(); };
-    d.append(el('strong', K.GESANG), el('span', teil.length + ' Lieder' + (ende ? ', bis ' + K.zeit(ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', K.zeit(lieder[0].t)), d);
-    const p = spielknopf(v.id, '', K.GESANG + ', ' + teil.length + ' Lieder', () => {}); p.gruppe = teil.map(k => k.id);
+    d.append(el('strong', art), el('span', anzahl + (ende ? ', bis ' + K.zeit(ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', K.zeit(lieder[0].t)), d);
+    const p = spielknopf(v.id, '', art + ', ' + anzahl, () => {}); p.gruppe = teil.map(k => k.id);
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
     kn.append(p); li.append(a, kn); return li;
   }
@@ -255,9 +255,9 @@
         kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern]]));
         li.append(a, kn); return li;
       };
-      // Mehrmals Gemeinsamer Gesang direkt nacheinander: eine Zeile zum Aufklappen, Play spielt alle der Reihe nach
+      // Mehrmals Gemeinsamer Gesang oder Gedichte direkt nacheinander: eine Zeile zum Aufklappen, Play spielt alle der Reihe nach
       for (let i = 0; i < l.length;) {
-        let j = i + 1; while (j < l.length && l[i].kat === K.GESANG && l[j].kat === K.GESANG && alle.indexOf(l[j]) === alle.indexOf(l[j - 1]) + 1) j++;
+        let j = i + 1; while (j < l.length && GRUPPEN[l[i].kat] && l[j].kat === l[i].kat && alle.indexOf(l[j]) === alle.indexOf(l[j - 1]) + 1) j++;
         const teil = l.slice(i, j), zeilen = teil.map(zeile); if (teil.length > 1) ul.append(gruppe(v, teil, zeilen, alle)); ul.append(...zeilen); i = j;
       }
       if (v.wartet) {
