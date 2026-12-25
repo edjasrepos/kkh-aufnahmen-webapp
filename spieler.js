@@ -90,7 +90,8 @@ const Spieler = (() => {
   function ordne(erstes) { liste = zufall ? [erstes, ...mische(basis.filter(x => x !== erstes))] : basis; return liste.indexOf(erstes); }
   function setzeZufall(an) { zufall = an; if ((rahmen || halt !== null) && liste.length) { nr = ordne(liste[nr]); zeige(); } }
   // l: [{ video, kid, t, ende, titel, info }]; ab weglassen = von vorn, bei Zufall mit irgendeinem Lied
-  function spiele(l, ab, melder) { if (!l.length) return; melde = melder || melde; basis = l; pannen = 0; zeit = undefined; starte(ordne(l[ab === undefined ? zufall ? Math.floor(Math.random() * l.length) : 0 : ab])); }
+  // reihe: immer der Reihe nach, auch bei eingeschaltetem Zufall
+  function spiele(l, ab, melder, reihe) { if (!l.length) return; melde = melder || melde; basis = l; pannen = 0; zeit = undefined; if (reihe) { liste = basis; return starte(ab || 0); } starte(ordne(l[ab === undefined ? zufall ? Math.floor(Math.random() * l.length) : 0 : ab])); }
   $('sPause').onclick = umschalten;
   const gehe = n => { if (n < 0 || n >= liste.length) return; if (!rahmen && halt !== null) halt = liste[n].t; (rahmen ? starte : zeigeBereit)(n); };
   $('sVor').onclick = () => gehe(nr - 1); $('sNach').onclick = () => gehe(nr + 1);

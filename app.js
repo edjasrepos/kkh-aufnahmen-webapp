@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.56'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.57'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -203,9 +203,20 @@
     p.onclick = () => { if (spieltListe(liste())) Spieler.umschalten(); else Spieler.spiele(liste(), undefined, melde); }; return [p, zufallsknopf()];
   }
   $('sKnoepfe').prepend(zufallsknopf());
-  function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && s.kid === b.dataset.kid, an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
+  function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', spielknoepfe);
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
+  const offeneGruppen = new Set();
+  function gruppe(v, teil, zeilen, alle) {
+    const id = v.id + teil[0].id, li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
+    const klappe = () => { const auf = offeneGruppen.has(id); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
+    for (const z of zeilen) z.classList.add('ingruppe'); klappe();
+    a.type = 'button'; a.onclick = () => { if (!offeneGruppen.delete(id)) offeneGruppen.add(id); klappe(); };
+    d.append(el('strong', K.GESANG), el('span', teil.length + ' Lieder' + (ende ? ', bis ' + K.zeit(ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', K.zeit(teil[0].t)), d);
+    const p = spielknopf(v.id, '', K.GESANG + ', ' + teil.length + ' Lieder', () => {}); p.gruppe = teil.map(k => k.id);
+    p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
+    kn.append(p); li.append(a, kn); return li;
+  }
   function zeichne() {
     gefunden = [];
     const zugang = !!lies('code') || verwaltet();
@@ -226,7 +237,7 @@
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
-      for (const k of l) {
+      const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), ende = alle[i + 1] ? alle[i + 1].t : v.dauer, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', K.zeit(k.t));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
         d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
@@ -238,7 +249,12 @@
         const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, k.von || k.t);
         if (K.istMusik(k)) kn.append(plus(name, () => oeffneMerken(v, k)));
         kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(k.t), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], [extern]]));
-        li.append(a, kn); ul.append(li);
+        li.append(a, kn); return li;
+      };
+      // Mehrmals Gemeinsamer Gesang direkt nacheinander: eine Zeile zum Aufklappen, Play spielt alle der Reihe nach
+      for (let i = 0; i < l.length;) {
+        let j = i + 1; while (j < l.length && l[i].kat === K.GESANG && l[j].kat === K.GESANG && alle.indexOf(l[j]) === alle.indexOf(l[j - 1]) + 1) j++;
+        const teil = l.slice(i, j), zeilen = teil.map(zeile); if (teil.length > 1) ul.append(gruppe(v, teil, zeilen, alle)); ul.append(...zeilen); i = j;
       }
       if (v.wartet) {
         const ganz = { id: 'ganz', t: 0, titel: 'Ganzer Gottesdienst' }, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), p = spielknopf(v.id, 'ganz', ganz.titel, () => Spieler.spiele([stueck(v, ganz, [ganz])], 0, melde));
