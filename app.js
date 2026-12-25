@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.71'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.72'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -214,6 +214,8 @@
     p.onclick = () => { if (spieltListe(liste())) Spieler.umschalten(); else Spieler.spiele(liste(), undefined, melde); }; return [p, zufallsknopf()];
   }
   $('sKnoepfe').prepend(zufallsknopf());
+  { const b = el('button'); b.type = 'button'; b.id = 'sTeilen'; b.title = 'Teilen'; b.setAttribute('aria-label', 'Teilen'); b.append(symbol('M15.700 6.300 8.300 10.700M8.300 13.300l7.400 4.400M20.500 5a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M8.500 12a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M20.500 19a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0'));
+    b.onclick = () => { const s = Spieler.gezeigt(); if (s) teileStueck(s); }; $('sKnoepfe').prepend(b); }
   function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', spielknoepfe);
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt

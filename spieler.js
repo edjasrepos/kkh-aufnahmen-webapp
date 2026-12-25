@@ -104,5 +104,5 @@ const Spieler = (() => {
   }
   $('sMinus').onclick = () => springe(-10); $('sPlus').onclick = () => springe(10);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
-  return { zustand, stelleHer, spiele, bereit, umschalten, aktuell, setzeZufall };
+  return { gezeigt: () => liste[nr], zustand, stelleHer, spiele, bereit, umschalten, aktuell, setzeZufall };
 })();

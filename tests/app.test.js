@@ -132,6 +132,11 @@ const bilder = process.env.BILDER;
     a.deepEqual(await e.evaluate(() => raus.map(x => x.text)), [soll, 'Orchester\nGottesdienst vom 25.12.2027, 1. Weihnachtstag\n0:00 bis 10:00\nhttps://youtu.be/HHHHHHHHHHH', 'Gottesdienst vom 25.12.2027, 1. Weihnachtstag\nKlosterkirche Hennef\nhttps://youtu.be/HHHHHHHHHHH']);
     await e.evaluate(() => { raus = []; navigator.share = async () => { throw new DOMException('x', 'AbortError'); }; }); await teilen(s.locator('.kapitel:has-text("Er hatte")')); a.deepEqual(await e.evaluate(() => raus), []);
     await e.evaluate(() => { navigator.share = undefined; }); await teilen(s.locator('.kapitel:has-text("Er hatte")')); await warte(e, '#meldung', 'Kopiert'); a.deepEqual(await e.evaluate(() => raus), ['kopiert ' + soll]);
+    await e.evaluate(() => { raus = []; navigator.share = async x => { raus.push(x.text); }; }); await e.click('#sTeilen'); a.equal(await e.evaluate(() => raus[0].split('\n')[0] === document.querySelector('#sTitel').textContent), true, 'schon vor dem ersten Abspielen');
+    // Teilen-Knopf im großen Player, ganz links; teilt das Lied im Player. Nicht im Mini-Player und nicht im Auto-Player
+    await s.locator('.kapitel:has-text("Er hatte") .spielknopf').click(); await e.evaluate(() => { raus = []; navigator.share = async x => { raus.push(x.text); }; }); a.equal(await e.evaluate(() => document.querySelector('#sKnoepfe').firstElementChild.id), 'sTeilen');
+    await e.click('#sTeilen'); a.deepEqual(await e.evaluate(() => raus), [soll]); if (bilder) await e.screenshot({ path: bilder + '/teilenknopf.png' });
+    for (const k of ['klein', 'auto']) { await e.evaluate(k => document.querySelector('#spieler').classList.add(k), k); a.ok(!await e.isVisible('#sTeilen'), k); await e.evaluate(k => document.querySelector('#spieler').classList.remove(k), k); }
     await s.locator('.kapitel:has-text("Er hatte") .punkte').click(); if (bilder) await e.screenshot({ path: bilder + '/teilen.png' }); await e.close(); datei = merk; }
   // Gedichte hintereinander ebenso; ein einzelnes bleibt eine normale Zeile, Lieder daneben bilden eine eigene Gruppe
   { const K = require('../kern.js'), d = await K.entschluessle(datei, code), merk = datei; const kap = (t, art) => K.kapitelAus(K.zeit(t) + ' ' + art)[0];
