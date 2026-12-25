@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.47'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.48'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -421,6 +421,22 @@
   $('kopieren').onclick = async () => { try { await navigator.clipboard.writeText(einladung()); $('kopieren').textContent = 'Kopiert'; } catch (e) { prompt('Einladungslink:', einladung()); } setTimeout(() => { $('kopieren').textContent = 'Einladungslink kopieren'; }, 2500); };
   $('neuerCode').onclick = () => { if (confirm('Alle brauchen danach einen neuen Einladungslink. Fortfahren?')) mach('neuerCode', 'eFehler', async () => { await speichere(d => d, K.neuerCode()); zeigeEinst(); $('eFehler').textContent = 'Neuer Code gilt. Verschicke jetzt den neuen Einladungslink und trage den Code auch bei GitHub als ZUGANGSCODE ein, sonst werden Kapitel nicht mehr automatisch gesucht.'; }); };
   $('abmelden').onclick = () => { if (confirm('GitHub- und YouTube-Schlüssel von diesem Gerät löschen? Lesen geht weiter.')) { schreib('pat', ''); schreib('yt', ''); zeigeEinst(); zeichne(); } };
+
+  // ---------- Player-Stand merken ----------
+  // Wiedergabeliste nur bei Änderung, Stelle laufend. Nur auf diesem Gerät; ändert sich allein durch Bedienung des Players.
+  { let b = null, l = null, alt = '';
+    const merkePlayer = () => {
+      const z = Spieler.zustand(); if (!z) return;
+      if (z.basis !== b || z.liste !== l) { b = z.basis; l = z.liste; const platz = new Map(b.map((s, i) => [s, i])); schreib('playerliste', JSON.stringify({ b, o: l.map(s => platz.get(s)) })); }
+      const s = JSON.stringify([z.nr, z.zeit]); if (s !== alt) schreib('player', alt = s);
+    };
+    if (lies('code') || verwaltet()) try {
+      const p = JSON.parse(lies('playerliste')), [nr, zeit] = JSON.parse(lies('player')), zahl = x => Number.isInteger(x) && x >= 0;
+      const gut = p.b.length && p.b.every(s => K.ID.test(s.video) && typeof s.kid === 'string' && zahl(s.t) && zahl(s.ende) && typeof s.titel === 'string') && p.o.length === p.b.length && new Set(p.o).size === p.b.length && p.o.every(i => p.b[i]) && p.b[p.o[nr]] && zahl(zeit);
+      if (gut) Spieler.stelleHer({ basis: p.b, liste: p.o.some((x, i) => x !== i) ? p.o.map(i => p.b[i]) : p.b, nr, zeit });
+    } catch (e) { /* nichts gemerkt */ }
+    document.addEventListener('spieler', merkePlayer); setInterval(merkePlayer, 2000);
+    addEventListener('pagehide', merkePlayer); document.addEventListener('visibilitychange', merkePlayer); }
 
   // ---------- Start ----------
   async function anker() {
