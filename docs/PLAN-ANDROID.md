@@ -2,6 +2,12 @@
 
 Stand: 25.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 
+## Entscheidung vom 25.12.2026: keine Android-App
+
+Eine richtige Android-App hilft nicht weiter, weil die Aufnahmen über den YouTube-Player laufen. Android Auto und das Weiterspielen bei ausgeschaltetem Bildschirm gehen damit auch in einer App nicht regelkonform, Google Cast nur mit einem inoffiziellen Behelf. Es bleibt bei der Web-App.
+
+Neu prüfen nur, wenn es eigene Tondateien der Gemeinde gibt. Dafür ist der Plan unten gedacht.
+
 ## Ergebnis
 
 Der Aufwand hängt fast nur an einer Frage: **Woher kommt der Ton?**
