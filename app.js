@@ -410,6 +410,28 @@
     g.onpointermove = e => { if (y !== null && Math.abs(e.clientY - y) > 16) { mini(e.clientY > y); y = null; gezogen = true; } };
     g.onpointerup = g.onpointercancel = () => { y = null; };
     g.onclick = () => { if (!gezogen) mini(!$('spieler').classList.contains('klein')); gezogen = false; }; }
+  // ---------- Touchsperre ----------
+  // Schwarzes Fenster über allem fängt Berührungen ab; die Musik läuft weiter. Entsperrt wird durch Nachfahren des Viertelkreises unten rechts.
+  { const d = $('dSperre'); let weg = -1, hell = 0, frei = false; // weg: gefüllter Teil in Grad, -1 = kein Finger auf dem Bogen
+    const fuelle = g => { $('spVoll').style.strokeDasharray = Math.max(0, g) / 90 * 100 + ' 200'; };
+    const zeigeKurz = () => { d.classList.add('hell'); clearTimeout(hell); hell = setTimeout(() => d.classList.remove('hell'), 4000); };
+    const titel = () => { if (d.open) $('spTitel').textContent = $('sTitel').textContent; };
+    const ort = e => { const r = $('spBogen').getBoundingClientRect(), x = r.left + 212 - e.clientX, y = r.top + 212 - e.clientY; return { grad: Math.atan2(y, x) * 180 / Math.PI, radius: Math.hypot(x, y) }; };
+    const entsperre = () => { weg = -1; frei = true; if (d.open) d.close(); };
+    $('sSperre').onclick = async () => {
+      try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { /* geht auch ohne Vollbild */ }
+      if (d.open) return; frei = false; fuelle(0); d.showModal(); titel(); zeigeKurz();
+    };
+    d.onpointerdown = e => { zeigeKurz(); const o = ort(e); if (e.isPrimary && o.grad > -14 && o.grad < 18 && o.radius > 105 && o.radius < 195) { weg = Math.max(0, o.grad); fuelle(weg); d.setPointerCapture(e.pointerId); } };
+    d.onpointermove = e => { if (weg < 0 || !e.isPrimary) return; const o = ort(e);
+      if (o.radius < 90 || o.radius > 215 || o.grad > weg + 30) { weg = -1; return fuelle(0); } // Bogen verlassen oder abgekürzt
+      weg = Math.max(weg, o.grad); fuelle(weg); if (weg >= 84) entsperre(); };
+    d.onpointerup = d.onpointercancel = () => { weg = -1; fuelle(0); };
+    d.oncontextmenu = e => e.preventDefault(); d.oncancel = e => { e.preventDefault(); zeigeKurz(); };
+    d.addEventListener('close', () => { if (!frei) { d.showModal(); return zeigeKurz(); } // mehrfaches „Zurück“ schließt Dialoge sonst trotzdem
+      clearTimeout(hell); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
+    $('spBogen').onclick = e => { if (e.detail === 0) entsperre(); }; // Tastatur und Vorlesehilfe
+    document.addEventListener('spieler', () => setTimeout(titel)); }
   // Filterfenster endet immer über dem Player und scrollt in sich
   const passeFilter = () => { for (const f of document.querySelectorAll('.klapp[open] .klappfeld')) f.style.maxHeight = Math.max(120, $('unten').getBoundingClientRect().top - f.getBoundingClientRect().top - 8) + 'px'; };
   document.querySelectorAll('.klapp').forEach(d => d.addEventListener('toggle', passeFilter)); addEventListener('scroll', passeFilter, { passive: true }); addEventListener('resize', passeFilter);

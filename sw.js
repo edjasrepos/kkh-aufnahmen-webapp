@@ -1,6 +1,6 @@
 // Nur App-Dateien: zuerst Netz (immer aktuell), ohne Netz aus dem Speicher. Fremde Adressen bleiben unberührt.
 'use strict';
-const SPEICHER = 'kkh-aufnahmen-27';
+const SPEICHER = 'kkh-aufnahmen-28';
 const DATEIEN = ['./', 'kern.js', 'spieler.js', 'app.js', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(SPEICHER).then(c => c.addAll(DATEIEN))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('kkh-aufnahmen-') && n !== SPEICHER).map(n => caches.delete(n)))).then(() => self.clients.claim())));
