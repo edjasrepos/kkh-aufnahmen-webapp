@@ -93,28 +93,43 @@
     for (let i = 0; i < ids.length; i += 50) {
       const a = await hole('https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=' + ids.slice(i, i + 50).join(',') + '&key=' + encodeURIComponent(lies('yt')), { referrerPolicy: 'strict-origin-when-cross-origin' });
       if (!a.ok) throw fehler(a.status === 400 || a.status === 403 ? 'YouTube nimmt den Schlüssel nicht an. Prüfe, ob „YouTube Data API v3“ aktiviert und die Website richtig eingetragen ist.' : 'YouTube antwortet mit Fehler ' + a.status + '.');
-      for (const x of (json(a.text) || {}).items || []) {
-        const s = x.snippet || {}, m = /^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec((x.contentDetails || {}).duration || '') || [];
-        gefunden.push({ id: x.id, titel: s.title || '', datum: K.datumAus(s.title) || String(s.publishedAt || '').slice(0, 10), dauer: (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0), kapitel: K.kapitelAus(s.description) });
-      }
+      gefunden.push(...((json(a.text) || {}).items || []).map(K.ausYoutube));
     }
     return gefunden;
   }
   // vorhandene Videos (und Korrekturen) nie überschreiben
-  const fuegeEin = neue => d => {
+  // warten: gerade eingestellte Links; ohne Kapitel sind sie sofort sichtbar und GitHub sucht weiter nach Kapiteln
+  const jetzt = () => Math.floor(Date.now() / 1000);
+  const fuegeEin = (neue, warten) => d => {
     for (const v of neue) {
       if (d.videos.some(x => x.id === v.id)) continue;
       d.ohne = d.ohne.filter(x => x.id !== v.id);
-      (v.kapitel.length ? d.videos : d.ohne).push(v);
+      if (v.kapitel.length) d.videos.push({ ...v, yt: K.alsYt(v.kapitel), ...(warten && { fund: jetzt() }) }); else d.ohne.push({ ...v, ...(warten && { seit: jetzt() }) });
     }
     return d;
   };
+  // Kapitel erneut von YouTube holen; unklare Stellen zeigt danach das Fenster für Änderungen
+  async function aktualisiere(ids) {
+    if (beschaeftigt) return; if (!lies('yt')) return melde('Dafür fehlt der YouTube-Schlüssel. Trage ihn in den Einstellungen ein.');
+    beschaeftigt = true; melde('YouTube wird abgefragt …');
+    try {
+      const gelesen = await vonYoutube(ids), fehlt = ids.length - gelesen.length; let erg;
+      const probe = K.sauberDaten(structuredClone(daten)), vorher = JSON.stringify(probe); K.wendeAn(probe, gelesen, jetzt());
+      if (JSON.stringify(K.sauberDaten(probe)) !== vorher) await speichere(d => { erg = K.wendeAn(d, gelesen, jetzt()); return d; }); else erg = { gefunden: 0, geaendert: 0, fragen: [] };
+      const einzeln = ids.length === 1, leer = einzeln && gelesen[0] && !gelesen[0].kapitel.length;
+      melde([leer ? 'Bei YouTube stehen noch keine Kapitel' : '', erg.gefunden ? (einzeln ? 'Kapitel gefunden' : 'Kapitel gefunden bei ' + erg.gefunden) : '', erg.geaendert ? (einzeln ? 'Aktualisiert' : 'Geändert: ' + erg.geaendert) : '', erg.fragen.length ? 'Bitte prüfen: ' + erg.fragen.length : '', fehlt ? (einzeln ? 'YouTube kennt dieses Video nicht mehr' : 'bei YouTube nicht gefunden: ' + fehlt) : ''].filter(Boolean).join(', ') || 'Alles ist auf dem neuesten Stand');
+      if (erg.fragen.length) { eingang = erg.fragen; zeigeEingang(true); }
+    } catch (e) { melde(e.message); } finally { beschaeftigt = false; }
+  }
+  // Aufnahmen für die Liste: auch neue, deren Kapitel noch fehlen
+  const wartende = () => daten.ohne.filter(v => v.seit).map(v => ({ ...v, dauer: 0, kapitel: [], wartet: true }));
+  const sichtbare = () => { const w = wartende(); return w.length ? [...w, ...daten.videos].sort((a, b) => b.datum.localeCompare(a.datum)) : daten.videos; };
 
   // ---------- Zeitfilter ----------
   const kurz = d => d.split('-').reverse().join('.');
   let zStand = '';
   function fuelleZeit() { // nur Tage, Monate und Jahre anbieten, zu denen es Aufnahmen gibt
-    const tage = [...new Set(daten.videos.map(v => v.datum).filter(Boolean))].sort().reverse(); if (zStand === tage.join()) return; zStand = tage.join();
+    const tage = [...new Set(sichtbare().map(v => v.datum).filter(Boolean))].sort().reverse(); if (zStand === tage.join()) return; zStand = tage.join();
     const am = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', o), setze = (id, n, name) => { const alt = $(id).value, l = [...new Set(tage.map(d => d.slice(0, n)))]; $(id).replaceChildren(...l.map(x => new Option(name(x), x))); if (l.includes(alt)) $(id).value = alt; };
     setze('zJahr', 4, x => x); setze('zMonat', 7, x => am(x + '-01', { month: 'long', year: 'numeric' })); setze('zTag', 10, x => (K.feiertag(x) ? K.feiertag(x) + ', ' : '') + am(x, { weekday: 'short' }) + ' ' + kurz(x));
   }
@@ -196,13 +211,13 @@
     const da = K.KATEGORIEN.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)).length; // leere Gruppen nicht zeigen
     $('fText').textContent = an < da.length ? 'Inhalte: ' + an + ' von ' + da.length : 'Inhalte: alle';
     let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked);
-    const bloecke = daten.videos.filter(v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis))).map(v => {
+    const bloecke = sichtbare().filter(v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis))).map(v => {
       const alle = sicht(v), l = alle.filter(k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && K.passt($('q').value, v, k));
-      if (!l.length && (filtert || alle.length)) return null;
+      if (!l.length && (v.wartet ? $('fehlt').checked || !K.passt($('q').value, v, { art: 'Gottesdienst', titel: '', notiz: '', kat: '' }) : filtert || alle.length)) return null;
       n += l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
-      kopfz.append(punkte(tag(v.datum), v.titel, () => [[verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
+      kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       for (const k of l) {
         const i = alle.findIndex(x => x.id === k.id), ende = alle[i + 1] ? alle[i + 1].t : v.dauer, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', K.zeit(k.t));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
@@ -216,6 +231,10 @@
         if (K.istMusik(k)) kn.append(plus(name, () => oeffneMerken(v, k)));
         kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(k.t), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], [extern]]));
         li.append(a, kn); ul.append(li);
+      }
+      if (v.wartet) {
+        const ganz = { id: 'ganz', t: 0, titel: 'Ganzer Gottesdienst' }, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), p = spielknopf(v.id, 'ganz', ganz.titel, () => Spieler.spiele([stueck(v, ganz, [ganz])], 0, melde));
+        a.type = 'button'; a.onclick = () => p.click(); d.append(el('strong', ganz.titel), el('span', K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel', 'leise')); a.append(el('time', '0:00'), d); kn.append(p); li.append(a, kn); ul.append(li);
       }
       b.append(kopfz, ul); return b;
     }).filter(Boolean);
@@ -256,7 +275,7 @@
     $('dKapitel').close();
   }); };
   $('kLoeschen').onclick = () => { if (confirm('Diesen Eintrag für alle löschen?')) mach('kLoeschen', 'kFehler', async () => { await speichere(d => { const v = d.videos.find(x => x.id === offen.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== offen.id); return d; }); $('dKapitel').close(); }); };
-  async function entferne(v) { if (!confirm('Aufnahme vom ' + tag(v.datum) + ' für alle entfernen? Auch deine Ergänzungen gehen verloren.')) return; try { await speichere(d => { d.videos = d.videos.filter(x => x.id !== v.id); return d; }); melde('Aufnahme entfernt.'); } catch (e) { melde(e.message); } }
+  async function entferne(v) { if (!confirm('Aufnahme vom ' + tag(v.datum) + ' für alle entfernen? Auch deine Ergänzungen gehen verloren.')) return; try { await speichere(d => { d.videos = d.videos.filter(x => x.id !== v.id); d.ohne = d.ohne.filter(x => x.id !== v.id); return d; }); melde('Aufnahme entfernt.'); } catch (e) { melde(e.message); } }
 
   // ---------- Playlists (nur auf diesem Gerät) ----------
   let listen = []; try { listen = JSON.parse(lies('listen') || '[]').filter(l => l && l.id && typeof l.name === 'string' && Array.isArray(l.lieder)); } catch (e) { /* leer lassen */ }
@@ -318,25 +337,27 @@
     if (meine === zaehler) $('senden').href = 'https://wa.me/?text=' + encodeURIComponent('Vorschläge für KKH Aufnahmen (' + n + '): ' + link);
   }
   $('verwerfen').onclick = () => { if (confirm('Alle eigenen Vorschläge verwerfen?')) { vorschlaege = []; merke(); zeichne(); } };
-  function zeigeEingang() {
+  // vonYt: Unterschiede zu YouTube statt Vorschläge anderer
+  function zeigeEingang(vonYt) {
     if (!eingang) return;
     if (!verwaltet()) { melde('Dieser Link enthält Vorschläge. Übernehmen kann sie nur, wer die App verwaltet.'); eingang = null; return; }
     const bekannte = eingang.filter(s => daten.videos.some(v => v.id === s.video));
     const was = k => k ? [K.zeit(k.t), k.art, k.titel, k.kat, k.notiz].filter(Boolean).join(' | ') : '';
     $('vListe').replaceChildren(...bekannte.map((s, i) => {
-      const v = daten.videos.find(x => x.id === s.video), alt = v.kapitel.find(k => k.id === s.kapitel.id), d = el('div', null, 'vor'), l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.checked = true; c.dataset.i = i; l.append(c, tag(v.datum)); d.append(l);
-      const p = el('p', 'Bisher: '); p.append(alt ? el('del', was(alt)) : 'kein Eintrag'); const q = el('p', 'Neu: '); q.append(el('strong', was(s.kapitel))); d.append(p, q); return d;
+      const v = daten.videos.find(x => x.id === s.video), alt = v.kapitel.find(k => k.id === s.kapitel.id), d = el('div', null, 'vor'), l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.checked = !vonYt || s.art === 'neu'; c.dataset.i = i; l.append(c, tag(v.datum)); d.append(l);
+      const p = el('p', 'Bisher: '); p.append(alt ? el('del', was(alt)) : 'kein Eintrag'); const q = el('p', vonYt ? 'YouTube: ' : 'Neu: '); q.append(el('strong', s.art === 'weg' ? 'nicht mehr vorhanden, entfernen' : was(s.kapitel))); d.append(p, q); return d;
     }));
+    $('vTitel').textContent = vonYt ? 'Unterschiede zu YouTube' : 'Vorgeschlagene Änderungen'; if (vonYt) $('vListe').prepend(el('p', 'Nur was du ankreuzt, wird geändert. Alles andere bleibt, wie es ist.'));
     if (!bekannte.length) $('vListe').append(el('p', 'Diese Vorschläge gehören zu keiner vorhandenen Aufnahme.'));
     eingang = bekannte; $('vJa').hidden = !bekannte.length; $('vFehler').textContent = ''; $('dVorschlag').showModal();
   }
-  $('vJa').onclick = () => mach('vJa', 'vFehler', async () => { const l = [...$('vListe').querySelectorAll('input:checked')].map(c => eingang[+c.dataset.i]); if (l.length) await speichere(setzeKapitel(l)); eingang = null; $('dVorschlag').close(); melde(l.length ? 'Übernommen: ' + l.length : ''); });
+  $('vJa').onclick = () => mach('vJa', 'vFehler', async () => { const l = [...$('vListe').querySelectorAll('input:checked')].map(c => eingang[+c.dataset.i]); if (l.length) await speichere(d => { setzeKapitel(l.filter(s => s.art !== 'weg'))(d); for (const s of l) if (s.art === 'weg') { const v = d.videos.find(x => x.id === s.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== s.kapitel.id); } return d; }); eingang = null; $('dVorschlag').close(); melde(l.length ? 'Übernommen: ' + l.length : ''); });
 
   // ---------- Hinzufügen ----------
   function zeigeOhne() {
-    $('ohne').replaceChildren(); if (!daten.ohne.length) return;
-    $('ohne').append(el('h3', 'Übersprungen, weil ohne Kapitel'), ...daten.ohne.map(v => el('p', [v.titel || v.id, v.titel.includes('20') ? '' : v.datum].filter(Boolean).join(', '), 'leise')));
-    if (lies('yt')) { const b = el('button', 'Erneut prüfen'); b.type = 'button'; b.onclick = () => { $('nLinks').value = daten.ohne.map(v => K.ytLink(v.id)).join('\n'); $('fNeu').requestSubmit(); }; $('ohne').append(b); }
+    $('ohne').replaceChildren(); const alle = [...daten.videos, ...daten.ohne], l = daten.ohne.filter(v => !v.seit);
+    if (lies('yt') && alle.length) { const b = el('button', 'Alle aktualisieren'); b.type = 'button'; b.id = 'alleAkt'; b.onclick = () => { $('dNeu').close(); aktualisiere(alle.map(v => v.id)); }; $('ohne').append(el('h3', 'Vorhandene Aufnahmen'), el('p', 'Holt geänderte Kapitel von YouTube. Deine eigenen Änderungen bleiben erhalten.', 'leise'), b); }
+    if (l.length) $('ohne').append(el('h3', 'Übersprungen, weil ohne Kapitel'), ...l.map(v => el('p', [v.titel || v.id, v.titel.includes('20') ? '' : v.datum].filter(Boolean).join(', '), 'leise')));
   }
   const handModus = () => { $('nHand').hidden = !!lies('yt') || K.videoIds($('nLinks').value).length !== 1; };
   $('zuNeu').onclick = () => { $('fNeu').reset(); $('nFehler').textContent = ''; handModus(); zeigeOhne(); $('dNeu').showModal(); };
@@ -355,9 +376,9 @@
       neue.fehlt = ids.length - neue.length;
     }
     const da = new Set(daten.videos.map(v => v.id)), mit = neue.filter(v => v.kapitel.length && !da.has(v.id)).length, ohne = neue.filter(v => !v.kapitel.length).length;
-    await speichere(fuegeEin(neue)); $('fNeu').reset(); handModus(); zeigeOhne();
-    const text = ['Hinzugefügt: ' + mit, ohne ? 'ohne Kapitel übersprungen: ' + ohne : '', neue.fehlt ? 'bei YouTube nicht gefunden: ' + neue.fehlt : ''].filter(Boolean).join(', ') + '.';
-    melde(text); if (!ohne && !neue.fehlt) $('dNeu').close(); else $('nFehler').textContent = text;
+    const warten = !f && neue.length <= 10; await speichere(fuegeEin(neue, warten)); $('fNeu').reset(); handModus(); zeigeOhne();
+    const text = ['Hinzugefügt: ' + mit, ohne ? (warten ? 'Kapitel folgen: ' : 'ohne Kapitel übersprungen: ') + ohne : '', neue.fehlt ? 'bei YouTube nicht gefunden: ' + neue.fehlt : ''].filter(Boolean).join(', ') + '.';
+    melde(text); if ((!ohne || warten) && !neue.fehlt) $('dNeu').close(); else $('nFehler').textContent = text;
   }); };
 
   // ---------- Einstellungen ----------

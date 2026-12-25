@@ -105,19 +105,84 @@
   }
   function sauberVideo(v) {
     if (!v || !ID.test(v.id) || !Array.isArray(v.kapitel)) return null;
-    return { id: v.id, titel: text(v.titel, 200), datum: /^\d{4}-\d\d-\d\d$/.test(v.datum) ? v.datum : '', dauer: Number.isInteger(v.dauer) && v.dauer > 0 ? v.dauer : 0, kapitel: v.kapitel.map(sauberKapitel).filter(Boolean).sort((a, b) => a.t - b.t) };
+    const r = { id: v.id, titel: text(v.titel, 200), datum: /^\d{4}-\d\d-\d\d$/.test(v.datum) ? v.datum : '', dauer: Number.isInteger(v.dauer) && v.dauer > 0 ? v.dauer : 0, kapitel: v.kapitel.map(sauberKapitel).filter(Boolean).sort((a, b) => a.t - b.t) };
+    // seit: Link eingestellt, Kapitel fehlen noch; fund: Kapitel gefunden, Kontrolle steht aus (Sekunden); yt: zuletzt bei YouTube gelesene Kapitel
+    for (const f of ['seit', 'fund']) if (Number.isInteger(v[f]) && v[f] > 0) r[f] = v[f];
+    if (Array.isArray(v.yt)) r.yt = v.yt.filter(x => Array.isArray(x) && /^[\w-]{1,40}$/.test(x[0]) && Number.isInteger(x[1])).map(x => [x[0], x[1], text(x[2], 100), text(x[3], 200)]);
+    return r;
   }
   function sauberDaten(d) {
     if (!d || !Array.isArray(d.videos)) throw new Error('Die Daten sind beschädigt.');
     const einmal = l => [...new Map(l.filter(Boolean).map(v => [v.id, v])).values()];
-    const videos = einmal(d.videos.map(sauberVideo));
-    const ohne = einmal((Array.isArray(d.ohne) ? d.ohne : []).map(v => sauberVideo({ ...v, kapitel: [] }))).filter(o => !videos.some(v => v.id === o.id)).map(({ id, titel, datum }) => ({ id, titel, datum }));
+    const videos = einmal(d.videos.map(sauberVideo)); for (const v of videos) delete v.seit;
+    const ohne = einmal((Array.isArray(d.ohne) ? d.ohne : []).map(v => sauberVideo({ ...v, kapitel: [] }))).filter(o => !videos.some(v => v.id === o.id)).map(({ id, titel, datum, seit }) => ({ id, titel, datum, ...(seit && { seit }) }));
     return { v: 1, videos: videos.sort((a, b) => b.datum.localeCompare(a.datum)), ohne };
   }
   // Vorschlag: { video, kapitel: { id, t, art, titel, kat, notiz, von?, bis? } }
   function sauberVorschlaege(l) {
     return (Array.isArray(l) ? l : []).slice(0, 400).map(x => { const k = x && sauberKapitel(x.kapitel); return k && ID.test(x.video) ? { video: x.video, kapitel: k } : null; }).filter(Boolean);
   }
+
+  // ---------- Aktualisieren aus YouTube ----------
+  function ausYoutube(x) { // ein Video aus der Antwort der YouTube Data API
+    const s = x.snippet || {}, m = /^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec((x.contentDetails || {}).duration || '') || [];
+    return { id: x.id, titel: s.title || '', datum: datumAus(s.title) || String(s.publishedAt || '').slice(0, 10), dauer: (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0), kapitel: kapitelAus(s.description) };
+  }
+  const alsYt = l => l.map(k => [k.id, k.t, k.art, k.titel]);
+  const eigenesT = k => !/^k\d/.test(k.id);
+  // Neue Kapitel in ein vorhandenes Video einarbeiten. Eigene Änderungen gewinnen; was unklar ist, kommt als Frage zurück.
+  // Ohne gemerkten YouTube-Stand (ältere Aufnahmen) ist nicht erkennbar, was von Hand geändert wurde: dann wird mehr gefragt.
+  function mische(v, neuRoh) {
+    const neu = neuRoh.map(sauberKapitel).filter(Boolean), alt = !v.yt, fragen = [], frage = (art, k) => fragen.push({ video: v.id, art, kapitel: k });
+    const basis = alt ? v.kapitel.filter(k => /^k\d+$/.test(k.id)).map(k => ({ id: k.id, t: +k.id.slice(1), art: k.art, titel: k.titel })) : v.yt.map(([id, t, art, titel]) => ({ id, t, art, titel }));
+    const worte = k => woerter(k.art + ' ' + k.titel).join(' '), frei = new Set(basis), paar = new Map();
+    const suche = passt => { for (const n of neu) { if (paar.has(n)) continue; const b = [...frei].filter(b => passt(n, b)).sort((x, y) => Math.abs(x.t - n.t) - Math.abs(y.t - n.t))[0]; if (b) { paar.set(n, b); frei.delete(b); } } };
+    suche((n, b) => n.t === b.t && worte(n) === worte(b)); suche((n, b) => n.titel && worte(n) === worte(b)); suche((n, b) => n.t === b.t); suche((n, b) => worte(n) === worte(b) && Math.abs(n.t - b.t) <= 300);
+    const belegt = new Set([...v.kapitel, ...basis].map(k => k.id)), stand = [];
+    for (const n of neu) {
+      const b = paar.get(n);
+      if (!b) {
+        let id = 'k' + n.t; while (belegt.has(id)) id += 'a'; belegt.add(id); const k = { ...n, id }; stand.push(k);
+        if (v.kapitel.some(x => eigenesT(x) && Math.abs(x.t - n.t) <= 15)) continue; // steht schon von Hand da
+        if (alt) frage('neu', k); else v.kapitel.push(k); continue;
+      }
+      stand.push({ ...n, id: b.id });
+      const k = v.kapitel.find(x => x.id === b.id); if (!k) continue; // von Hand gelöscht: bleibt gelöscht
+      if (n.t !== b.t && k.t === b.t) { k.t = n.t; delete k.von; delete k.bis; }
+      if (n.art === b.art && n.titel === b.titel) continue;
+      const auto = k.kat === sauberKapitel({ ...b, kat: '', notiz: '' }).kat, ganz = () => ({ ...k, art: n.art, titel: n.titel, kat: auto ? n.kat : k.kat });
+      if (alt) {
+        const art = woerter(n.art).join() === woerter(k.art).join();
+        if (worte(n) === worte(k) || (art && k.titel && !n.titel)) continue; // nur andere Schreibweise oder Titel von Hand ergänzt
+        if (art && !k.titel) k.titel = n.titel; else frage('anders', ganz());
+      } else if (k.art === b.art && k.titel === b.titel) Object.assign(k, ganz());
+      else if (worte(k) !== worte(n) && n.titel) frage('anders', ganz());
+    }
+    for (const b of frei) { // bei YouTube nicht mehr da
+      const k = v.kapitel.find(x => x.id === b.id); if (!k) continue;
+      if (alt) frage('weg', k); else if (k.t === b.t && k.art === b.art && k.titel === b.titel && !k.notiz) v.kapitel = v.kapitel.filter(x => x !== k);
+    }
+    v.kapitel.sort((a, b) => a.t - b.t); v.yt = alsYt(stand); return fragen;
+  }
+  // Gelesene Videos in die Daten übernehmen
+  function wendeAn(d, gelesen, jetzt) {
+    const erg = { gefunden: 0, geaendert: 0, fragen: [] };
+    for (const n of gelesen) {
+      const o = d.ohne.find(x => x.id === n.id), v = d.videos.find(x => x.id === n.id);
+      if (v) {
+        if (n.dauer) v.dauer = n.dauer; if (n.titel) v.titel = n.titel; if (!n.kapitel.length) continue; // nie alles leeren
+        const vorher = JSON.stringify(v.kapitel); erg.fragen.push(...mische(v, n.kapitel)); if (JSON.stringify(v.kapitel) !== vorher) erg.geaendert++;
+      } else if (o && n.kapitel.length) { d.ohne = d.ohne.filter(x => x !== o); const s = sauberVideo(n); d.videos.push({ ...s, yt: alsYt(s.kapitel), fund: jetzt }); erg.gefunden++; }
+      else if (o) { o.titel = n.titel || o.titel; o.datum = n.datum || o.datum; }
+    }
+    return erg;
+  }
+  const SCHNELL = 3 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
+  const tagHier = s => new Date(s * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const schnellFaellig = (d, jetzt) => d.ohne.filter(v => v.seit && jetzt - v.seit < SCHNELL).map(v => v.id);
+  // täglich: noch ohne Kapitel; oder am Tag nach dem Fund einmal zur Kontrolle
+  const taeglichFaellig = (d, jetzt) => [...d.ohne.filter(v => v.seit && jetzt - v.seit < LANGE), ...d.videos.filter(v => v.fund && tagHier(v.fund) < tagHier(jetzt))].map(v => v.id);
+  const wartetNoch = (v, jetzt) => !!v.seit && jetzt - v.seit < LANGE;
 
   // ---------- Feiertage ----------
   const festtage = new Map(); // je Jahr: Datum -> Name
@@ -194,6 +259,6 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, wartetNoch, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);

@@ -40,7 +40,19 @@ const bilder = process.env.BILDER;
   a.ok(await c.isVisible('#willkommen')); a.ok(!await c.isVisible('#zuNeu'));
   await c.click('[data-tab=dEinst]'); await c.click('#verwalten summary'); await c.fill('#ePat', 'pat'); await c.fill('#eYt', 'yt'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
   await c.click('#zuNeu'); await c.fill('#nLinks', 'https://m.youtube.com/watch?v=AAAAAAAAAAA https://youtu.be/BBBBBBBBBBB\nhttps://youtu.be/CCCCCCCCCCC'); konflikt = 1; await c.click('#nLos');
-  await warte(c, '#nFehler', 'Hinzugefügt: 2, ohne Kapitel übersprungen: 1'); await c.click('#dNeu [data-zu]');
+  await warte(c, '#meldung', 'Hinzugefügt: 2, Kapitel folgen: 1'); await c.waitForSelector('#dNeu', { state: 'hidden' });
+  { // Ohne Kapitel: sofort sichtbar und abspielbar; Aktualisieren im Menü und für alle
+    a.equal(await c.locator('.video').count(), 3); const w = c.locator('.video:has-text("Kapitel folgen")'), akt = async (n, t) => { await w.or(c.locator('.video')).nth(0).waitFor(); await c.locator('.video:has-text("' + n + '") .vkopf .punkte').click(); await c.click('#mePunkte >> text=Aktualisieren'); await warte(c, '#meldung', t); };
+    a.equal(await w.count(), 1); await w.locator('.spielknopf').click(); await warte(c, '#sTitel', 'Ganzer Gottesdienst'); if (bilder) await c.screenshot({ path: bilder + '/folgen.png' });
+    const g = await geraet({ ...devices['Pixel 7'] }); await g.goto(url + '#e=' + await c.evaluate(() => localStorage['kkh:code'])); await g.waitForSelector('text=Kapitel folgen'); await g.locator('.video:has-text("Kapitel folgen") .vkopf .punkte').click(); a.equal(await g.textContent('#mePunkte'), 'In YouTube oder Brave öffnen'); await g.click('#dMenue [data-zu]'); if (bilder) await g.screenshot({ path: bilder + '/folgenhandy.png' }); await g.close();
+    const n = nachrichten.length; await akt('06.12.2026', 'noch keine Kapitel'); a.equal(nachrichten.length, n, 'nichts Neues, nichts gespeichert');
+    yt.BBBBBBBBBBB[1] = '0:00 Chorlied: Halb'; await akt('06.12.2026', 'Kapitel gefunden'); a.equal(await w.count(), 0); a.match(await c.textContent('#videos'), /Halb/);
+    yt.BBBBBBBBBBB[1] = '0:00 Chorlied: Ganz\n9:00 Orchester: Suite'; await akt('06.12.2026', 'Aktualisiert'); a.match(await c.textContent('#videos'), /Ganz[^]*Suite/); a.ok(!/Halb/.test(await c.textContent('#videos'))); await akt('06.12.2026', 'neuesten Stand');
+    // eigene Änderung gegen neue von YouTube: fragen, Vorgabe ist behalten
+    await c.locator('.kapitel:has-text("Suite") .punkte').click(); await c.click('#mePunkte >> text=Eintrag ändern'); await c.fill('#iTitel', 'Meins'); await c.click('#kSpeichern'); await c.waitForSelector('#dKapitel', { state: 'hidden' });
+    yt.BBBBBBBBBBB[1] = '0:00 Chorlied: Ganz\n9:00 Orchester: Anders'; await c.click('#zuNeu'); if (bilder) await c.screenshot({ path: bilder + '/alleakt.png' }); await c.click('#alleAkt'); await c.waitForSelector('#dVorschlag[open]'); a.match(await c.textContent('#dVorschlag'), /Unterschiede zu YouTube[^]*Meins[^]*Anders/); if (bilder) await c.screenshot({ path: bilder + '/unterschied.png' });
+    a.ok(!await c.isChecked('#vListe input')); await c.check('#vListe input'); await c.click('#vJa'); await c.waitForSelector('#dVorschlag', { state: 'hidden' }); a.match(await c.textContent('#videos'), /Anders/); a.ok(!/Meins/.test(await c.textContent('#videos')));
+    await menue(c, '.video:has-text("06.12.2026") .vkopf', 0, 'Aufnahme entfernen'); await warte(c, '#meldung', 'entfernt'); }
   a.equal(await c.locator('.video').count(), 2); a.equal(await c.evaluate(() => window.xss), undefined);
   a.ok(!/Gottesdienst|AAAA/.test(datei), 'verschlüsselt'); a.ok(nachrichten.every(x => x === 'Aktualisiert'));
   await c.fill('#q', 'mathäus 11'); a.equal(await c.textContent('#anzahl'), '1 Eintrag'); await c.fill('#q', '');

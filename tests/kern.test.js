@@ -43,3 +43,31 @@ test('Suche', () => {
 });
 test('Verschlüsselung', async () => { const c = K.neuerCode(); a.ok(K.codeGueltig(c)); const t = await K.verschluessle({ x: 'ä' }, c); a.deepEqual(await K.entschluessle(t, c), { x: 'ä' }); await a.rejects(K.entschluessle(t, K.neuerCode())); });
 test('Fremde Daten', () => { a.deepEqual(K.sauberVorschlaege([{ video: 'zu kurz', kapitel: {} }, null, { video: 'AAAAAAAAAAA', kapitel: { id: 'k1', t: -1 } }]), []); a.throws(() => K.sauberDaten({})); });
+const video = (beschreibung, id = 'AAAAAAAAAAA') => K.ausYoutube({ id, snippet: { title: 'Hennef 20.12.2026', description: beschreibung }, contentDetails: { duration: 'PT2H' } });
+const daten = (videos, ohne = []) => K.sauberDaten({ v: 1, videos, ohne }), kurz = v => v.kapitel.map(k => [k.id, k.t, k.art, k.titel].join('|'));
+test('Aktualisieren: neu, verschoben, umbenannt, entfernt; Eigenes bleibt', () => {
+  const d = daten([], [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '', seit: 1000 }]); a.equal(K.wendeAn(d, [video('')], 2000).gefunden, 0); a.equal(d.ohne[0].seit, 1000); a.equal(d.ohne[0].datum, '2026-12-20');
+  a.equal(K.wendeAn(d, [video('0:00 Gemeinsamer Gesang\n10:00 Chorlied\n20:00 Chorlied: Alpha\n30:00 Predigt: Lukas 2\n40:00 Orchester')], 3000).gefunden, 1); a.equal(d.ohne.length, 0); let v = daten(d.videos).videos[0]; a.equal(v.fund, 3000); a.equal(v.yt.length, 5); a.equal(v.dauer, 7200);
+  Object.assign(v.kapitel[1], { titel: 'Von mir' }); v.kapitel[2].notiz = 'schön'; v.kapitel = v.kapitel.filter(k => k.id !== 'k2400'); v.kapitel.push({ id: 'eigen1', t: 3000, art: 'Chorlied', titel: 'Selbst', kat: 'Chorlied', notiz: '' });
+  const neu = '0:00 Gemeinsamer Gesang\n10:00 Chorlied\n20:30 Chorlied: Alpha\n30:00 Predigt: Lukas 3\n40:00 Orchester\n50:05 Chorlied: Selbst\n55:00 Chorlied: Omega', d2 = daten([v]); let e = K.wendeAn(d2, [video(neu)], 4000); a.equal(e.geaendert, 1); a.deepEqual(e.fragen, []);
+  a.deepEqual(kurz(d2.videos[0]), ['k0|0|Gemeinsamer Gesang|', 'k600|600|Chorlied|Von mir', 'k1200|1230|Chorlied|Alpha', 'k1800|1800|Predigt|Lukas 3', 'eigen1|3000|Chorlied|Selbst', 'k3300|3300|Chorlied|Omega']); a.equal(d2.videos[0].kapitel[2].notiz, 'schön');
+  const fest = JSON.stringify(daten(d2.videos)); e = K.wendeAn(d2, [video(neu)], 5000); a.equal(e.geaendert, 0); a.equal(JSON.stringify(daten(d2.videos)), fest); // wiederholt: nichts
+  K.wendeAn(d2, [video('nur Text')], 5000); a.equal(d2.videos[0].kapitel.length, 6); // Beschreibung kurz leer: nichts löschen
+  e = K.wendeAn(d2, [video(neu.replace('10:00 Chorlied', '10:00 Chorlied: Beta').replace('\n55:00 Chorlied: Omega', ''))], 6000); a.deepEqual(e.fragen.map(f => [f.art, f.kapitel.id, f.kapitel.titel]), [['anders', 'k600', 'Beta']]); a.equal(d2.videos[0].kapitel[1].titel, 'Von mir'); a.ok(!kurz(d2.videos[0]).some(x => /Omega/.test(x)));
+});
+test('Aktualisieren: halbe Kapitel werden ergänzt, Tausch erkannt', () => {
+  const d = daten([], [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '', seit: 1 }]); K.wendeAn(d, [video('0:00 Chorlied: A1\n5:00 Chorlied: B1')], 5); K.wendeAn(d, [video('0:00 Chorlied: B1\n5:00 Chorlied: A1\n9:00 Orchester')], 6);
+  a.deepEqual(kurz(d.videos[0]), ['k300|0|Chorlied|B1', 'k0|300|Chorlied|A1', 'k540|540|Orchester|']);
+});
+test('Aktualisieren: ältere Aufnahmen fragen nach, statt zu überschreiben', () => {
+  const alt = { id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-01-01', kapitel: K.kapitelAus('0:00 Chorlied: Eins\n10:00 Chorlied\n20:00 Orchester\n30:00 Chorlied: Drei\n40:00 Predigt: Lukas 2') }; alt.kapitel[1].titel = 'Ergänzt';
+  const d = daten([alt]), e = K.wendeAn(d, [video('0:00 Chorlied: "Eins"\n10:00 Chorlied\n20:00 Orchester: Suite\n31:00 Chorlied: Drei\n50:00 Kinderchor\n40:00 Predigt: Johannes 3')], 9);
+  a.deepEqual(kurz(d.videos[0]), ['k0|0|Chorlied|Eins', 'k600|600|Chorlied|Ergänzt', 'k1200|1200|Orchester|Suite', 'k1800|1860|Chorlied|Drei', 'k2400|2400|Predigt|Lukas 2']); a.deepEqual(e.fragen.map(f => f.art + ' ' + f.kapitel.id), ['anders k2400', 'neu k3000']); a.equal(d.videos[0].fund, undefined);
+  a.deepEqual(K.wendeAn(d, [video('0:00 Chorlied: "Eins"\n10:00 Chorlied\n20:00 Orchester: Suite\n31:00 Chorlied: Drei\n50:00 Kinderchor\n40:00 Predigt: Johannes 3')], 9).fragen, []); // kein zweites Mal
+  const d3 = daten([{ ...alt, yt: undefined }]); a.deepEqual(K.wendeAn(d3, [video('0:00 Chorlied: Eins')], 9).fragen.map(f => f.art), ['weg', 'weg', 'weg', 'weg']); a.equal(d3.videos[0].kapitel.length, 5);
+});
+test('Fälligkeit: 3 Stunden schnell, 14 Tage täglich, eine Kontrolle am nächsten Tag', () => {
+  const t0 = Date.UTC(2026, 11, 20, 9) / 1000, T = 86400, d = daten([{ id: 'BBBBBBBBBBB', titel: '', datum: '', kapitel: K.kapitelAus('0:00 Chor'), fund: t0 }, { id: 'CCCCCCCCCCC', titel: '', datum: '', kapitel: K.kapitelAus('0:00 Chor') }], [{ id: 'AAAAAAAAAAA', titel: '', datum: '', seit: t0 }, { id: 'DDDDDDDDDDD', titel: '', datum: '' }]);
+  a.deepEqual([K.schnellFaellig(d, t0 + 10000), K.schnellFaellig(d, t0 + 10900)], [['AAAAAAAAAAA'], []]); const tag = n => K.taeglichFaellig(d, t0 + 11 * 3600 + n * T).join();
+  a.equal(tag(0), 'AAAAAAAAAAA'); a.equal(tag(1), 'AAAAAAAAAAA,BBBBBBBBBBB'); a.equal(tag(13).slice(0, 11), 'AAAAAAAAAAA'); a.equal(tag(15), 'BBBBBBBBBBB');
+});
