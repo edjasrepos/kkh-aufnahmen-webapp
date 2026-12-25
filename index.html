@@ -43,21 +43,25 @@
   <p class="hinweis">Deine Playlists liegen nur auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg.</p><div id="lInhalt"></div></section>
 <section id="dEinst" class="tab" aria-labelledby="eTitel" hidden><form id="fEinst">
   <h2 id="eTitel">Einstellungen</h2>
-  <label for="eOeffnen">Über ⋮ öffnen mit</label>
-  <select id="eOeffnen"><option value="fragen">Jedes Mal fragen</option><option value="yt">YouTube-App</option><option value="brave">Brave</option></select>
-  <p class="leise">Die Auswahl von Brave und YouTube-App wirkt auf Android. Andere Geräte öffnen den normalen YouTube-Link.</p>
-  <details id="verwalten"><summary>Verwalten</summary>
-    <p class="leise">Nur nötig, wenn du Videos hinzufügst. Schlüssel bleiben in diesem Browser.</p>
+  <details class="gruppe" id="gOeffnen"><summary>Öffnen mit</summary>
+    <label for="eOeffnen">YouTube-Links aus dem Menü ⋮ öffnen mit</label>
+    <select id="eOeffnen"><option value="fragen">Jedes Mal fragen</option><option value="yt">YouTube-App</option><option value="brave">Brave</option></select>
+    <p class="leise">Gilt sofort, nur auf diesem Gerät und nur für Android.</p></details>
+  <details class="gruppe" id="einladung" hidden><summary>Andere einladen</summary>
+    <p class="leise">Wer den Link hat, kann alle Aufnahmen ansehen, aber nichts ändern. Er enthält den Zugangscode, bewahre ihn auch für dich sicher auf.</p>
+    <div class="reihe"><button type="button" id="kopieren">Einladungslink kopieren</button></div>
+    <p class="leise">Soll ein alter Link nicht mehr gelten, ändere den Zugangscode. Danach brauchen alle einen neuen Link.</p>
+    <div class="reihe"><button type="button" id="neuerCode" class="gefahr">Zugangscode ändern</button></div></details>
+  <details class="gruppe" id="pruefen" hidden><summary>Schreibfehler finden</summary>
+    <p class="leise">Kopiert eine Liste aller Bezeichnungen und auffälligen Titel. So findest du Tippfehler und falsch einsortierte Einträge. In der App ändert sich dadurch nichts.</p>
+    <div class="reihe"><button type="button" id="pKopieren">Liste kopieren</button></div><textarea id="pText" rows="8" readonly hidden aria-label="Liste zum Prüfen"></textarea></details>
+  <details class="gruppe" id="verwalten"><summary>Schlüssel zum Verwalten</summary>
+    <p class="leise">Nur für Creator. Die Schlüssel bleiben auf diesem Gerät.</p>
     <label for="ePat">GitHub-Schlüssel <span id="patStand"></span></label><input type="password" id="ePat" autocomplete="new-password" placeholder="github_pat_…">
     <label for="eYt">YouTube-Schlüssel (empfohlen) <span id="ytStand"></span></label><input type="password" id="eYt" autocomplete="new-password">
     <label for="eCode">Zugangscode <span id="codeStand"></span></label><input type="password" id="eCode" autocomplete="new-password" placeholder="Nur auf einem neuen Gerät nötig">
-    <div id="einladung" hidden><h3>Einladung</h3><p class="leise">Wer diesen Link hat, kann alle Aufnahmen sehen. Bewahre ihn auch für dich sicher auf: Er enthält den Zugangscode.</p>
-      <div class="reihe"><button type="button" id="kopieren">Einladungslink kopieren</button><button type="button" id="neuerCode" class="gefahr">Zugangscode ändern</button></div></div>
-    <div id="pruefen" hidden><h3>Einträge prüfen</h3><p class="leise">Kopiert alle vorkommenden Bezeichnungen und auffälligen Titel, ohne Links und ohne Zugangscode.</p><div class="reihe"><button type="button" id="pKopieren">Prüfliste kopieren</button></div><textarea id="pText" rows="8" readonly hidden aria-label="Prüfliste"></textarea></div>
-    <div class="reihe"><button type="button" id="abmelden" class="gefahr">Schlüssel von diesem Gerät löschen</button></div>
-  </details>
+    <div class="reihe"><button class="haupt" id="eSpeichern">Speichern</button><button type="button" id="abmelden" class="gefahr">Schlüssel von diesem Gerät löschen</button></div></details>
   <p class="fehler" id="eFehler" role="alert"></p>
-  <div class="reihe"><button class="haupt" id="eSpeichern">Speichern</button></div>
   <p id="version" class="leise"></p>
 </form></section>
 

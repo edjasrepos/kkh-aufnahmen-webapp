@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.44'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.45'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -396,29 +396,30 @@
     $('eOeffnen').value = ziel[lies('oeffnen')] ? lies('oeffnen') : 'fragen'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
     $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
-    $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt'); $('verwalten').open = verwaltet();
+    $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt');
   }
   function zeigeTab(id) {
     for (const x of ['liste', 'dListen', 'dEinst']) $(x).hidden = x !== id;
     document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    if (id === 'dListen') zeigeListen(listen.length === 1 ? listen[0].id : ''); if (id === 'dEinst') zeigeEinst(); scrollTo(0, 0);
+    if (id === 'dListen') zeigeListen(listen.length === 1 ? listen[0].id : ''); if (id === 'dEinst') { zeigeEinst(); document.querySelectorAll('#dEinst details').forEach(d => { d.open = false; }); } scrollTo(0, 0);
   }
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => zeigeTab(b.dataset.tab)); zeigeTab('liste');
   $('fEinst').onsubmit = e => { e.preventDefault(); mach('eSpeichern', 'eFehler', async () => {
-    const w = $('eOeffnen').value, c = $('eCode').value.trim().replace(/^.*#e=/, '');
+    const c = $('eCode').value.trim().replace(/^.*#e=/, '');
     if (c && !K.codeGueltig(c)) throw fehler('Der Zugangscode ist unvollständig.');
-    schreib('oeffnen', w === 'fragen' ? '' : w); if (c) schreib('code', c);
+    if (c) schreib('code', c);
     for (const [f, n] of [['ePat', 'pat'], ['eYt', 'yt']]) if ($(f).value.trim() && !schreib(n, $(f).value.trim())) throw fehler('Dieser Browser erlaubt kein Speichern.');
     if ($('ePat').value.trim() || c) { if (verwaltet()) { const s = await holeStand(); if (!s.sha && !lies('code')) await speichere(d => d); } }
     zeigeEinst(); zeichne(); zeigeTab('liste'); await lade();
   }); };
+  $('eOeffnen').onchange = () => { const w = $('eOeffnen').value; schreib('oeffnen', w === 'fragen' ? '' : w); zeichne(); };
   $('pKopieren').onclick = async () => {
     const t = K.pruefliste(daten);
-    try { await navigator.clipboard.writeText(t); $('pKopieren').textContent = 'Kopiert'; setTimeout(() => { $('pKopieren').textContent = 'Prüfliste kopieren'; }, 2500); }
+    try { await navigator.clipboard.writeText(t); $('pKopieren').textContent = 'Kopiert'; setTimeout(() => { $('pKopieren').textContent = 'Liste kopieren'; }, 2500); }
     catch (e) { $('pText').value = t; $('pText').hidden = false; $('pText').focus(); $('pText').select(); } // dann von Hand kopieren
   };
   $('kopieren').onclick = async () => { try { await navigator.clipboard.writeText(einladung()); $('kopieren').textContent = 'Kopiert'; } catch (e) { prompt('Einladungslink:', einladung()); } setTimeout(() => { $('kopieren').textContent = 'Einladungslink kopieren'; }, 2500); };
-  $('neuerCode').onclick = () => { if (confirm('Alle brauchen danach einen neuen Einladungslink. Fortfahren?')) mach('neuerCode', 'eFehler', async () => { await speichere(d => d, K.neuerCode()); zeigeEinst(); $('eFehler').textContent = 'Neuer Code gilt. Verschicke jetzt den neuen Einladungslink.'; }); };
+  $('neuerCode').onclick = () => { if (confirm('Alle brauchen danach einen neuen Einladungslink. Fortfahren?')) mach('neuerCode', 'eFehler', async () => { await speichere(d => d, K.neuerCode()); zeigeEinst(); $('eFehler').textContent = 'Neuer Code gilt. Verschicke jetzt den neuen Einladungslink und trage den Code auch bei GitHub als ZUGANGSCODE ein, sonst werden Kapitel nicht mehr automatisch gesucht.'; }); };
   $('abmelden').onclick = () => { if (confirm('GitHub- und YouTube-Schlüssel von diesem Gerät löschen? Lesen geht weiter.')) { schreib('pat', ''); schreib('yt', ''); zeigeEinst(); zeichne(); } };
 
   // ---------- Start ----------
