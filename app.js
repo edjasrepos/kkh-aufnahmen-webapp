@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.41'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.42'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -258,12 +258,15 @@
     offen = { von: k && k.von, bis: k && k.bis, video: v.id, id: k ? k.id : 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), neu: !k };
     $('kTitel').textContent = k ? 'Eintrag ändern' : 'Eintrag ergänzen'; $('kVideo').textContent = tag(v.datum);
     $('iTitel').value = k ? k.titel : ''; $('iArt').value = k ? k.art : ''; $('iZeit').value = k ? K.zeit(k.t) : ''; $('iNotiz').value = k ? k.notiz : ''; $('iWorte').value = ''; websuche();
-    $('iKat').value = k ? k.kat : '';
+    $('iKat').value = k ? k.kat : ''; katFolgt = !!k && k.kat === autoKat();
     $('bekannt').replaceChildren(...[...new Set(daten.videos.flatMap(x => x.kapitel).filter(x => x.titel && K.istMusik(x)).map(x => x.titel))].sort().map(x => new Option(x)));
     $('finden').open = !!k && K.titelFehlt(k); $('kFehler').textContent = '';
     $('kSpeichern').textContent = verwaltet() ? 'Speichern' : 'Änderung vorschlagen'; $('kLoeschen').hidden = !verwaltet() || !k;
     $('dKapitel').showModal();
   }
+  // Inhalt wandert mit der Bezeichnung mit, solange er nicht von Hand gewählt ist
+  let katFolgt = false; const autoKat = () => K.sauberKapitel({ id: 'x', t: 0, art: $('iArt').value, titel: $('iTitel').value, kat: '' }).kat;
+  $('iArt').oninput = $('iTitel').oninput = () => { if (katFolgt) $('iKat').value = autoKat(); }; $('iKat').onchange = () => { katFolgt = false; };
   const websuche = () => { $('websuche').href = 'https://www.google.com/search?q=' + encodeURIComponent('"' + $('iWorte').value.trim().replace(/"/g, '') + '" Liedtext christlich'); };
   $('iWorte').oninput = websuche; $('websuche').onclick = e => { if (!$('iWorte').value.trim()) { e.preventDefault(); $('iWorte').focus(); } };
   const setzeKapitel = l => d => { for (const s of l) { const v = d.videos.find(x => x.id === s.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== s.kapitel.id).concat(s.kapitel); } return d; };

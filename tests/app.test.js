@@ -129,7 +129,7 @@ const bilder = process.env.BILDER;
     a.ok(!await u.isVisible('#spText')); await u.click('#spInfo'); a.ok(await u.isVisible('#spText')); a.ok(await offen()); await u.waitForTimeout(550);
     await u.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await u.waitForFunction(() => !document.fullscreenElement); a.ok(await offen(), 'Sperre bleibt ohne Vollbild');
     a.ok(/\d:\d\d/.test(await u.textContent('#spZeit'))); a.ok(await u.evaluate(() => document.querySelector('#spZeit').textContent === document.querySelector('#sZeit').textContent));
-    a.equal(await u.evaluate(async () => { const z = document.querySelector('#sZeit'), alt = z.textContent; z.textContent = '9:59 / 10:00'; await new Promise(f => setTimeout(f, 0)); const neu = document.querySelector('#spZeit').textContent; z.textContent = alt; return neu; }), '9:59 / 10:00', 'Zeit läuft mit');
+    a.equal(await u.evaluate(async () => { const z = document.querySelector('#sZeit'), alt = z.textContent; z.textContent = '9:59 / 10:00'; await Promise.resolve(); const neu = document.querySelector('#spZeit').textContent; z.textContent = alt; return neu; }), '9:59 / 10:00', 'Zeit läuft mit');
     for (const [width, height] of [[360, 640], [360, 780], [412, 892]]) { await u.setViewportSize({ width, height }); a.ok(await u.evaluate(() => document.querySelector('#spText').getBoundingClientRect().bottom <= document.querySelector('#spBogen').getBoundingClientRect().top + 25), 'Infotext über dem Bogen ' + width); if (bilder) await u.screenshot({ path: bilder + '/spinfo' + width + '.png' }); }
     a.ok(await u.evaluate(() => innerHeight - document.querySelector('#spBogen').getBoundingClientRect().bottom >= 115), 'Bogen über der Chrome-Meldung'); await u.click('#spInfo'); a.ok(!await u.isVisible('#spText')); await u.waitForTimeout(4700); if (bilder) await u.screenshot({ path: bilder + '/sperredunkel.png' });
     await bogen(0, 90); a.ok(!await offen(), 'entsperrt'); a.ok(await u.isVisible('#sPause')); }
@@ -172,6 +172,11 @@ const bilder = process.env.BILDER;
   // Prüfliste: nur für Verwalter, ohne Zwischenablage als Textfeld
   await c.click('[data-tab=dEinst]'); await c.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('x')); }); await c.click('#pKopieren'); await c.waitForSelector('#pText:visible'); a.match(await c.inputValue('#pText'), /^KKH Prüfliste\n\d+ Aufnahmen/); await c.click('[data-tab=liste]');
   a.ok(await u.evaluate(() => document.querySelector('#pruefen').hidden));
+  // Neue Bezeichnung zieht den Inhalt mit, eine eigene Wahl bleibt
+  { const auf = async () => { await c.locator('.kapitel:has-text("Orchester") .punkte').first().click(); await c.click('#mePunkte >> text=Eintrag ändern'); }, zu = async () => { await c.click('#kSpeichern'); await c.waitForSelector('#dKapitel', { state: 'hidden' }); }, kat = () => c.inputValue('#iKat');
+    await auf(); a.equal(await kat(), 'Orchester'); await c.fill('#iArt', 'Jungschar'); a.equal(await kat(), 'Berichte/Beiträge'); await c.fill('#iArt', 'Kinderchor'); a.equal(await kat(), 'Kinderchor'); await c.fill('#iTitel', 'Macht'); await zu();
+    await c.click('#fText'); await c.click('#fNichts'); await c.click('#kats >> text=Kinderchor'); a.match(await c.textContent('#videos'), /Macht/, 'sofort im Filter'); await c.click('#fAlle'); await c.click('h1');
+    await c.locator('.kapitel:has-text("Macht") .punkte').click(); await c.click('#mePunkte >> text=Eintrag ändern'); await c.selectOption('#iKat', 'Predigt'); await c.fill('#iArt', 'Orchester'); a.equal(await kat(), 'Predigt'); await c.selectOption('#iKat', 'Orchester'); await c.fill('#iTitel', ''); await zu(); }
   // Codewechsel sperrt den alten Zugang, Abmelden lässt Lesen zu
   await c.click('[data-tab=dEinst]'); await c.click('#neuerCode'); await warte(c, '#eFehler', 'Neuer Code gilt'); a.notEqual(await c.evaluate(() => localStorage['kkh:code']), code); await c.click('#abmelden'); await c.click('[data-tab=liste]'); a.ok(!await c.isVisible('#zuNeu')); a.ok(await c.isVisible('.kapitel'));
   await u.reload(); await warte(u, '#meldung', 'Zugang gilt nicht mehr');

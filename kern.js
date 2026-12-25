@@ -98,6 +98,7 @@
     const q = !titel && ausAnfuehrung(art); // auch bei schon gespeicherten Einträgen; eine selbst gewählte Kategorie bleibt
     if (q) { if (kat === kategorie(art)) kat = kategorie(q.art); art = q.art; titel = q.titel; }
     if (['Berichte/Beiträge', 'Kinderchor'].includes(kat) && (kategorie(art) === SPIELE || (kategorie(art) === 'Berichte/Beiträge' && SPIEL.test(titel)))) kat = SPIELE; // z. B. Jungschar: Anspiel
+    if (kat === 'Berichte/Beiträge' && /^(chorlied|gruppenlied|orchester|kinderchor|kinderlied|jungscharchor)$/i.test(art)) kat = kategorie(art); // Bezeichnung geändert, Gruppe war stehen geblieben
     if (kat === 'Begrüßung/Einleitung' && /^psalm\s*\d/i.test(titel)) kat = 'Psalm/Lesung'; // z. B. Begrüßung: Psalm 147
     const r = { id: k.id, t: k.t, art, titel, kat, notiz: text(k.notiz, 500) };
     // von/bis: wo es wirklich losgeht und aufhört; nur vorhanden, wenn markiert
