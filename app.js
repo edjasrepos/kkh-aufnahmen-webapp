@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.53'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.54'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -442,6 +442,18 @@
     if (lies('code') || verwaltet()) ladePlayer(lies('playerliste'), lies('player'));
     document.addEventListener('spieler', merkePlayer); setInterval(merkePlayer, 2000);
     addEventListener('pagehide', merkePlayer); document.addEventListener('visibilitychange', merkePlayer); }
+
+  // ---------- Installieren ----------
+  // Sicher erkennbar ist nur, ob die Seite gerade als App läuft. Android teilt den Speicher mit dem Browser, dort merkt er sich die Installation mit; am iPhone nicht.
+  { const alsApp = matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches || navigator.standalone === true, ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua); let frage = null;
+    const zeigeInst = () => { $('instZeile').hidden = alsApp || !(ios || android) || !!lies('installiert') || !!lies('instAus'); $('iJetzt').hidden = !frage; };
+    if (alsApp) schreib('installiert', '1'); $('gInstall').hidden = alsApp; $('iAndroid').hidden = ios; $('iIos').hidden = android; zeigeInst();
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); frage = e; schreib('installiert', ''); zeigeInst(); }); // kommt nur, solange nichts installiert ist
+    addEventListener('appinstalled', () => { frage = null; schreib('installiert', '1'); zeigeInst(); });
+    $('iLos').onclick = async () => { const f = frage; frage = null; if (f) try { await f.prompt(); } catch (e) { /* dann von Hand */ } zeigeInst(); };
+    $('instZu').onclick = () => { zeigeTab('dEinst'); $('gInstall').open = true; }; $('instWeg').onclick = () => { schreib('instAus', '1'); zeigeInst(); }; }
+  $('fZugang').onsubmit = async e => { e.preventDefault(); const c = $('wLink').value.trim().replace(/^.*#e=/, ''); if (!K.codeGueltig(c)) { $('wFehler').textContent = 'Der Einladungslink ist unvollständig. Kopiere ihn bitte ganz.'; return; } $('wFehler').textContent = ''; $('wLink').value = ''; schreib('code', c); await lade(); };
 
   // ---------- Sicherung ----------
   // Datei ohne Schlüssel und Zugangscode. Wiederherstellen ergänzt nur; ein vorhandener Player-Stand bleibt.

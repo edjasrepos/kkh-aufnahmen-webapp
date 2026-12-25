@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="instZeile" hidden><button type="button" id="instZu">Web-App installieren</button><button type="button" id="instWeg" aria-label="Hinweis ausblenden" title="Ausblenden">×</button></div>
 <header>
   <h1>KKH Aufnahmen</h1>
   <button type="button" id="zuNeu" aria-label="Videos hinzufügen" title="Videos hinzufügen" hidden>+</button>
@@ -24,6 +25,8 @@
   <section id="willkommen" hidden>
     <h2>Zugang fehlt</h2>
     <p>Öffne den Einladungslink, den du bekommen hast. Danach merkt sich dieses Gerät den Zugang.</p>
+    <form id="fZugang"><label for="wLink">Oder füge den Einladungslink hier ein</label><input type="text" id="wLink" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p class="fehler" id="wFehler" role="alert"></p><div class="reihe"><button class="haupt">Öffnen</button></div></form>
     <p>Du verwaltest die App? Dann trage den GitHub-Schlüssel in den Einstellungen ein.</p>
   </section>
   <div id="suchTeil" role="search">
@@ -43,6 +46,15 @@
   <div class="hinweis"><p>Deine Playlists liegen nur auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Die App sichert sie nicht von selbst, das musst du ab und zu selbst machen.</p><p class="gesichert"></p><div class="reihe"><button type="button" id="zuSichern">Zur Sicherung</button></div></div><div id="lInhalt"></div></section>
 <section id="dEinst" class="tab" aria-labelledby="eTitel" hidden><form id="fEinst">
   <h2 id="eTitel">Einstellungen</h2>
+  <details class="gruppe" id="gInstall"><summary>App installieren</summary>
+    <p class="leise">Danach startest du KKH Aufnahmen über ein eigenes Symbol auf dem Startbildschirm, ohne Adressleiste.</p>
+    <div id="iAndroid"><h3>Android</h3>
+      <div class="reihe" id="iJetzt" hidden><button type="button" class="haupt" id="iLos">Jetzt installieren</button></div>
+      <ol><li>Öffne diese Seite in Chrome und tippe oben rechts auf das Menü ⋮.</li><li>Tippe auf „Zum Startbildschirm hinzufügen“ oder „App installieren“.</li><li>Bestätige mit „Installieren“.</li></ol>
+      <p class="leise">Dein Zugang und deine Playlists sind in der installierten App gleich da, wenn du denselben Browser benutzt.</p></div>
+    <div id="iIos"><h3>iPhone und iPad</h3>
+      <ol><li>Kopiere zuerst deinen Einladungslink, zum Beispiel aus WhatsApp.</li><li>Öffne diese Seite in Safari und tippe auf „Teilen“, das Quadrat mit dem Pfeil nach oben.</li><li>Tippe auf „Zum Home-Bildschirm“ und dann auf „Hinzufügen“.</li><li>Öffne die App über das neue Symbol. Fehlt dort der Zugang, füge den Einladungslink ein.</li></ol>
+      <p class="leise">Playlists aus Safari kommen nicht von selbst mit. Übertrage sie bei Bedarf über „Sicherung“.</p></div></details>
   <details class="gruppe" id="gOeffnen"><summary>Öffnen mit</summary>
     <label for="eOeffnen">YouTube-Links aus dem Menü ⋮ öffnen mit</label>
     <select id="eOeffnen"><option value="fragen">Jedes Mal fragen</option><option value="yt">YouTube-App</option><option value="brave">Brave</option></select>

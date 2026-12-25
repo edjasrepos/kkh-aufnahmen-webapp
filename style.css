@@ -84,4 +84,6 @@ nav svg { box-sizing: content-box; padding: 3px 18px; border-radius: 15px; width
 .klein #sBalken { display: none; }
 #dSperre #spApp { margin-bottom: 8px; font-size: 14px; letter-spacing: .04em; opacity: .4; } #dSperre.hell #spApp { opacity: .8; }
 #dEinst .gruppe { border-bottom: 1px solid var(--linie); } #dEinst .gruppe[open] { padding-bottom: 18px; } #dEinst .gruppe > summary { padding: 14px 0; font-size: 18px; } #version { margin-top: 20px; }
-#gStreamen ol { margin: 12px 0; padding-left: 24px; } #gStreamen li { margin-bottom: 10px; }
+#dEinst ol { margin: 12px 0; padding-left: 24px; } #dEinst li { margin-bottom: 10px; }
+#instZeile { display: flex; background: #1c5fa8; color: #fff; padding: env(safe-area-inset-top) max(4px, calc(50vw - 412px)) 0 max(16px, calc(50vw - 400px)); } #instZeile button { border: 0; padding: 0; } #instZu { flex: 1; justify-content: flex-start; text-decoration: underline; text-underline-offset: 3px; } #instWeg { width: 44px; font-size: 24px; } #fZugang { margin: 20px 0; }
+@media (max-height: 700px) { body:has(.klapp[open]) #instZeile { display: none; } } /* kleine Handys: Platz fürs Filterfenster */
