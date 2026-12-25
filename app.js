@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.40'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.41'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -16,7 +16,7 @@
   let vorschlaege = []; try { vorschlaege = K.sauberVorschlaege(JSON.parse(lies('vorschlaege') || '[]')); } catch (e) { /* leer lassen */ }
   // abgewählte Inhalte; Gemeinsamer Gesang ist anfangs ausgeblendet
   const OHNE = 'Gottesdienst ohne Kapitel', INHALTE = [...K.KATEGORIEN, OHNE]; // OHNE gibt es nur im Filter, nicht als Kategorie eines Eintrags
-  let aus = []; try { const x = JSON.parse(localStorage.getItem('kkh:filter')); if (Array.isArray(x)) aus = x.map(k => k === 'Kinder' ? 'Kinderchor' : k).filter(k => INHALTE.includes(k)); if (aus.length && !lies('filterOhne')) aus.push(OHNE); } catch (e) { /* Vorgabe */ }
+  let aus = []; try { const x = JSON.parse(localStorage.getItem('kkh:filter')); if (Array.isArray(x)) aus = x.map(k => ({ Kinder: 'Kinderchor', Gedicht: 'Gedichte/Anspiele' })[k] || k).filter(k => INHALTE.includes(k)); if (aus.length && !lies('filterOhne')) aus.push(OHNE); } catch (e) { /* Vorgabe */ }
   const melde = t => { $('meldung').textContent = t || ''; $('meldung').hidden = !t; };
 
   // ---------- Netz ----------
