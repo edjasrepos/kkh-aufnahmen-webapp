@@ -24,6 +24,12 @@ Bei YouTube wird nichts geändert. Videolinks, Titel und Tabellen gehören nie i
 Gewünscht, noch nicht gebaut und noch nicht freigegeben. Das Transkript kommt meist erst Stunden bis zwei Tage nach dem Gottesdienst.
 1. Neue Aufnahme erscheint wie bisher sofort mit den Kapiteln aus der Beschreibung.
 2. Sie kommt auf eine verschlossene Warteliste „wartet auf Transkript“.
-3. Ohne Laptop (Vorgabe): GitHub fragt täglich über die offizielle YouTube-Schnittstelle, ob Untertitel da sind (`captions.list`, `captions.download`), und legt sie verschlossen ins Daten-Repo. Dafür muss der Kanalinhaber einmal zustimmen; der jetzige Schlüssel reicht nicht. Ob automatische Untertitel darüber kommen, zuerst mit einem Video testen.
-4. Der Chat in der Cloud wertet den Text zu fester Zeit aus. Ohne Ton und Bild: Anfänge bleiben ungenauer, Unklares wird „unsicher“. Nach 3 Tagen ohne Transkript bleiben die Kapitel, wie sie sind.
+3. Ein Gerät zu Hause sieht täglich nach, ob das Transkript da ist, und wertet dann mit Ton und Bild nach diesem Plan aus. **Bis auf Weiteres der Laptop (bleibt an), später ein eigener kleiner Rechner** (geplant: Raspberry Pi), damit der Laptop aus sein kann.
+4. Nach 3 Tagen ohne Transkript: Ton messen.
 5. Prüfen, automatisch eintragen, geänderte Einträge auflisten. Von Hand geänderte oder bestätigte Einträge bleiben unverändert.
+
+### Kleiner Rechner statt Laptop
+- Bedarf: 64-Bit-Linux, mindestens 4 GB Arbeitsspeicher (besser 8), Google Chrome mit der Claude-Erweiterung, Claude Code.
+- Umzug: Ordner mit PLAN.md, ARBEITSWEISE.md, LIEDER.md, STAND.md und den Blockdateien kopieren, anmelden, mit einem schon ausgewerteten Gottesdienst testen und die Zeiten vergleichen. Erst danach den Laptop ablösen.
+- Offen: Läuft die Claude-Erweiterung in Chrome auf ARM, und reicht die Leistung für Tonmessung und Spracherkennung?
+- Ersatzweg ohne eigenes Gerät: offizielle YouTube-Schnittstelle mit Zustimmung des Kanalinhabers, dann nur Text ohne Ton und Bild.
