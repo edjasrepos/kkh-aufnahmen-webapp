@@ -14,7 +14,7 @@ const Spieler = (() => {
     $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1;
   }
   function starte(n) {
-    nr = n; dran = false; fertig = false; sprung = 0; spielt = false; $('sZeit').textContent = ''; const s = liste[nr];
+    nr = n; dran = false; fertig = false; sprung = 0; spielt = false; gesamt = 0; zieht = false; $('sZeit').textContent = ''; balken(0); const s = liste[nr];
     if (rahmen && !steht) { rahmen.remove(); rahmen = null; } // lädt noch und hört noch nicht zu
     if (!rahmen) {
       rahmen = document.createElement('iframe'); rahmen.title = 'YouTube-Player'; rahmen.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -42,7 +42,17 @@ const Spieler = (() => {
     if (dran && (zustand === 0 || (s.ende && zeit >= s.ende - (zustand === 2 ? 2 : 0.3)))) weiter();
   }
   const dauer = x => { x = Math.max(0, Math.floor(x)); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), z = String(x % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + z : m + ':' + z; };
-  function uhrzeit() { const s = liste[nr]; $('sZeit').textContent = dran ? dauer(zeit - s.t) + (s.ende ? ' / ' + dauer(s.ende - s.t) : '') : ''; }
+  // Fortschrittsbalken: Stelle im Lied, nicht im ganzen Video. gesamt: Videolänge laut Player, falls das Ende unbekannt ist
+  let gesamt = 0, zieht = false;
+  const laenge = () => { const s = liste[nr]; return Math.max(0, Math.floor((s.ende || gesamt) - s.t)); };
+  function balken(stelle) {
+    const b = $('sBalken'), l = laenge(), x = Math.min(Math.max(0, Math.floor(stelle)), l); b.disabled = !rahmen || !dran || !l; b.max = l || 1; b.value = x;
+    b.style.setProperty('--weit', (l ? x / l * 100 : 0) + '%'); b.setAttribute('aria-valuetext', dauer(x) + (l ? ' von ' + dauer(l) : ''));
+  }
+  const text = stelle => { const l = laenge(); $('sZeit').textContent = dauer(stelle) + (l ? ' / ' + dauer(l) : ''); };
+  function uhrzeit() { if (zieht) return; if (dran) text(zeit - liste[nr].t); else $('sZeit').textContent = ''; balken(dran ? zeit - liste[nr].t : 0); }
+  $('sBalken').oninput = () => { zieht = true; const x = +$('sBalken').value; text(x); balken(x); }; // beim Ziehen nur zeigen, erst beim Loslassen springen
+  $('sBalken').onchange = () => { const x = +$('sBalken').value; zieht = false; geheZu(liste[nr].t + x); };
   // Bleiben Zeitangaben aus, obwohl das Lied spielt, zählt die eigene Uhr weiter
   setInterval(() => { const s = liste[nr]; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && zeit + (Date.now() - gemeldet) / 1000 >= s.ende) weiter(); }, 500);
   let zeit;
@@ -56,14 +66,14 @@ const Spieler = (() => {
       if (++pannen < Math.min(3, liste.length)) weiter(); return; // bei mehreren Fehlern nicht endlos springen
     }
     if (d.event === 'onStateChange') return stand(typeof d.info === 'number' ? d.info : undefined);
-    if (d.info && typeof d.info === 'object') { stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
+    if (d.info && typeof d.info === 'object') { if (dran && d.info.duration > 0) gesamt = d.info.duration; stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
   });
   const umschalten = () => !rahmen ? spiele(basis, basis.indexOf(liste[nr]), melde) : fertig ? starte(nr) : befehl(laeuft ? 'pauseVideo' : 'playVideo'); // nach dem Ende: Lied von vorn
   const aktuell = () => rahmen ? { video: liste[nr].video, kid: liste[nr].kid, laeuft, fertig, liste: basis } : null;
   // Noch nichts gestartet: Lied nur anzeigen, YouTube wird erst beim Abspielen geladen
   function zeigeBereit(n) {
     nr = n; const s = liste[nr], b = document.createElement('img'); b.alt = ''; b.src = 'https://i.ytimg.com/vi/' + s.video + '/mqdefault.jpg'; b.onclick = umschalten;
-    $('sBild').replaceChildren(b); $('spieler').hidden = false; zeige(); $('sZeit').textContent = s.ende ? '0:00 / ' + dauer(s.ende - s.t) : '';
+    $('sBild').replaceChildren(b); $('spieler').hidden = false; zeige(); $('sZeit').textContent = s.ende ? '0:00 / ' + dauer(s.ende - s.t) : ''; balken(0);
   }
   function bereit(l) {
     if (rahmen) return; const gleich = l.length && liste.length && l[0].video === liste[0].video && l[0].kid === liste[0].kid && nr === 0;
@@ -79,8 +89,11 @@ const Spieler = (() => {
   const gehe = n => { if (n >= 0 && n < liste.length) (rahmen ? starte : zeigeBereit)(n); };
   $('sVor').onclick = () => gehe(nr - 1); $('sNach').onclick = () => gehe(nr + 1);
   function springe(um) { // bleibt innerhalb des Liedes
-    if (!rahmen || !dran) return; const s = liste[nr], da = zeit + (spielt ? Math.min(3, (Date.now() - gemeldet) / 1000) : 0);
-    zeit = Math.max(s.t, Math.min(da + um, s.ende ? Math.max(s.t, s.ende - 2) : Infinity)); gemeldet = Date.now(); sprung = gemeldet + 1500; befehl('seekTo', zeit, true); uhrzeit();
+    geheZu(zeit + (spielt ? Math.min(3, (Date.now() - gemeldet) / 1000) : 0) + um);
+  }
+  function geheZu(ziel) {
+    if (!rahmen || !dran) return; const s = liste[nr], e = s.ende || gesamt;
+    zeit = Math.max(s.t, Math.min(ziel, e ? Math.max(s.t, e - 2) : Infinity)); gemeldet = Date.now(); sprung = gemeldet + 1500; befehl('seekTo', zeit, true); uhrzeit();
   }
   $('sMinus').onclick = () => springe(-10); $('sPlus').onclick = () => springe(10);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
