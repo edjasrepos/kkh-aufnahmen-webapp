@@ -4,8 +4,7 @@
 body { margin: 0; background: var(--grund); color: var(--text); font: 17px/1.45 system-ui, sans-serif; overflow-x: clip; padding-bottom: calc(var(--unten, 70px) + 24px); }
 header { display: flex; gap: 8px; align-items: center; background: var(--kopf); color: #fff; padding: calc(12px + env(safe-area-inset-top)) max(16px, calc(50vw - 400px)) 12px; }
 /* Original-Logo der Klosterkirche, nur weiß gefärbt: nicht nachzeichnen oder vereinfachen */
-#logo { flex: none; width: auto; height: 84px; margin-right: 4px; }
-@media (max-height: 620px) { #logo { height: 60px; } body:has(#filter[open]) #logo, body:has(#zeit[open]) #logo { display: none; } } /* offener Filter braucht den Platz */
+#logo { flex: none; width: auto; height: 44px; margin: -9px 2px -9px 0; } /* ragt in den Innenabstand: macht die Kopfzeile nie höher */
 h1 { flex: 1 1 0; min-width: 0; margin: 0; font-size: 24px; line-height: 1.1; }
 h2 { font-size: 21px; line-height: 1.2; margin: 0 0 4px; } h3 { font-size: 17px; margin: 18px 0 4px; }
 main { max-width: 832px; margin: auto; padding: 0 16px; }
