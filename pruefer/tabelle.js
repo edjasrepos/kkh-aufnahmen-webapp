@@ -1,5 +1,6 @@
 // Läuft bei GitHub im Daten-Repo: trägt eine verschlossene Tabelle (tabellen/eingang.txt) in die Daten ein und räumt sie weg.
 // Inhalt: Tabelle wie in kern.js oder { zurueck: true } für den Stand vor der letzten Tabelle.
+// Mit offenAn (Adresse eines Umschlags) kommt in tabellen/offen.txt verschlossen zurück, welche Gottesdienste noch keine Kapitel haben: nur Kennung und Datum.
 // Die Ausgaben sind öffentlich: nur Anzahlen, nie Titel, Daten, Links, Video-IDs oder Schlüssel.
 'use strict';
 const K = require('../kern.js'), U = require('./umschlag.js');
@@ -22,18 +23,19 @@ const wieder = async f => { for (let n = 0; n < 5; n++) { if (await f()) return;
   await wieder(async () => { const s = await api('tabellen/schluessel.txt'); return s.text === adresse || lege('tabellen/schluessel.txt', adresse, s.sha); });
   const ein = await api('tabellen/eingang.txt'); if (ein.status === 404) return console.log('Schlüssel liegt bereit, keine Tabelle da.');
   let t; try { t = U.oeffne(ein.text, ZUGANGSCODE); } catch (e) { throw panne('Die Tabelle lässt sich nicht öffnen. Wurde der Zugangscode geändert? Dann muss sie neu verschlossen werden.'); }
-  const zurueck = t && t.zurueck === true, tab = zurueck ? null : K.liesTabelle(t); if (!zurueck && !tab) throw panne('Der Umschlag enthält keine Tabelle.');
-  let vorher, meldung;
+  const zurueck = t && t.zurueck === true, tab = zurueck ? null : K.liesTabelle(t); const offen = t && /^[\w-]{43}$/.test(t.offenAn) ? t.offenAn : ''; if (!zurueck && !tab && !offen) throw panne('Der Umschlag enthält keine Tabelle.');
+  let vorher = [], meldung = '', liste = [];
   if (zurueck) { const v = await api('tabellen/vorher.txt'); if (v.status === 404) throw panne('Es gibt keinen Stand zum Zurückholen.'); vorher = await K.entschluessle(v.text, ZUGANGSCODE); }
   await wieder(async () => {
     const s = await api('daten.txt'); if (s.status === 404) throw panne('Es sind keine Daten da.');
     let d; try { d = K.sauberDaten(await K.entschluessle(s.text, ZUGANGSCODE)); } catch (e) { throw panne('Der Zugangscode passt nicht. Bitte das Secret ZUGANGSCODE erneuern.'); }
     const alt = JSON.stringify(d);
     if (zurueck) { K.nimmZurueck(d, vorher); meldung = 'Zurückgenommen: ' + vorher.length + ' Gottesdienste.'; }
-    else { const e = K.wendeTabelleAn(d, tab); vorher = e.vorher; meldung = 'Eingetragen: ' + e.geaendert.length + ' Gottesdienste, nicht gefunden: ' + e.fehlt.length + '.'; if (!e.geaendert.length) return true; }
-    d = K.sauberDaten(d); return JSON.stringify(d) === alt || lege('daten.txt', await K.verschluessle(d, ZUGANGSCODE), s.sha); // false: die App hat gleichzeitig gespeichert
+    else if (tab) { const e = K.wendeTabelleAn(d, tab); vorher = e.vorher; meldung = 'Eingetragen: ' + e.geaendert.length + ' Gottesdienste, nicht gefunden: ' + e.fehlt.length + '.'; }
+    d = K.sauberDaten(d); liste = d.ohne.map(v => [v.id, v.datum]); return JSON.stringify(d) === alt || lege('daten.txt', await K.verschluessle(d, ZUGANGSCODE), s.sha); // false: die App hat gleichzeitig gespeichert
   });
   if (!zurueck && vorher.length) { const text = await K.verschluessle(vorher, ZUGANGSCODE); await wieder(async () => lege('tabellen/vorher.txt', text, (await api('tabellen/vorher.txt')).sha)); }
   await wieder(async () => { const x = await api('tabellen/eingang.txt'); return x.status === 404 || x.sha !== ein.sha || (await api('tabellen/eingang.txt', 'DELETE', { sha: x.sha })).status === 200; }); // eine neuere Tabelle bleibt liegen
-  console.log(meldung);
+  if (offen) { const text = U.verschliesse(liste, offen); await wieder(async () => lege('tabellen/offen.txt', text, (await api('tabellen/offen.txt')).sha)); meldung += ' Offene Gottesdienste: ' + liste.length + '.'; }
+  console.log(meldung.trim());
 })().catch(e => { console.log('::error::' + (e.eigen ? e.message : 'Unerwarteter Fehler.')); process.exit(1); });

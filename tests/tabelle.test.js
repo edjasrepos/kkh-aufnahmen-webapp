@@ -27,5 +27,8 @@ test('Tabelle wird eingetragen, weggeräumt und lässt sich zurücknehmen; gleic
     h.lege('tabellen/eingang.txt', U.verschliesse(tab('CCCCCCCCCCC'), an)); r = await h.lauf(); a.match(r.aus, /Eingetragen: 0 Gottesdienste, nicht gefunden: 1/);
     const vor = h.f.get('daten.txt').t; h.lege('tabellen/eingang.txt', U.verschliesse(tab(), U.adresse(K.neuerCode()))); r = await h.lauf(); a.equal(r.ende, 1); a.match(r.aus, /lässt sich nicht öffnen/); a.equal(h.f.get('daten.txt').t, vor);
     r = await h.lauf({ ZUGANGSCODE: '' }); a.equal(r.ende, 1);
+    // offene Gottesdienste verschlossen zurückgeben, auch zusammen mit einer Tabelle
+    const mein = K.neuerCode(), frage = async x => { h.lege('tabellen/eingang.txt', U.verschliesse({ ...x, offenAn: U.adresse(mein) }, an)); const r = await h.lauf(); a.equal(r.ende, 0, r.aus); return [r.aus.trim(), U.oeffne(h.f.get('tabellen/offen.txt').t, mein)]; };
+    const stand = h.f.get('daten.txt').t; a.deepEqual(await frage({}), ['Offene Gottesdienste: 2.', d.ohne.map(v => [v.id, v.datum])]); a.equal(h.f.get('daten.txt').t, stand); a.deepEqual((await frage(tab()))[1], [['BBBBBBBBBBB', '2026-12-13']]);
   } finally { h.zu(); }
 });
