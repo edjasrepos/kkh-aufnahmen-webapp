@@ -120,6 +120,8 @@
     // von/bis: wo es wirklich losgeht und aufhört; nur vorhanden, wenn markiert
     if (Number.isInteger(k.von) && k.von > k.t && k.von <= 359999) r.von = k.von;
     if (Number.isInteger(k.bis) && k.bis > (r.von || k.t) && k.bis <= 359999) r.bis = k.bis;
+    // auto: aus einer Tabelle; unsicher: dort nicht klar erkennbar; hand: Zeit von Hand gesetzt, eine Tabelle ändert sie nicht mehr
+    for (const f of ['auto', 'unsicher', 'hand']) if (k[f] === true) r[f] = true;
     return r;
   }
   function sauberVideo(v) {
@@ -162,7 +164,7 @@
       const b = paar.get(n);
       if (!b) {
         let id = 'k' + n.t; while (belegt.has(id)) id += 'a'; belegt.add(id); const k = { ...n, id }; stand.push(k);
-        if (v.kapitel.some(x => eigenesT(x) && Math.abs(x.t - n.t) <= 15)) continue; // steht schon von Hand da
+        if (v.kapitel.some(x => eigenesT(x) && Math.abs(x.t - n.t) <= (x.auto ? 60 : 15))) continue; // steht schon von Hand da
         if (alt) frage('neu', k); else v.kapitel.push(k); continue;
       }
       stand.push({ ...n, id: b.id });
@@ -196,6 +198,39 @@
     }
     return erg;
   }
+  // ---------- Tabelle mit Einträgen einlesen (YouTube bleibt unverändert) ----------
+  // { kkhTabelle: 1, gottesdienste: [{ datum, id?, kapitel: [{ von: '0:25', bis: '4:43', kat, art?, titel, unsicher? }] }] }
+  // Vorhandene Einträge behalten Kennung, Titel und Inhalt und bekommen nur Beginn und Ende; frühere Tabelleneinträge werden ersetzt.
+  function liesTabelle(t) {
+    if (!t || t.kkhTabelle !== 1 || !Array.isArray(t.gottesdienste)) return null;
+    const l = t.gottesdienste.slice(0, 1000).map(g => g && Array.isArray(g.kapitel) ? { id: ID.test(g.id) ? g.id : '', datum: text(g.datum, 10), kapitel: g.kapitel.slice(0, 200).map(z => {
+      if (!z || !KATEGORIEN.includes(z.kat)) return null;
+      const t = sekunden(text(z.von, 9)), bis = sekunden(text(z.bis, 9)); if (t === null) return null;
+      return sauberKapitel({ id: 'a' + t, t, ...(bis !== null && { bis }), kat: z.kat, art: text(z.art, 100) || z.kat, titel: z.titel, notiz: z.notiz, auto: true, unsicher: z.unsicher === true });
+    }).filter(Boolean).sort((a, b) => a.t - b.t) } : null).filter(g => g && g.kapitel.length);
+    return l.length ? l : null;
+  }
+  function wendeTabelleAn(d, tabelle) {
+    const erg = { geaendert: [], fehlt: [], vorher: [] };
+    for (const g of tabelle) {
+      const da = [...d.videos, ...d.ohne].filter(v => g.id ? v.id === g.id : v.datum === g.datum); if (da.length !== 1) { erg.fehlt.push(g.datum || g.id); continue; }
+      let v = da[0]; erg.vorher.push(structuredClone(v));
+      if (d.ohne.includes(v)) { d.ohne = d.ohne.filter(x => x !== v); v = { ...v, dauer: 0, kapitel: [], yt: [] }; d.videos.push(v); }
+      const alt = v.kapitel.filter(k => k.auto), fest = v.kapitel.filter(k => !k.auto), frei = new Set(fest), paar = new Map(), worte = k => woerter(k.titel).join(' ');
+      const suche = passt => { for (const z of g.kapitel) { if (paar.has(z)) continue; const k = [...frei].filter(k => passt(z, k)).sort((x, y) => Math.abs(x.t - z.t) - Math.abs(y.t - z.t))[0]; if (k) { paar.set(z, k); frei.delete(k); } } };
+      suche((z, k) => z.kat === k.kat && z.titel && worte(z) === worte(k) && Math.abs(z.t - k.t) <= 300); suche((z, k) => z.kat === k.kat && Math.abs(z.t - k.t) <= 120); suche((z, k) => Math.abs(z.t - k.t) <= 20);
+      const belegt = new Set(fest.map(k => k.id)); v.kapitel = fest;
+      for (const z of g.kapitel) {
+        const k = paar.get(z);
+        if (k) { if (!k.hand) { k.t = z.t; delete k.von; delete k.bis; if (z.bis) k.bis = z.bis; } if (!k.titel && z.titel) { k.titel = z.titel; if (z.unsicher) k.unsicher = true; } continue; }
+        const a = alt.find(x => x.kat === z.kat && Math.abs(x.t - z.t) <= 60 && !belegt.has(x.id)); let id = a ? a.id : z.id; while (belegt.has(id)) id += 'a'; belegt.add(id); v.kapitel.push({ ...z, id }); // gleiche Kennung: Playlists bleiben heil
+      }
+      v.kapitel.sort((a, b) => a.t - b.t); erg.geaendert.push(v.datum);
+    }
+    return erg;
+  }
+  // Stand vor der Tabelle zurückholen
+  function nimmZurueck(d, vorher) { for (const v of vorher) { d.videos = d.videos.filter(x => x.id !== v.id); d.ohne = d.ohne.filter(x => x.id !== v.id); (Array.isArray(v.kapitel) ? d.videos : d.ohne).push(v); } return d; }
   const SCHNELL = 2.5 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
   const tagHier = s => new Date(s * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   // auch nach dem Fund bis zum Ende der Frist: die Kapitel werden oft nach und nach eingetragen
@@ -279,6 +314,6 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, wartetNoch, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { liesTabelle, wendeTabelleAn, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, wartetNoch, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);

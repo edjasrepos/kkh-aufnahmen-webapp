@@ -105,3 +105,20 @@ test('Liederbuch-Nummern sind Gemeinsamer Gesang; heutiger Stand wird bereinigt'
   a.deepEqual(f('2:00 95\n5:00 Chorlied: Alpha'), [[120, G, '95', G], [300, 'Chorlied', 'Alpha', 'Chorlied']]);
   a.deepEqual(d.videos[0].kapitel.map(k => K.sauberKapitel(k).kat), d.videos[0].kapitel.map(k => k.kat));
 });
+
+test('Tabelle: Vorhandenes behält Titel und Kennung, Neues kommt dazu, von Hand gesetzte Zeiten bleiben', () => {
+  const zeile = (von, bis, kat, titel, unsicher) => ({ von, bis, kat, titel, unsicher }), tab = (...kapitel) => K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ datum: '2026-12-25', kapitel }] });
+  const v = { id: 'AAAAAAAAAAA', titel: 'G', datum: '2026-12-25', dauer: 7000, kapitel: K.kapitelAus('0:00 Begrüßung\n14:01 Chorlied: Alpha\n23:15 Predigt 1: Lukas 2\n48:51 GB 95') }; v.yt = v.kapitel.map(k => [k.id, k.t, k.art, k.titel]);
+  let d = K.sauberDaten({ videos: [v], ohne: [{ id: 'BBBBBBBBBBB', titel: 'O', datum: '2023-03-23' }] });
+  const eins = tab(zeile('0:40', '2:00', 'Begrüßung/Einleitung', ''), zeile('5:00', '8:00', 'Gruppenlied', 'Neu', true), zeile('14:20', '18:00', 'Chorlied', 'Falsch gehört'), zeile('23:30', '47:00', 'Predigt', 'Lukas 2'));
+  let e = K.wendeTabelleAn(d, eins); d = K.sauberDaten(d); let k = d.videos[0].kapitel;
+  a.deepEqual(e.geaendert, ['2026-12-25']); a.deepEqual(k.map(x => [x.id, x.t, x.bis, x.titel]), [['k0', 40, 120, ''], ['a300', 300, 480, 'Neu'], ['k841', 860, 1080, 'Alpha'], ['k1395', 1410, 2820, 'Lukas 2'], ['k2931', 2931, undefined, 'GB 95']]); a.deepEqual(k.map(x => !!x.unsicher), [false, true, false, false, false]);
+  // noch einmal: nichts doppelt, gleiche Kennung; Handzeit bleibt; YouTube unverändert ändert nichts
+  k[2].t = 850; k[2].hand = true; K.wendeTabelleAn(d, tab(zeile('5:10', '8:00', 'Gruppenlied', 'Neu'), zeile('14:20', '18:00', 'Chorlied', 'Alpha'))); d = K.sauberDaten(d); k = d.videos[0].kapitel;
+  a.deepEqual(k.map(x => [x.id, x.t]), [['k0', 40], ['a300', 310], ['k841', 850], ['k1395', 1410], ['k2931', 2931]]);
+  const vor = JSON.stringify(k); K.wendeAn(d, [{ ...v, kapitel: K.kapitelAus('0:00 Begrüßung\n14:01 Chorlied: Alpha\n23:15 Predigt 1: Lukas 2\n48:51 GB 95') }], 1); a.equal(JSON.stringify(d.videos[0].kapitel), vor);
+  // Gottesdienst ohne Kapitel, unbekanntes Datum, zurücknehmen
+  e = K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ datum: '2023-03-23', kapitel: [zeile('0:25', '4:43', 'Gemeinsamer Gesang', 'X')] }, { datum: '1999-01-01', kapitel: [zeile('0:25', '4:43', 'Predigt', 'X')] }] })); d = K.sauberDaten(d);
+  a.equal(d.ohne.length, 0); a.equal(d.videos.length, 2); a.deepEqual(e.fehlt, ['1999-01-01']); d = K.sauberDaten(K.nimmZurueck(d, e.vorher)); a.equal(d.ohne.length, 1); a.equal(d.videos.length, 1);
+  a.equal(K.liesTabelle({}), null); a.equal(tab(zeile('0:10', '', 'Quatsch', 'X')), null);
+});

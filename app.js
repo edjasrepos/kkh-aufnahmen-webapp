@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.61'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.62'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -229,26 +229,27 @@
     for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = x; l.children[2].textContent = zahl[x] || 0; l.hidden = !zahl[x]; }
     const da = INHALTE.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)).length; // leere Gruppen nicht zeigen
     $('fText').textContent = an < da.length ? 'Inhalte: ' + an + ' von ' + da.length : 'Inhalte: alle';
-    let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked);
+    $('lUnsicher').hidden = !daten.videos.some(v => v.kapitel.some(k => k.unsicher)); const nurUnsicher = () => !$('lUnsicher').hidden && $('unsicher').checked;
+    let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
     const bloecke = sichtbare().filter(v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis))).map(v => {
-      const alle = sicht(v), l = alle.filter(k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && K.passt($('q').value, v, k));
-      if (!l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
+      const alle = sicht(v), l = alle.filter(k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k));
+      if (!l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
       n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k)) gefunden.push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
-        const i = alle.findIndex(x => x.id === k.id), ende = alle[i + 1] ? alle[i + 1].t : v.dauer, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', K.zeit(k.t));
+        const i = alle.findIndex(x => x.id === k.id), ende = stueck(v, k, alle).ende, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', K.zeit(k.t));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
         d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
         const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > k.t ? 'bis ' + K.zeit(ende) : '', k.notiz].filter(Boolean).join(', ');
-        if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu'));
+        if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu')); if (k.unsicher) d.append(el('span', 'unsicher', 'unsicher'));
         a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe');
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
         const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, k.von || k.t);
         if (K.istMusik(k)) kn.append(plus(name, () => oeffneMerken(v, k)));
-        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(k.t), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], [extern]]));
+        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(k.t), () => [K.istMusik(k) && ['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern]]));
         li.append(a, kn); return li;
       };
       // Mehrmals Gemeinsamer Gesang direkt nacheinander: eine Zeile zum Aufklappen, Play spielt alle der Reihe nach
@@ -273,9 +274,9 @@
   // ---------- Eintrag ändern oder vorschlagen ----------
   $('iKat').append(new Option('Automatisch nach Bezeichnung', ''), ...K.KATEGORIEN.map(x => new Option(x)));
   function oeffneKapitel(v, k) {
-    offen = { von: k && k.von, bis: k && k.bis, video: v.id, id: k ? k.id : 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), neu: !k };
+    offen = { von: k && k.von, bis: k && k.bis, t: k ? k.t : undefined, fest: !!k && !!(k.hand || k.auto), video: v.id, id: k ? k.id : 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), neu: !k };
     $('kTitel').textContent = k ? 'Eintrag ändern' : 'Eintrag ergänzen'; $('kVideo').textContent = tag(v.datum);
-    $('iTitel').value = k ? k.titel : ''; $('iArt').value = k ? k.art : ''; $('iZeit').value = k ? K.zeit(k.t) : ''; $('iNotiz').value = k ? k.notiz : ''; $('iWorte').value = ''; websuche();
+    $('iTitel').value = k ? k.titel : ''; $('iArt').value = k ? k.art : ''; $('iZeit').value = k ? K.zeit(k.t) : ''; $('iBis').value = k && k.bis ? K.zeit(k.bis) : ''; $('iNotiz').value = k ? k.notiz : ''; $('iWorte').value = ''; websuche();
     $('iKat').value = k ? k.kat : ''; katFolgt = !!k && k.kat === autoKat();
     $('bekannt').replaceChildren(...[...new Set(daten.videos.flatMap(x => x.kapitel).filter(x => x.titel && K.istMusik(x)).map(x => x.titel))].sort().map(x => new Option(x)));
     $('finden').open = !!k && K.titelFehlt(k); $('kFehler').textContent = '';
@@ -295,12 +296,23 @@
   $('fKapitel').onsubmit = e => { e.preventDefault(); mach('kSpeichern', 'kFehler', async () => {
     const t = K.sekunden($('iZeit').value.trim()), art = $('iArt').value.trim(), titel = $('iTitel').value.trim();
     if (t === null) throw fehler('Bitte den Beginn als 7:30 oder 1:33:12 eintragen.');
+    const ende = $('iBis').value.trim(), bis = ende ? K.sekunden(ende) : undefined; if (ende && (bis === null || bis <= t)) throw fehler('Das Ende muss eine Zeit nach dem Beginn sein, z. B. 11:20.');
     if (!art && !titel) throw fehler('Bitte einen Titel oder eine Bezeichnung eintragen.');
-    const s = K.sauberVorschlaege([{ video: offen.video, kapitel: { id: offen.id, t, art, titel, kat: $('iKat').value || K.kategorie(art), notiz: $('iNotiz').value, von: offen.von, bis: offen.bis } }]);
+    const s = K.sauberVorschlaege([{ video: offen.video, kapitel: { id: offen.id, t, art, titel, kat: $('iKat').value || K.kategorie(art), notiz: $('iNotiz').value, von: offen.von, bis, hand: offen.fest || (!offen.neu && (t !== offen.t || bis !== offen.bis)) } }]);
     if (verwaltet()) await speichere(setzeKapitel(s));
     else { vorschlaege = vorschlaege.filter(x => x.video !== offen.video || x.kapitel.id !== offen.id).concat(s); merke(); zeichne(); }
     $('dKapitel').close();
   }); };
+  async function bestaetige(v, k) { try { await speichere(d => { const x = (d.videos.find(x => x.id === v.id) || { kapitel: [] }).kapitel.find(x => x.id === k.id); if (x) { delete x.unsicher; delete x.auto; } return d; }); melde('Bestätigt.'); } catch (e) { melde(e.message); } }
+  // ---------- Tabelle einlesen ----------
+  { const sage = t => { $('tMeldung').textContent = t; }, knopf = () => { $('tZurueck').hidden = !lies('vorTabelle'); }, tage = l => l.map(x => mitFest(kurz(x))).join('; '); knopf();
+    const tu = async f => { if (beschaeftigt) return; beschaeftigt = true; sage('Wird gespeichert …'); try { await f(); } catch (e) { sage(e.message); } finally { beschaeftigt = false; knopf(); } };
+    $('tEinlesen').onclick = () => $('tDatei').click();
+    $('tDatei').onchange = async () => { const f = $('tDatei').files[0]; if (!f) return; let t = null; try { if (f.size < 2e7) t = K.liesTabelle(JSON.parse(await f.text())); } catch (e) { /* unten gemeldet */ } $('tDatei').value = '';
+      if (!t) return sage('Diese Datei ist keine Tabelle für die App.');
+      tu(async () => { let erg; const probe = K.wendeTabelleAn(structuredClone(daten), t); if (!probe.geaendert.length) return sage('Kein passender Gottesdienst gefunden: ' + tage(probe.fehlt));
+        await speichere(d => { erg = K.wendeTabelleAn(d, t); return d; }); schreib('vorTabelle', JSON.stringify(erg.vorher)); sage('Eingetragen: ' + tage(erg.geaendert) + (erg.fehlt.length ? '. Nicht gefunden: ' + tage(erg.fehlt) : '') + '.'); }); };
+    $('tZurueck').onclick = () => { let l; try { l = JSON.parse(lies('vorTabelle')); } catch (e) { return; } if (!confirm('Den Stand vor der letzten Tabelle für ' + l.length + (l.length === 1 ? ' Gottesdienst' : ' Gottesdienste') + ' zurückholen? Spätere Änderungen daran gehen verloren.')) return; tu(async () => { await speichere(d => K.nimmZurueck(d, l)); schreib('vorTabelle', ''); sage('Zurückgenommen.'); }); }; }
   $('kLoeschen').onclick = () => { if (confirm('Diesen Eintrag für alle löschen?')) mach('kLoeschen', 'kFehler', async () => { await speichere(d => { const v = d.videos.find(x => x.id === offen.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== offen.id); return d; }); $('dKapitel').close(); }); };
   async function entferne(v) { if (!confirm('Aufnahme vom ' + tag(v.datum) + ' für alle entfernen? Auch deine Ergänzungen gehen verloren.')) return; try { await speichere(d => { d.videos = d.videos.filter(x => x.id !== v.id); d.ohne = d.ohne.filter(x => x.id !== v.id); return d; }); melde('Aufnahme entfernt.'); } catch (e) { melde(e.message); } }
 
@@ -413,7 +425,7 @@
   function zeigeEinst() {
     $('eOeffnen').value = ziel[lies('oeffnen')] ? lies('oeffnen') : 'fragen'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
-    $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
+    $('gTabelle').hidden = $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
     $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt');
   }
   function zeigeTab(id) {
@@ -554,7 +566,7 @@
   new ResizeObserver(() => { document.body.style.setProperty('--unten', $('unten').offsetHeight + 'px'); passeFilter(); }).observe($('unten'));
   addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu) await lade(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
-  $('q').oninput = $('fehlt').onchange = () => { zeigen = SEITE; zeichne(); };
+  $('q').oninput = $('fehlt').onchange = $('unsicher').onchange = () => { zeigen = SEITE; zeichne(); };
   // eine Auswahl oder ein Datum anfassen wählt die passende Zeile gleich mit
   $('zeit').addEventListener('change', e => { const art = e.target.dataset.art; if (art) document.querySelector('[name=zArt][value=' + art + ']').checked = true; zeigen = SEITE; zeichne(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !beschaeftigt && !document.querySelector('dialog[open]')) lade(); });

@@ -37,7 +37,7 @@
       <div class="zeile"><label class="haken"><input type="radio" name="zArt" value="monat"> Monat</label><select id="zMonat" data-art="monat" aria-label="Monat"></select></div>
       <div class="zeile"><label class="haken"><input type="radio" name="zArt" value="tag"> Tag</label><select id="zTag" data-art="tag" aria-label="Tag"></select></div>
       <label class="haken"><input type="radio" name="zArt" value="raum"> Zeitraum</label>
-      <div class="zeile"><label for="zVon">von</label><input type="date" id="zVon" data-art="raum"></div><div class="zeile"><label for="zBis">bis</label><input type="date" id="zBis" data-art="raum"></div></div></details><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label></div>
+      <div class="zeile"><label for="zVon">von</label><input type="date" id="zVon" data-art="raum"></div><div class="zeile"><label for="zBis">bis</label><input type="date" id="zBis" data-art="raum"></div></div></details><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label><label class="haken" id="lUnsicher" hidden><input type="checkbox" id="unsicher"> Unsicher</label></div>
     <div id="treffer" class="reihe"><span id="tKnoepfe"></span><span id="anzahl"></span></div>
   </div>
   <div id="videos"></div>
@@ -81,6 +81,10 @@
     <div class="reihe"><button type="button" id="kopieren">Einladungslink kopieren</button></div>
     <p class="leise">Soll ein alter Link nicht mehr gelten, ändere den Zugangscode. Danach brauchen alle einen neuen Link.</p>
     <div class="reihe"><button type="button" id="neuerCode" class="gefahr">Zugangscode ändern</button></div></details>
+  <details class="gruppe" id="gTabelle" hidden><summary>Tabelle einlesen</summary>
+    <p class="leise">Trägt Einträge mit Beginn und Ende aus einer Datei für alle ein. Bei YouTube ändert sich nichts. Vorhandene Titel und von dir geänderte Zeiten bleiben.</p>
+    <div class="reihe"><button type="button" id="tEinlesen">Datei auswählen</button><button type="button" id="tZurueck" class="gefahr" hidden>Letzte Tabelle zurücknehmen</button></div><input type="file" id="tDatei" accept=".json,.txt,application/json,text/plain" hidden aria-label="Tabelle">
+    <p id="tMeldung" role="status"></p></details>
   <details class="gruppe" id="pruefen" hidden><summary>Schreibfehler finden</summary>
     <p class="leise">Kopiert eine Liste aller Bezeichnungen und auffälligen Titel. So findest du Tippfehler und falsch einsortierte Einträge. In der App ändert sich dadurch nichts.</p>
     <div class="reihe"><button type="button" id="pKopieren">Liste kopieren</button></div><textarea id="pText" rows="8" readonly hidden aria-label="Liste zum Prüfen"></textarea></details>
@@ -100,6 +104,7 @@
   <details id="finden"><summary>Titel finden</summary><label for="iWorte">Ein paar gehörte Worte</label><input id="iWorte" maxlength="200" autocomplete="off"><a id="websuche" class="knopf" target="_blank" rel="noopener">Im Web suchen</a></details>
   <label for="iArt">Bezeichnung (z. B. Chorlied, Predigt 1)</label><input id="iArt" maxlength="100" autocomplete="off">
   <label for="iZeit">Beginn (z. B. 7:30 oder 1:33:12)</label><input id="iZeit" maxlength="9" autocomplete="off">
+  <label for="iBis">Ende (leer: bis zum nächsten Eintrag)</label><input id="iBis" maxlength="9" autocomplete="off">
   <label for="iKat">Inhalt</label><select id="iKat"></select>
   <label for="iNotiz">Notiz</label><input id="iNotiz" maxlength="500" autocomplete="off">
   <p class="fehler" id="kFehler" role="alert"></p>

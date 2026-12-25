@@ -26,6 +26,7 @@ input[type=checkbox] { width: 22px; height: 22px; min-height: 0; margin: 0; acce
 .kapitel .eintrag { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 10px; padding: 12px 0; align-items: start; justify-content: stretch; } .kapitel .eintrag, .lied { border: 0; border-radius: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; line-height: 1.45; text-align: left; } .lied { padding: 4px 0; }
 .kapitel time { color: var(--link); font-weight: 600; font-variant-numeric: tabular-nums; }
 .kapitel strong { display: block; overflow-wrap: anywhere; }
+.unsicher { display: inline-block; margin-left: 6px; padding: 0 7px; border: 1px solid currentColor; border-radius: 9px; font-size: .8rem; color: var(--link); }
 .neu { color: var(--link); font-weight: 600; }
 .mehr { margin-top: 8px; }
 dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: 14px; background: var(--grund); color: var(--text); padding: 20px; } dialog::backdrop { background: #1a0509b8; }
