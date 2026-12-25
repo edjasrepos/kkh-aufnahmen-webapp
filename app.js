@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.59'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.60'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -518,8 +518,8 @@
   // ---------- Im Auto ----------
   // Derselbe Player, nur bildschirmfüllend mit großen Knöpfen. Das Video bleibt dabei an seinem Platz im Dokument, sonst würde es neu laden.
   { const s = $('spieler'), an = () => document.body.classList.contains('auto');
-    const setze = ja => { document.body.classList.toggle('auto', ja); s.classList.toggle('auto', ja); s.classList.toggle('klein', !ja && lies('klein') === '1'); };
-    $('sAuto').onclick = async () => { if (an()) return; history.pushState({ auto: 1 }, ''); setze(true); $('aZu').focus({ preventScroll: true }); try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { /* geht auch ohne Vollbild */ } };
+    const setze = ja => { document.body.classList.toggle('auto', ja); s.classList.toggle('auto', ja); $('sAuto').setAttribute('aria-pressed', ja); s.classList.toggle('klein', !ja && lies('klein') === '1'); };
+    $('sAuto').onclick = async () => { if (an()) return history.back(); history.pushState({ auto: 1 }, ''); setze(true); try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { /* geht auch ohne Vollbild */ } };
     $('aZu').onclick = () => history.back(); // „Zurück“ am Handy schließt ebenso, statt die App zu verlassen
     addEventListener('popstate', () => { if (!an()) return; setze(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }); }
   // ---------- Tippschutz ----------
