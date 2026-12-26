@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.82'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.83'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -611,6 +611,12 @@
   // eine Auswahl oder ein Datum anfassen wählt die passende Zeile gleich mit
   $('zeit').addEventListener('change', e => { const art = e.target.dataset.art; if (art) document.querySelector('[name=zArt][value=' + art + ']').checked = true; gesucht = ''; zeigen = SEITE; zeichne(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !beschaeftigt && !document.querySelector('dialog[open]')) lade(); });
+  // Von Hand neu geladen: alles wieder anzeigen. Hat das Handy die App nur aus dem Speicher geworfen, bleiben die Filter. Der Player bleibt immer.
+  const neuGeladen = () => { const n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload' && !document.wasDiscarded; };
+  if (neuGeladen()) {
+    const leere = () => { for (const id of ['q', 'zVon', 'zBis']) $(id).value = ''; $('fehlt').checked = $('unsicher').checked = false; document.querySelector('[name=zArt][value=""]').checked = true; };
+    leere(); aus = []; schreib('filter', '[]'); schreib('filterOhne', '1'); addEventListener('DOMContentLoaded', () => { leere(); if (daten.videos.length) zeichne(); }); // der Browser trägt alte Eingaben sonst wieder ein
+  }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   (async () => { await anker(); await lade(); zeigeEingang(); })();
 })();
