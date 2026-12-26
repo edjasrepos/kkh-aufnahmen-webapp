@@ -148,3 +148,9 @@ test('Tabelle: Predigtkapitel ohne Titel bleibt nicht übrig und wird nicht zum 
   const t = K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-10-04', kapitel: [['36:26', '59:10', 'Predigt', 'Lukas 12, 16-21'], ['1:19:47', '1:20:32', 'Berichte/Beiträge', 'Grüße'], ['1:24:34', '1:37:53', 'Predigt', 'Lukas 12, 16-21'], ['1:54:43', '2:09:24', 'Predigt', 'Galater 6, 7-9']].map(([von, bis, kat, titel]) => ({ von, bis, kat, titel })) }] });
   K.wendeTabelleAn(d, t); a.deepEqual(d.videos[0].kapitel.map(k => [k.kat, k.titel, k.t]), t[0].kapitel.map(k => [k.kat, k.titel, k.t]));
 });
+test('Tabelle: altes Kapitel ohne Titel mitten in einem Lied entfällt, wenn die Tabelle die Art genauer nennt', () => {
+  const lauf = kapitel => { const d = K.sauberDaten({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-07-12', dauer: 7000, kapitel: K.kapitelAus('1:22:50 Abendmahl') }], ohne: [] }); K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-07-12', kapitel }] })); return d.videos[0].kapitel.map(k => [k.t, k.kat]); };
+  const lied = { von: '1:22:03', bis: '1:26:33', kat: 'Gemeinsamer Gesang', titel: 'GB 344' };
+  a.deepEqual(lauf([{ von: '1:14:13', bis: '1:15:17', kat: 'Abendmahl/Taufe/Segnung', titel: 'Einsetzungsworte' }, lied]), [[4453, 'Abendmahl/Taufe/Segnung'], [4923, 'Gemeinsamer Gesang']]);
+  a.equal(lauf([lied]).length, 2, 'ohne Ersatz bleibt es stehen');
+});
