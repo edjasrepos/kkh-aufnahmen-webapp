@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.77'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.78'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -191,6 +191,23 @@
     const b = el('button', null, 'punkte'); b.type = 'button'; b.setAttribute('aria-label', 'Mehr: ' + titel); b.append(symbol('M12 3.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 16.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4'));
     b.onclick = () => zeigeMenue(titel, info, eintraege()); return b;
   }
+  const aktionen = (v, k, alle, extern) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern], ['Teilen', () => teileStueck(stueck(v, k, alle))]];
+  // Drei Punkte im großen Player: dasselbe Menü wie in der Liste und der Weg zum Gottesdienst
+  { const b = punkte('', '', () => []); b.id = 'sMehr'; b.title = 'Mehr'; b.setAttribute('aria-label', 'Mehr zum Eintrag im Player'); $('sText').after(b);
+    b.onclick = () => {
+      const s = Spieler.gezeigt(); if (!s) return; const v = daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid), extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, s.video, s.t);
+      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(', '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle, extern) : [[extern], ['Teilen', () => teileStueck(s)]])]);
+    }; }
+  let gesucht = ''; // dieser Gottesdienst steht vollständig in der Liste, auch wenn Suche oder Filter ihn sonst ausblenden
+  function zeigeGottesdienst(s) {
+    gesucht = s.video; const i = sichtbare().findIndex(v => v.id === s.video); zeigen = Math.max(zeigen, Math.ceil((i + 1) / SEITE) * SEITE);
+    zeigeTab('liste'); zeichne(); const p = [...document.querySelectorAll('#videos .kapitel > .knoepfe > .spielknopf')], b = document.querySelector('[data-gottesdienst="' + s.video + '"]'); if (!b) return;
+    let li = (p.find(x => x.dataset.video === s.video && x.dataset.kid === s.kid) || {}).parentElement; li = li && li.parentElement;
+    if (li && li.hidden) { let g = li; while (g && !g.classList.contains('gruppenzeile')) g = g.previousElementSibling; if (g) g.querySelector('.eintrag').click(); }
+    b.scrollIntoView({ block: 'start' }); if (!li) return;
+    const oben = $('qFeld').getBoundingClientRect().bottom, unten = $('unten').getBoundingClientRect().top, r = li.getBoundingClientRect(); if (r.bottom > unten) scrollBy(0, (r.top + r.bottom) / 2 - (oben + unten) / 2);
+    li.classList.add('hier'); setTimeout(() => li.classList.remove('hier'), 4000);
+  }
   function plus(name, tun) { const b = el('button', null, 'plus'); b.type = 'button'; b.title = 'Zur Playlist'; b.setAttribute('aria-label', 'Zur Playlist: ' + name); b.append(symbol('M12 5v14M5 12h14')); b.onclick = tun; return b; }
   function zeigeMenue(titel, info, eintraege) {
       $('meTitel').textContent = titel; $('meInfo').textContent = info;
@@ -246,11 +263,12 @@
     $('fText').textContent = an < da.length ? 'Inhalte: ' + an + ' von ' + da.length : 'Inhalte: alle';
     $('lUnsicher').hidden = !daten.videos.some(v => v.kapitel.some(k => k.unsicher)); const nurUnsicher = () => !$('lUnsicher').hidden && $('unsicher').checked;
     let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
-    const bloecke = sichtbare().filter(v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis))).map(v => {
-      const alle = sicht(v), l = alle.filter(k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k));
-      if (!l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
-      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k)) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
-      const b = el('section', null, 'video'), kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
+    const imZeitraum = v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis));
+    const bloecke = sichtbare().filter(v => v.id === gesucht || imZeitraum(v)).map(v => {
+      const alle = sicht(v), ganz = v.id === gesucht, trifft = k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k) && imZeitraum(v), l = ganz ? alle : alle.filter(trifft);
+      if (!ganz && !l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
+      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
+      const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
@@ -264,7 +282,7 @@
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
         const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, start);
         kn.append(plus(name, () => oeffneMerken(v, k)));
-        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern], ['Teilen', () => teileStueck(stueck(v, k, alle))]]));
+        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => aktionen(v, k, alle, extern)));
         li.append(a, kn); return li;
       };
       // Mehrmals Gemeinsamer Gesang oder Gedichte direkt nacheinander: eine Zeile zum Aufklappen, Play spielt alle der Reihe nach
@@ -283,6 +301,7 @@
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     if (!gefunden.length) gefunden = uebrige;
     $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').dataset.name = zahlLieder(gefunden.length) + ' abspielen'; Spieler.bereit(gefunden);
+    { const nach = new Map(daten.videos.map(v => [v.id, v])), sichten = new Map(); Spieler.erneuere(s => { const v = nach.get(s.video); if (!v) return null; if (!sichten.has(v)) sichten.set(v, sicht(v)); const alle = sichten.get(v), k = alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : null; }); } // Änderungen gelten auch für das, was schon im Player steht
     if (!$('dListen').hidden) zeigeListen();
     sendeleiste(); spielknoepfe();
   }
@@ -532,7 +551,7 @@
     if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
     if (o) waehle(o[1], +o[2], 'Brave wurde nicht gefunden.');
   }
-  const setzeAus = l => { aus = l; schreib('filter', JSON.stringify(aus)); schreib('filterOhne', '1'); zeigen = SEITE; zeichne(); };
+  const setzeAus = l => { aus = l; schreib('filter', JSON.stringify(aus)); schreib('filterOhne', '1'); gesucht = ''; zeigen = SEITE; zeichne(); };
   $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...INHALTE]); $('fLieder').onclick = () => setzeAus(INHALTE.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
   document.addEventListener('click', e => { for (const d of document.querySelectorAll('.klapp[open]')) if (!d.contains(e.target)) d.open = false; });
   // Griff am Player: runterziehen verkleinert auf eine Zeile, hochziehen vergrößert, Tippen wechselt. Das Video bleibt sichtbar, YouTube verlangt das.
@@ -582,9 +601,9 @@
   new ResizeObserver(() => { document.body.style.setProperty('--unten', $('unten').offsetHeight + 'px'); passeFilter(); }).observe($('unten'));
   addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu) await lade(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
-  $('q').oninput = $('fehlt').onchange = $('unsicher').onchange = () => { zeigen = SEITE; zeichne(); };
+  $('q').oninput = $('fehlt').onchange = $('unsicher').onchange = () => { gesucht = ''; zeigen = SEITE; zeichne(); };
   // eine Auswahl oder ein Datum anfassen wählt die passende Zeile gleich mit
-  $('zeit').addEventListener('change', e => { const art = e.target.dataset.art; if (art) document.querySelector('[name=zArt][value=' + art + ']').checked = true; zeigen = SEITE; zeichne(); });
+  $('zeit').addEventListener('change', e => { const art = e.target.dataset.art; if (art) document.querySelector('[name=zArt][value=' + art + ']').checked = true; gesucht = ''; zeigen = SEITE; zeichne(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !beschaeftigt && !document.querySelector('dialog[open]')) lade(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   (async () => { await anker(); await lade(); zeigeEingang(); })();

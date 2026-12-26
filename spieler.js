@@ -104,5 +104,6 @@ const Spieler = (() => {
   }
   $('sMinus').onclick = () => springe(-10); $('sPlus').onclick = () => springe(10);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
-  return { gezeigt: () => liste[nr], zustand, stelleHer, spiele, bereit, umschalten, aktuell, setzeZufall };
+  function erneuere(neu) { let anders = false; for (const s of new Set([...basis, ...liste])) { const n = neu(s); if (!n || JSON.stringify(n) === JSON.stringify(s)) continue; if (s === liste[nr]) anders = true; Object.assign(s, n); } if (anders) zeige(); }
+  return { erneuere, gezeigt: () => liste[nr], zustand, stelleHer, spiele, bereit, umschalten, aktuell, setzeZufall };
 })();

@@ -105,3 +105,5 @@ body.auto { overflow: hidden; }
 @media (max-height: 620px) and (orientation: portrait) { #spieler.auto { grid-template-rows: 96px auto auto minmax(0, 1fr); } }
 #sKnoepfe #sTeilen svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; } #spieler.auto #sTeilen { display: none; }
 @media (max-width: 340px) { #spieler:not(.klein, .auto) #sKnoepfe { flex-basis: calc(100% + 24px); margin: 0 -12px; } }
+#sMehr { align-self: flex-start; margin: -8px -10px 0 -12px; color: #fff; } .klein #sMehr, #spieler.auto #sMehr { display: none; }
+.video { scroll-margin-top: 76px; } .hier { background: light-dark(#f7dfa8, #57431a); border-radius: 8px; }
