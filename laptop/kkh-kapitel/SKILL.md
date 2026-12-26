@@ -25,7 +25,7 @@ Der Link ist der Startschuss. Nicht nachfragen, sofort beginnen und bis zum Ende
    `const q=await (await fetch('https://raw.githubusercontent.com/edjasrepos/kkh-aufnahmen-webapp/main/laptop/live.js')).text(); (0,eval)(window.trustedTypes?trustedTypes.createPolicy('kkh'+Date.now(),{createScript:x=>x}).createScript(q):q)`
    Sperrt YouTube das, den Inhalt von `laptop\live.js` unverändert selbst einsetzen. Nach jedem Neuladen der Seite ist das wieder nötig.
 4. `await KKH.info()` nennt Titel, Beschreibung und Zustand. Datum aus dem Titel nehmen, sonst aus `begonnen` oder `geplant`.
-5. Gottesdienst sofort in der App anlegen: Tabelle mit leerer Kapitelliste schreiben und senden (siehe 5). Danach eine kurze Meldung: „In der App, warte auf den Beginn um …“, „Läuft seit …, ich hole auf“ oder „Fertige Aufnahme, ich werte sie ganz aus“.
+5. Gottesdienst sofort in der App anlegen: Tabelle mit leerer Kapitelliste schreiben und senden (siehe 5). `neu` bleibt in jeder Tabelle stehen: Daran erkennt die App, dass die Kapitel von hier kommen, und holt keine von YouTube. Danach eine kurze Meldung: „In der App, warte auf den Beginn um …“, „Läuft seit …, ich hole auf“ oder „Fertige Aufnahme, ich werte sie ganz aus“.
 
 **Zustand `wartet`:** Bis 5 Minuten vor Beginn mit `sleep` im Hintergrund (`run_in_background`) warten, dann jede Minute `KKH.info()`. Sobald `live`: Seite neu laden, in den Player klicken, Werkzeug laden.
 **Zustand `live`:** Abschnitt 2. **Zustand `fertig`:** Abschnitt 3.

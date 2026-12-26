@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.85'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.86'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -120,7 +120,7 @@
   const jetzt = () => Math.floor(Date.now() / 1000);
   const fuegeEin = (neue, warten) => d => {
     for (const v of neue) {
-      if (d.videos.some(x => x.id === v.id)) continue;
+      if (d.videos.some(x => x.id === v.id) || d.ohne.some(x => x.id === v.id && x.chat)) continue; // chat: der Laptop erstellt die Kapitel gerade
       d.ohne = d.ohne.filter(x => x.id !== v.id);
       if (v.kapitel.length) d.videos.push({ ...v, yt: K.alsYt(v.kapitel), ...(warten && { fund: jetzt(), seit: jetzt() }) }); else d.ohne.push({ ...v, ...(warten && { seit: jetzt() }) });
     }
@@ -450,7 +450,7 @@
   // ---------- Hinzufügen ----------
   function zeigeOhne() {
     $('ohne').replaceChildren(); const alle = [...daten.videos, ...daten.ohne];
-    if (lies('yt') && alle.length) { const b = el('button', 'Alle aktualisieren'); b.type = 'button'; b.id = 'alleAkt'; b.onclick = () => { $('dNeu').close(); aktualisiere(alle.map(v => v.id)); }; $('ohne').append(el('h3', 'Vorhandene Aufnahmen'), el('p', 'Holt geänderte Kapitel von YouTube. Deine eigenen Änderungen bleiben erhalten.', 'leise'), b); }
+    if (lies('yt') && alle.length) { const b = el('button', 'Alle aktualisieren'); b.type = 'button'; b.id = 'alleAkt'; b.onclick = () => { $('dNeu').close(); aktualisiere(alle.filter(v => !v.chat).map(v => v.id)); }; $('ohne').append(el('h3', 'Vorhandene Aufnahmen'), el('p', 'Holt geänderte Kapitel von YouTube. Deine eigenen Änderungen bleiben erhalten.', 'leise'), b); }
   }
   const handModus = () => { $('nHand').hidden = !!lies('yt') || K.videoIds($('nLinks').value).length !== 1; };
   $('zuNeu').onclick = () => { $('fNeu').reset(); $('nFehler').textContent = ''; handModus(); zeigeOhne(); $('dNeu').showModal(); };

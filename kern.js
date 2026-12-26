@@ -130,6 +130,7 @@
     const r = { id: v.id, titel: text(v.titel, 200), datum: /^\d{4}-\d\d-\d\d$/.test(v.datum) ? v.datum : '', dauer: Number.isInteger(v.dauer) && v.dauer > 0 ? v.dauer : 0, kapitel: v.kapitel.map(sauberKapitel).filter(Boolean).sort((a, b) => a.t - b.t) };
     // seit: Link eingestellt; fund: Kapitel gefunden, Kontrolle steht aus (Sekunden); yt: zuletzt bei YouTube gelesene Kapitel
     for (const f of ['seit', 'fund']) if (Number.isInteger(v[f]) && v[f] > 0) r[f] = v[f];
+    if (v.chat === true) r.chat = true; // Link kam über den Laptop-Chat: der erstellt die Kapitel selbst, die Automatik holt keine von YouTube
     if (Array.isArray(v.yt)) r.yt = v.yt.filter(x => Array.isArray(x) && /^[\w-]{1,40}$/.test(x[0]) && Number.isInteger(x[1])).map(x => [x[0], x[1], ...liederbuch(einheitlich(text(x[2], 100)), text(x[3], 200))]);
     return r;
   }
@@ -137,7 +138,7 @@
     if (!d || !Array.isArray(d.videos)) throw new Error('Die Daten sind beschädigt.');
     const einmal = l => [...new Map(l.filter(Boolean).map(v => [v.id, v])).values()];
     const videos = einmal(d.videos.map(sauberVideo));
-    const ohne = einmal((Array.isArray(d.ohne) ? d.ohne : []).map(v => sauberVideo({ ...v, kapitel: [] }))).filter(o => !videos.some(v => v.id === o.id)).map(({ id, titel, datum, seit }) => ({ id, titel, datum, ...(seit && { seit }) }));
+    const ohne = einmal((Array.isArray(d.ohne) ? d.ohne : []).map(v => sauberVideo({ ...v, kapitel: [] }))).filter(o => !videos.some(v => v.id === o.id)).map(({ id, titel, datum, seit, chat }) => ({ id, titel, datum, ...(seit && { seit }), ...(chat && { chat }) }));
     return { v: 1, videos: videos.sort((a, b) => b.datum.localeCompare(a.datum)), ohne };
   }
   // Vorschlag: { video, kapitel: { id, t, art, titel, kat, notiz, von?, bis? } }
@@ -217,12 +218,12 @@
     const erg = { geaendert: [], fehlt: [], vorher: [] };
     for (const g of tabelle) {
       const legeAn = g.neu && ![...d.videos, ...d.ohne].some(v => v.id === g.id);
-      if (legeAn) d.ohne.push({ id: g.id, titel: g.name, datum: g.datum, ...(jetzt && { seit: jetzt }) }); // seit: GitHub sucht danach auch nach Kapiteln bei YouTube
-      if (!g.kapitel.length) { if (legeAn) { erg.vorher.push({ id: g.id, weg: true }); erg.geaendert.push(g.datum); } continue; } // nie vorhandene Einträge leeren
+      if (legeAn) d.ohne.push({ id: g.id, titel: g.name, datum: g.datum, ...(jetzt && { seit: jetzt }) });
+      if (!g.kapitel.length) { const v = [...d.videos, ...d.ohne].find(v => v.id === g.id); erg.vorher.push(legeAn ? { id: g.id, weg: true } : structuredClone(v)); v.chat = true; delete v.fund; erg.geaendert.push(v.datum); continue; } // nie vorhandene Einträge leeren
       const da = [...d.videos, ...d.ohne].filter(v => g.id ? v.id === g.id : v.datum === g.datum); if (da.length !== 1) { erg.fehlt.push(g.datum || g.id); continue; }
       let v = da[0]; erg.vorher.push(legeAn ? { id: v.id, weg: true } : structuredClone(v));
       if (d.ohne.includes(v)) { d.ohne = d.ohne.filter(x => x !== v); v = { ...v, dauer: 0, kapitel: [], yt: [] }; d.videos.push(v); }
-      if (g.dauer) v.dauer = g.dauer;
+      if (g.dauer) v.dauer = g.dauer; if (g.neu) { v.chat = true; delete v.fund; } // auch wenn der Link schon in der App stand: ab jetzt gelten die Kapitel aus dem Chat
       const alt = v.kapitel.filter(k => k.auto), fest = v.kapitel.filter(k => !k.auto), frei = new Set(fest), paar = new Map(), worte = k => woerter(k.titel).join(' ');
       const stelle = k => (/^((?:\d\.\s*)?\p{L}+\s*\d+)/u.exec(k.titel) || ['', ''])[1].replace(/\s/g, '').toLowerCase(); // Buch und Kapitel, die Verse sind oft verschieden angegeben
       const suche = passt => { for (const z of g.kapitel) { if (paar.has(z)) continue; const k = [...frei].filter(k => passt(z, k)).sort((x, y) => Math.abs(x.t - z.t) - Math.abs(y.t - z.t))[0]; if (k) { paar.set(z, k); frei.delete(k); } } };
@@ -245,9 +246,9 @@
   const SCHNELL = 2.5 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
   const tagHier = s => new Date(s * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   // auch nach dem Fund bis zum Ende der Frist: die Kapitel werden oft nach und nach eingetragen
-  const schnellFaellig = (d, jetzt) => [...d.ohne, ...d.videos].filter(v => v.seit && jetzt - v.seit < SCHNELL).map(v => v.id);
+  const schnellFaellig = (d, jetzt) => [...d.ohne, ...d.videos].filter(v => !v.chat && v.seit && jetzt - v.seit < SCHNELL).map(v => v.id);
   // täglich: noch ohne Kapitel; oder am Tag nach dem Fund einmal zur Kontrolle
-  const taeglichFaellig = (d, jetzt) => [...d.ohne.filter(v => v.seit && jetzt - v.seit < LANGE), ...d.videos.filter(v => v.fund && tagHier(v.fund) < tagHier(jetzt))].map(v => v.id);
+  const taeglichFaellig = (d, jetzt) => [...d.ohne.filter(v => !v.chat && v.seit && jetzt - v.seit < LANGE), ...d.videos.filter(v => !v.chat && v.fund && tagHier(v.fund) < tagHier(jetzt))].map(v => v.id);
   const wartetNoch = (v, jetzt) => !!v.seit && jetzt - v.seit < LANGE;
 
   // ---------- Feiertage ----------
