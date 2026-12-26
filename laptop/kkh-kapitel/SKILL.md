@@ -25,6 +25,7 @@ Der Link ist der Startschuss. Nicht nachfragen, sofort beginnen und bis zum Ende
 3. Neuen Tab **A** mit `https://www.youtube.com/watch?v=ID` öffnen und **einmal in den Player klicken** (sonst bleibt der Ton gesperrt). Dann das Werkzeug laden. Erst dieser kurze Weg:
    `const q=await (await fetch('https://raw.githubusercontent.com/edjasrepos/kkh-aufnahmen-webapp/main/laptop/live.js')).text(); (0,eval)(window.trustedTypes?trustedTypes.createPolicy('kkh'+Date.now(),{createScript:x=>x}).createScript(q):q)`
    Sperrt YouTube das, den Inhalt von `laptop\live.js` unverändert selbst einsetzen. Nach jedem Neuladen der Seite ist das wieder nötig.
+   Bei **jedem** neuen Tab erst 6 Sekunden warten, dann klicken und laden, und etwa 10 Sekunden nach dem Start mit `KKH.stand()` prüfen: `bei` läuft weiter, `ton` ist wahr, `rand` ist nicht 0:00. Sonst hängt der Tab: neu laden und neu beginnen, den anderen Tab dabei weiterlaufen lassen.
 4. `await KKH.info()` nennt Titel, Beschreibung und Zustand. Datum aus dem Titel nehmen, sonst aus `begonnen` oder `geplant`.
 5. Gottesdienst sofort in der App anlegen: Tabelle mit leerer Kapitelliste schreiben und senden (siehe 5). `neu` bleibt in jeder Tabelle stehen: Daran erkennt die App, dass die Kapitel von hier kommen, und holt keine von YouTube. Danach eine kurze Meldung: „In der App, warte auf den Beginn um …“, „Läuft seit …, ich hole auf“ oder „Fertige Aufnahme, ich werte sie ganz aus“.
 

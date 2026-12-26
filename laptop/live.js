@@ -78,7 +78,8 @@
 
   // ---------- Laufen lassen ----------
   async function bereit(t, r) {
-    const v = video(); for (let n = 0; werbung() && n < 60; n++) await warte(1000);
+    for (let n = 0; !video() && n < 40; n++) await warte(500); // Seite lädt noch
+    const v = video(); if (!v) { S.meldung.push('Kein Player: Tab neu laden'); return false; } for (let n = 0; werbung() && n < 60; n++) await warte(1000);
     if (t !== undefined && Math.abs(jetzt() - t) > 1.5) springe(t);
     for (let n = 0; n < 40; n++) { if (!v.seeking && v.readyState >= 3 && (t === undefined || Math.abs(jetzt() - t) < 15)) break; await warte(250); }
     v.playbackRate = r; if (v.paused) await v.play().catch(e => S.meldung.push('Abspielen verweigert: einmal in den Player klicken')); return toene();
