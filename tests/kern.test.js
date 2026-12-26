@@ -216,3 +216,11 @@ test('Berichtigung: ändert nur unveränderte Einträge und lässt sich zurückn
   a.deepEqual([e.geaendert, e.bleibt, e.vorher.length], [2, 2, 1]); a.deepEqual(K.sauberDaten(d).videos[0].kapitel.map(k => [k.kat, k.titel]), [['Gemeinsamer Gesang', 'GL 612: Ich blicke'], ['Kinderchor', ''], ['Chorlied', 'Mein Titel']]);
   a.equal(JSON.stringify(K.sauberDaten(K.nimmZurueck(d, e.vorher))), alt);
 });
+test('Liedtitel nachtragen: nur bei Nummer ohne Titel, sicher und eindeutig', () => {
+  const v = (id, datum, text) => ({ id, titel: 'x', datum, dauer: 7000, kapitel: K.kapitelAus(text).map(k => ({ ...k, kat: 'Gemeinsamer Gesang', art: 'Gemeinsamer Gesang', titel: k.titel || k.art })) });
+  const d = { videos: [v('AAAAAAAAAAA', '2026-03-07', '0:10 GB 758\n5:00 GB 12 (Str. 1–3)\n9:00 GL 5\n12:00 GL 758\n15:00 GB 7'), v('BBBBBBBBBBB', '2026-03-08', '0:10 GB 758: Den nach seiner Niedrigkeit\n5:00 GB 12: Mein Lied (Str. 4)\n9:00 GL 5: Eins\n12:00 GL 5: Zwei\n15:00 GB 7: Vielleicht')], ohne: [] };
+  const w = ['GB 758', 'GB 12 (Str. 1–3)', 'GL 5', 'GL 758', 'GB 7']; d.videos[0].kapitel.forEach((k, i) => { k.titel = w[i]; });
+  ['GB 758: Den nach seiner Niedrigkeit', 'GB 12: Mein Lied (Str. 4)', 'GL 5: Eins', 'GL 5: Zwei', 'GB 7: Vielleicht'].forEach((t, i) => { d.videos[1].kapitel[i].titel = t; }); d.videos[1].kapitel[4].unsicher = true;
+  const alt = JSON.stringify(d.videos[0]), e = K.trageTitelNach(d); a.deepEqual([e.geaendert, e.vorher.length, JSON.stringify(e.vorher[0])], [2, 1, alt]);
+  a.deepEqual(d.videos[0].kapitel.map(k => k.titel), ['GB 758: Den nach seiner Niedrigkeit', 'GB 12: Mein Lied (Str. 1–3)', 'GL 5', 'GL 758', 'GB 7']); a.equal(K.trageTitelNach(d).geaendert, 0);
+});

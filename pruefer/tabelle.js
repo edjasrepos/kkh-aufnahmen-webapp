@@ -36,6 +36,7 @@ const wieder = async f => { for (let n = 0; n < 5; n++) { if (await f()) return;
     if (zurueck) { K.nimmZurueck(d, vorher); meldung = 'Zurückgenommen: ' + vorher.length + ' Gottesdienste.'; }
     else if (tab) { const e = K.wendeTabelleAn(d, tab, Math.floor(Date.now() / 1000)); vorher = e.vorher; meldung = 'Eingetragen: ' + e.geaendert.length + ' Gottesdienste, nicht gefunden: ' + e.fehlt.length + '.'; }
     else if (korrektur) { const e = K.berichtige(d, korrektur); vorher = e.vorher; meldung = 'Berichtigt: ' + e.geaendert + ' Einträge, unverändert gelassen: ' + e.bleibt + '.'; }
+    if (tab || korrektur) { const e = K.trageTitelNach(d); for (const v of e.vorher) if (!vorher.some(x => x.id === v.id)) vorher.push(v); if (e.geaendert) meldung += ' Titel nachgetragen: ' + e.geaendert + '.'; }
     d = K.sauberDaten(d); liste = t && Array.isArray(t.zeige) ? d.videos.filter(v => t.zeige.includes(v.id)).map(v => [v.id, v.datum, v.kapitel]) : t.mitKapiteln === true ? d.videos.map(v => [v.id, v.datum, v.kapitel.length, v.kapitel.filter(k => k.auto).length]) : d.ohne.map(v => [v.id, v.datum]); return JSON.stringify(d) === alt || lege('daten.txt', await K.verschluessle(d, ZUGANGSCODE), s.sha); // false: die App hat gleichzeitig gespeichert
   });
   if (!zurueck && vorher.length) { const text = await K.verschluessle(vorher, ZUGANGSCODE); await wieder(async () => lege('tabellen/vorher.txt', text, (await api('tabellen/vorher.txt')).sha)); }
