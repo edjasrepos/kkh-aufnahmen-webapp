@@ -174,3 +174,8 @@ test('Tabelle: „fest“ ersetzt Art und Titel eines vorhandenen Kapitels, sons
   const lauf = fest => { const d = K.sauberDaten({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-03-07', dauer: 7000, kapitel: K.kapitelAus('0:00 Gemeinsamer Gesang: Bücher') }], ohne: [] }); K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-03-07', kapitel: [{ von: '0:00', bis: '5:14', kat: 'Berichte/Beiträge', titel: 'Vorstellung der Bücher', fest }] }] })); return K.sauberDaten(d).videos[0].kapitel; };
   const [k] = lauf(true); a.deepEqual([k.kat, k.titel, k.fest], ['Berichte/Beiträge', 'Vorstellung der Bücher', undefined]); a.equal(lauf(undefined)[0].kat, 'Gemeinsamer Gesang');
 });
+test('Tabelle: Predigtkapitel mit anderen Versen gehört zur selben Predigt', () => {
+  const d = K.sauberDaten({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-01-17', dauer: 7000, kapitel: K.kapitelAus('15:22 Predigt 1: Offenbarung 19, 11-19\n58:56 Predigt 2: Offenbarung 19, 11-19') }], ohne: [] });
+  K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-01-17', kapitel: [{ von: '15:22', bis: '16:31', kat: 'Gebet/Abschluss', titel: 'Gebet' }, { von: '20:14', bis: '51:21', kat: 'Predigt', titel: 'Offenbarung 19, 11-16' }, { von: '1:01:52', bis: '1:26:24', kat: 'Predigt', titel: 'Offenbarung 19, 11-16', fest: true }] }] }));
+  a.deepEqual(K.sauberDaten(d).videos[0].kapitel.map(k => [k.t, k.kat, k.titel]), [[922, 'Gebet/Abschluss', 'Gebet'], [1214, 'Predigt', 'Offenbarung 19, 11-19'], [3712, 'Predigt', 'Offenbarung 19, 11-16']]);
+});
