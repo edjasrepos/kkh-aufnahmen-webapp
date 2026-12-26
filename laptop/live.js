@@ -106,11 +106,16 @@
     const mein = ++lauf; const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) { h.fertig = true; S.meldung.push('Keine Spracherkennung in diesem Browser'); return; }
     for (; h.i < h.teile.length && mein === lauf; h.i++) {
       const [a, b] = h.teile[h.i], ab = Math.max(0, a - 2); if (!await bereit(ab, 1)) { await warte(1500); await bereit(ab, 1); }
-      let an = false, letzter = '', beginn = jetzt(), rec;
+      // Chrome liefert oft minutenlang nur vorläufigen Text. Deshalb alle paar Sekunden und in Sprechpausen ablegen, was neu dazukam.
+      let an = false, rec, woerter = [], fest = 0, erl = 0, beginn = 0, zuletzt = 0, seitStart = 0, haelt = false;
+      const ablegen = bis => { const s = woerter.slice(fest, bis).join(' '); if (!s) return; S.texte.push([Math.round(beginn), Math.round(zuletzt), s]); fest = bis; beginn = zuletzt; };
+      const pruefe = () => { if (woerter.length <= fest) return; if (jetzt() - zuletzt >= 2.5) ablegen(woerter.length); else if (jetzt() - beginn >= 8) ablegen(woerter.length - 2); }; // die letzten zwei Wörter ändern sich oft noch
       const starte = () => {
         rec = new R(); rec.lang = h.sprache; rec.continuous = true; rec.interimResults = true; beginn = jetzt();
-        rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) { const s = x[0].transcript.trim(); if (s) S.texte.push([Math.round(beginn), Math.round(jetzt()), s]); beginn = jetzt(); letzter = ''; } else { if (!letzter) beginn = jetzt() - 1; letzter = x[0].transcript.trim(); } } };
-        rec.onerror = e => { if (!['no-speech', 'aborted'].includes(e.error)) S.meldung.push('Spracherkennung: ' + e.error + ' bei ' + zeit(jetzt())); }; rec.onend = () => { an = false; if (letzter) { S.texte.push([Math.round(beginn), Math.round(jetzt()), letzter]); letzter = ''; } };
+        woerter = []; fest = erl = 0; seitStart = Date.now(); haelt = false; zuletzt = beginn;
+        const mich = rec, lies = (l, ende) => { const w = l.map(x => x[0].transcript).join(' ').split(/\s+/).filter(Boolean); if (w.length > fest && woerter.length <= fest) beginn = Math.max(ab, zuletzt, jetzt() - 1); if (w.join(' ') !== woerter.join(' ')) zuletzt = jetzt(); woerter = w; if (ende) { ablegen(w.length); woerter = []; fest = 0; } else pruefe(); };
+        rec.onresult = e => { if (mich !== rec) return; const l = [...e.results]; erl = Math.min(erl, e.resultIndex); while (erl < l.length && l[erl].isFinal) lies([l[erl++]], true); if (erl < l.length) lies(l.slice(erl), false); };
+        rec.onerror = e => { if (!['no-speech', 'aborted'].includes(e.error)) S.meldung.push('Spracherkennung: ' + e.error + ' bei ' + zeit(jetzt())); }; rec.onend = () => { if (mich !== rec) return; an = false; ablegen(woerter.length); woerter = []; fest = 0; };
         toene(); try { rec.start(ziel.stream.getAudioTracks()[0]); an = true; } catch (e) { S.meldung.push('Spracherkennung startet nicht: ' + e.message); }
       };
       starte(); let vor = -1, steht = 0, neu = 0;
@@ -118,6 +123,7 @@
         await warte(500); const t = jetzt(); if (h.offen && t >= rand() - 4 && video().ended) break; if (t >= b) break;
         if (video().playbackRate !== 1) video().playbackRate = 1;
         steht = t === vor && !werbung() ? steht + 1 : 0; vor = t; if (steht === 40) { if (rand() - t < 6 && !h.offen) break; S.meldung.push('stand still bei ' + zeit(t)); await bereit(t + 1, 1); steht = 0; }
+        pruefe(); const dauer = Date.now() - seitStart; if (an && !haelt && (dauer > 120000 && t - zuletzt > 1.5 || dauer > 240000)) { haelt = true; try { rec.stop(); } catch (e) { /* endet schon */ } } // sonst wächst der vorläufige Text ohne Ende
         if (!an && !werbung() && Date.now() - neu > 1000) { neu = Date.now(); starte(); }
       }
       try { rec.stop(); } catch (e) { /* schon zu Ende */ } await warte(1500);
