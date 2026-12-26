@@ -251,6 +251,17 @@
     }
     return erg;
   }
+  // Geprüfte Berichtigungen: [{ video, id, alt: { art, titel }, neu: { art?, kat?, titel?, unsicher? } }]; hat jemand den Eintrag inzwischen geändert, bleibt er
+  function berichtige(d, liste) {
+    const erg = { geaendert: 0, bleibt: 0, vorher: [] };
+    for (const b of Array.isArray(liste) ? liste.slice(0, 5000) : []) {
+      const v = b && d.videos.find(x => x.id === b.video), k = v && v.kapitel.find(x => x.id === b.id);
+      if (!k || !b.alt || !b.neu || k.art !== b.alt.art || k.titel !== b.alt.titel) { erg.bleibt++; continue; }
+      if (!erg.vorher.some(x => x.id === v.id)) erg.vorher.push(structuredClone(v));
+      if (b.neu.art) k.art = text(b.neu.art, 100); if (KATEGORIEN.includes(b.neu.kat)) k.kat = b.neu.kat; if (b.neu.titel) k.titel = text(b.neu.titel, 200); if (b.neu.unsicher === false) delete k.unsicher; erg.geaendert++;
+    }
+    return erg;
+  }
   // Stand vor der Tabelle zurückholen
   function nimmZurueck(d, vorher) { for (const v of vorher) { d.videos = d.videos.filter(x => x.id !== v.id); d.ohne = d.ohne.filter(x => x.id !== v.id); if (!v.weg) (Array.isArray(v.kapitel) ? d.videos : d.ohne).push(v); } return d; }
   const SCHNELL = 2.5 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
@@ -336,6 +347,6 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { liesTabelle, wendeTabelleAn, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, wartetNoch, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { liesTabelle, wendeTabelleAn, berichtige, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, wartetNoch, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);

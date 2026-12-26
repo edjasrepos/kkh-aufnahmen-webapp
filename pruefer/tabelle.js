@@ -4,6 +4,7 @@
 // Zusätzlich mitKapiteln: true gibt stattdessen die mit Kapiteln zurück: Kennung, Datum, Zahl der Einträge, davon aus einer Tabelle.
 // zeige: [Kennungen] gibt verschlossen deren Einträge zurück, um das Eintragen nachzuprüfen.
 // Die Ausgaben sind öffentlich: nur Anzahlen, nie Titel, Daten, Links, Video-IDs oder Schlüssel.
+// berichtigung: [...] ändert einzelne Einträge, siehe berichtige in kern.js.
 'use strict';
 const K = require('../kern.js'), U = require('./umschlag.js');
 const { REPO, GITHUB_TOKEN, ZUGANGSCODE } = process.env, PAUSE = +process.env.PAUSE_MS || 1000;
@@ -25,7 +26,7 @@ const wieder = async f => { for (let n = 0; n < 5; n++) { if (await f()) return;
   await wieder(async () => { const s = await api('tabellen/schluessel.txt'); return s.text === adresse || lege('tabellen/schluessel.txt', adresse, s.sha); });
   const ein = await api('tabellen/eingang.txt'); if (ein.status === 404) return console.log('Schlüssel liegt bereit, keine Tabelle da.');
   let t; try { t = U.oeffne(ein.text, ZUGANGSCODE); } catch (e) { throw panne('Die Tabelle lässt sich nicht öffnen. Wurde der Zugangscode geändert? Dann muss sie neu verschlossen werden.'); }
-  const zurueck = t && t.zurueck === true, tab = zurueck ? null : K.liesTabelle(t); const offen = t && /^[\w-]{43}$/.test(t.offenAn) ? t.offenAn : ''; if (!zurueck && !tab && !offen) throw panne('Der Umschlag enthält keine Tabelle.');
+  const zurueck = t && t.zurueck === true, tab = zurueck ? null : K.liesTabelle(t); const korrektur = !zurueck && !tab && t && Array.isArray(t.berichtigung) ? t.berichtigung : null; const offen = t && /^[\w-]{43}$/.test(t.offenAn) ? t.offenAn : ''; if (!zurueck && !tab && !korrektur && !offen) throw panne('Der Umschlag enthält keine Tabelle.');
   let vorher = [], meldung = '', liste = [];
   if (zurueck) { const v = await api('tabellen/vorher.txt'); if (v.status === 404) throw panne('Es gibt keinen Stand zum Zurückholen.'); vorher = await K.entschluessle(v.text, ZUGANGSCODE); }
   await wieder(async () => {
@@ -34,6 +35,7 @@ const wieder = async f => { for (let n = 0; n < 5; n++) { if (await f()) return;
     const alt = JSON.stringify(d);
     if (zurueck) { K.nimmZurueck(d, vorher); meldung = 'Zurückgenommen: ' + vorher.length + ' Gottesdienste.'; }
     else if (tab) { const e = K.wendeTabelleAn(d, tab, Math.floor(Date.now() / 1000)); vorher = e.vorher; meldung = 'Eingetragen: ' + e.geaendert.length + ' Gottesdienste, nicht gefunden: ' + e.fehlt.length + '.'; }
+    else if (korrektur) { const e = K.berichtige(d, korrektur); vorher = e.vorher; meldung = 'Berichtigt: ' + e.geaendert + ' Einträge, unverändert gelassen: ' + e.bleibt + '.'; }
     d = K.sauberDaten(d); liste = t && Array.isArray(t.zeige) ? d.videos.filter(v => t.zeige.includes(v.id)).map(v => [v.id, v.datum, v.kapitel]) : t.mitKapiteln === true ? d.videos.map(v => [v.id, v.datum, v.kapitel.length, v.kapitel.filter(k => k.auto).length]) : d.ohne.map(v => [v.id, v.datum]); return JSON.stringify(d) === alt || lege('daten.txt', await K.verschluessle(d, ZUGANGSCODE), s.sha); // false: die App hat gleichzeitig gespeichert
   });
   if (!zurueck && vorher.length) { const text = await K.verschluessle(vorher, ZUGANGSCODE); await wieder(async () => lege('tabellen/vorher.txt', text, (await api('tabellen/vorher.txt')).sha)); }
