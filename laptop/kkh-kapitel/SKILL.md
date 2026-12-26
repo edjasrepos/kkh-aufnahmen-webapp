@@ -1,6 +1,6 @@
 ---
 name: kkh-kapitel
-description: Teilt einen Gottesdienst der Klosterkirche Hennef auf YouTube sauber in Kapitel ein (live während der Übertragung oder als fertige Aufnahme) und schickt sie Kapitel für Kapitel in die App „KKH Aufnahmen“. Sofort verwenden, sobald eine Nachricht einen YouTube-Link enthält, auch wenn sonst nichts dabeisteht.
+description: Teilt einen Gottesdienst der Klosterkirche Hennef auf YouTube sauber in Kapitel ein (live während der Übertragung oder als fertige Aufnahme) und schickt sie Kapitel für Kapitel in die App „KKH Aufnahmen“. Sofort verwenden, sobald eine Nachricht einen YouTube-Link enthält, auch wenn sonst nichts dabeisteht oder ein geplanter Ablauf als Text oder Bild mitkommt.
 ---
 
 # Gottesdienst in Kapitel einteilen
@@ -16,7 +16,7 @@ Der Link ist der Startschuss. Nicht nachfragen, sofort beginnen und bis zum Ende
 - Nichts erfinden: Unklares ist `unsicher`, ein unbekannter Titel bleibt leer.
 
 ## Ordner
-`C:\dev\ai\KKH-Live\kkh-aufnahmen-webapp` (Programme, Unterordner `laptop`), `C:\dev\ai\KKH-Live\kkh-aufnahmen-daten` (nur für `senden.js`), `C:\dev\ai\KKH-Live\stand` (je Video `ID.json` = Tabelle und `ID.md` = Notizen). Liedtitel stehen in `C:\dev\ai\KKH\LIEDER.md`, nur lesen. Reserve, falls `live.js` versagt: `C:\dev\ai\KKH-Live\altes-werkzeug.js`.
+`C:\dev\ai\KKH-Live\kkh-aufnahmen-webapp` (Programme, Unterordner `laptop`), `C:\dev\ai\KKH-Live\kkh-aufnahmen-daten` (nur für `senden.js`), `C:\dev\ai\KKH-Live\stand` (je Video `ID.json` = Tabelle und `ID.md` = Notizen). Liedtitel stehen vollständig in `C:\dev\ai\KKH-Live\VERZEICHNIS.md` (eine Zeile je Lied, „GB 20: Titel“; nie ganz lesen, immer nach der Nummer oder den Worten suchen). Fehlt die Datei, gilt `C:\dev\ai\KKH\LIEDER.md`, nur lesen. Reserve, falls `live.js` versagt: `C:\dev\ai\KKH-Live\altes-werkzeug.js`.
 
 ## 1. Start
 0. `git -C C:/dev/ai/KKH-Live/kkh-aufnahmen-webapp pull -q`. Ist `laptop\kkh-kapitel\SKILL.md` neuer als diese Fassung, die neue nach `.claude\skills\kkh-kapitel` kopieren und danach arbeiten.
@@ -31,6 +31,8 @@ Der Link ist der Startschuss. Nicht nachfragen, sofort beginnen und bis zum Ende
 
 **Zustand `wartet`:** Bis 5 Minuten vor Beginn mit `sleep` im Hintergrund (`run_in_background`) warten, dann jede Minute `KKH.info()`. Sobald `live`: Seite neu laden, in den Player klicken, Werkzeug laden.
 **Zustand `live`:** Abschnitt 2. **Zustand `fertig`:** Abschnitt 3.
+
+**Ablauf (freiwillig):** Mit dem Link oder später kann der geplante Ablauf kommen, als Text oder Bild. Ohne ihn genauso arbeiten und nie danach fragen. Kommt er, zuerst nach Schritt 1 bis 5 starten, dann die Zeilen (Art und Titel, in der Reihenfolge) als „Ablauf“ in `ID.md` abschreiben. Personennamen weglassen. Passt Datum oder Uhrzeit darauf nicht zum Video, ihn nicht verwenden und das melden. Kommt er mittendrin, auch leere und unsichere Titel davor damit prüfen. So wird er benutzt: Abschnitt 6.
 
 ## 2. Live
 Zwei Tabs, beide mit demselben Video und dem Werkzeug:
@@ -83,12 +85,18 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 
 **Lieder**
 - Gemeinsame Lieder nur trennen, wenn dazwischen eine neue Nummer angesagt oder eingeblendet wird.
-- Titel: „GL 12: Titel“ oder „GB 34: Titel (Str. 1-3)“. GL und GB sind zwei Bücher, nie vertauschen. Titel zur Nummer in LIEDER.md nachschlagen. Nur gehört oder ohne Nummer: `unsicher`.
+- Titel: „GL 12: Titel“ oder „GB 34: Titel (Str. 1-3)“. GL und GB sind zwei Bücher, nie vertauschen. Titel zur Nummer im Verzeichnis nachschlagen: Ist die Nummer gut erkannt (eingeblendet oder klar angesagt), gilt der Titel von dort, auch wenn der gehörte Text nicht dazu passt; das ist dann meist Refrain oder letzter Vers. Ist die Nummer nur undeutlich gehört und passt der Text nicht, die gehörten Worte im Verzeichnis suchen: Zahlen werden verwechselt (682 statt 622). Russische Lieder stehen nicht darin. Nur gehört oder ohne Nummer: `unsicher`.
 - Russische Lieder sind fast immer Gemeinsamer Gesang: „Песнь возрождения 12: Titel“.
 - Chor- und Gruppenlieder: nur der Titel, ohne „Chorlied:“ davor. Orchester ohne bekannten Titel bleibt leer. Lied von Jungschar oder Kindern: Kinderchor.
 - Gruppenlied, Chorlied oder Kinderchor **ohne angesagten oder eingeblendeten Titel**: die Anfangsworte der ersten Strophe nehmen, höchstens eine Zeile. Sind sie nicht zu verstehen, Titel oder Anfangsworte aus dem Refrain, bei den Wiederholungen noch einmal hinhören. Beides immer `unsicher`. Die Spracherkennung versteht Gesang schlecht: Nur nehmen, was sinnvoll klingt oder zweimal gleich gehört wurde, sonst leer lassen und den Grund in `ID.md` und in der Schlussmeldung nennen.
   **Live:** Das Kapitel sofort mit leerem Titel senden und den Titel nachreichen. B hört diese Lieder ganz mit, der nächste Übergang geht aber vor. Fehlt der Titel am Ende noch, in Abschnitt 4 nachhören.
-- Schlussvers als eigener Eintrag: „GB 20: Unsern Ausgang segne Gott (letzter Vers)“ oder „GB 21: Gib uns, eh wir gehn nach Haus (letzter Vers)“, `unsicher`, außer die Nummer wurde angesagt. „GB 9: Lass mich dein sein und bleiben“ ist sicher.
+- **Mit Ablauf** (Abschnitt 1): Er ist ein Plan, kein Beweis. Beginn, Ende und Art kommen immer aus Ton und Bild; Zeilen können ausfallen, dazukommen oder die Plätze tauschen, und Gemeinsamer Gesang fehlt oft darin. Nie einen Eintrag nur wegen des Ablaufs anlegen. Bei jedem Chor-, Gruppen-, Kinder- oder Orchesterstück die noch offenen Zeilen derselben Art ansehen:
+  - Gehörtes, Ansage oder Einblendung passt zum Titel: Schreibweise aus dem Ablauf nehmen, nicht `unsicher`.
+  - Nichts verstanden, aber Art und Platz zwischen den Nachbarn (zum Beispiel nach der 1. Predigt) lassen nur eine Zeile zu: Titel nehmen, `unsicher`.
+  - Mehrere Zeilen möglich, oder das Gehörte widerspricht: nicht raten, es gilt die Regel ohne Ablauf.
+  - Nennt die Zeile keinen Titel, hilft nur die Art. Zeilen wie „Kinder, Jungschar“ können mehrere Einträge sein. „1. Predigt“ ist kein Titel, dort gilt die Bibelstelle.
+  In der Schlussmeldung kurz nennen, welche Zeilen des Ablaufs nicht vorkamen.
+- Schlussvers als eigener Eintrag: „GB 20: Nun Gott Lob, es ist vollbracht (letzter Vers: Unsern Ausgang segne Gott)“ oder „GB 21: Höchster Gott, wir danken dir (letzter Vers: Gib uns, eh wir gehn nach Haus)“, `unsicher`, außer die Nummer wurde angesagt. „GB 9: Lass mich dein sein und bleiben“ ist sicher.
 
 **Predigt**
 - Beginnt mit der Lesung des Predigttextes. Das Gebet davor ist ein eigener Eintrag (Gebet/Abschluss).
