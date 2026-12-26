@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.83'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.84'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -608,6 +608,9 @@
   addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu) await lade(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
   $('q').oninput = $('fehlt').onchange = $('unsicher').onchange = () => { gesucht = ''; zeigen = SEITE; zeichne(); };
+  // x zum Leeren: Tastatur bleibt, wie sie war (offen oder zu)
+  $('qLeer').onpointerdown = $('qLeer').onmousedown = e => e.preventDefault();
+  $('qLeer').onclick = e => { $('q').value = ''; $('q').oninput(); if (!e.detail) $('q').focus(); };
   // eine Auswahl oder ein Datum anfassen wählt die passende Zeile gleich mit
   $('zeit').addEventListener('change', e => { const art = e.target.dataset.art; if (art) document.querySelector('[name=zArt][value=' + art + ']').checked = true; gesucht = ''; zeigen = SEITE; zeichne(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !beschaeftigt && !document.querySelector('dialog[open]')) lade(); });
