@@ -2,6 +2,7 @@
 // Inhalt: Tabelle wie in kern.js oder { zurueck: true } für den Stand vor der letzten Tabelle.
 // Mit offenAn (Adresse eines Umschlags) kommt in tabellen/offen.txt verschlossen zurück, welche Gottesdienste noch keine Kapitel haben: nur Kennung und Datum.
 // Zusätzlich mitKapiteln: true gibt stattdessen die mit Kapiteln zurück: Kennung, Datum, Zahl der Einträge, davon aus einer Tabelle.
+// zeige: [Kennungen] gibt verschlossen deren Einträge zurück, um das Eintragen nachzuprüfen.
 // Die Ausgaben sind öffentlich: nur Anzahlen, nie Titel, Daten, Links, Video-IDs oder Schlüssel.
 'use strict';
 const K = require('../kern.js'), U = require('./umschlag.js');
@@ -33,10 +34,10 @@ const wieder = async f => { for (let n = 0; n < 5; n++) { if (await f()) return;
     const alt = JSON.stringify(d);
     if (zurueck) { K.nimmZurueck(d, vorher); meldung = 'Zurückgenommen: ' + vorher.length + ' Gottesdienste.'; }
     else if (tab) { const e = K.wendeTabelleAn(d, tab); vorher = e.vorher; meldung = 'Eingetragen: ' + e.geaendert.length + ' Gottesdienste, nicht gefunden: ' + e.fehlt.length + '.'; }
-    d = K.sauberDaten(d); liste = t.mitKapiteln === true ? d.videos.map(v => [v.id, v.datum, v.kapitel.length, v.kapitel.filter(k => k.auto).length]) : d.ohne.map(v => [v.id, v.datum]); return JSON.stringify(d) === alt || lege('daten.txt', await K.verschluessle(d, ZUGANGSCODE), s.sha); // false: die App hat gleichzeitig gespeichert
+    d = K.sauberDaten(d); liste = t && Array.isArray(t.zeige) ? d.videos.filter(v => t.zeige.includes(v.id)).map(v => [v.id, v.datum, v.kapitel]) : t.mitKapiteln === true ? d.videos.map(v => [v.id, v.datum, v.kapitel.length, v.kapitel.filter(k => k.auto).length]) : d.ohne.map(v => [v.id, v.datum]); return JSON.stringify(d) === alt || lege('daten.txt', await K.verschluessle(d, ZUGANGSCODE), s.sha); // false: die App hat gleichzeitig gespeichert
   });
   if (!zurueck && vorher.length) { const text = await K.verschluessle(vorher, ZUGANGSCODE); await wieder(async () => lege('tabellen/vorher.txt', text, (await api('tabellen/vorher.txt')).sha)); }
   await wieder(async () => { const x = await api('tabellen/eingang.txt'); return x.status === 404 || x.sha !== ein.sha || (await api('tabellen/eingang.txt', 'DELETE', { sha: x.sha })).status === 200; }); // eine neuere Tabelle bleibt liegen
-  if (offen) { const text = U.verschliesse(liste, offen); await wieder(async () => lege('tabellen/offen.txt', text, (await api('tabellen/offen.txt')).sha)); meldung += (t.mitKapiteln === true ? ' Gottesdienste mit Kapiteln: ' : ' Offene Gottesdienste: ') + liste.length + '.'; }
+  if (offen) { const text = U.verschliesse(liste, offen); await wieder(async () => lege('tabellen/offen.txt', text, (await api('tabellen/offen.txt')).sha)); meldung += (Array.isArray(t.zeige) ? ' Nachgesehen: ' : t.mitKapiteln === true ? ' Gottesdienste mit Kapiteln: ' : ' Offene Gottesdienste: ') + liste.length + '.'; }
   console.log(meldung.trim());
 })().catch(e => { console.log('::error::' + (e.eigen ? e.message : 'Unerwarteter Fehler.')); process.exit(1); });
