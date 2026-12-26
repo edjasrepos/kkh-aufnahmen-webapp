@@ -40,14 +40,14 @@ Zwei Tabs, beide mit demselben Video und dem Werkzeug:
 **Der Anfang:** Die Übertragung beginnt meist mitten im gemeinsamen Gesang, und die Folien sind noch nicht umgestellt. Sie können sogar vom letzten Mal stammen: noch nichts daraus ableiten. B hört deshalb ab 0:00 **durchgehend** mit, bis eine angesagte Liednummer oder Begrüßung zur neuen Folie passt. Das erste Kapitel beginnt bei 0:00. Den Titel des ersten Liedes möglichst aus der Ansage oder aus der ersten gehörten Zeile, dann `unsicher`.
 Reicht das Zurückspulen nicht bis zum Anfang (`stand().anfang` größer als 0), beim frühesten Punkt beginnen und den fehlenden Teil nach dem Ende nachholen.
 
-**Danach im Takt:** `sleep 100` im Hintergrund, dann in A `KKH.neu()` und in B `KKH.neu()`. Während einer Predigt genügen 240 Sekunden. Jeweils:
+**Danach im Takt:** `sleep 100` im Hintergrund, dann in A `KKH.neu()` und in B `KKH.neu()`. Läuft eine Predigt sicher, hört B nicht mit und nur A wird alle 120 Sekunden abgerufen, ohne Zwischenmeldung im Chat: Das spart viel Platz im Gespräch, und das Ende fällt trotzdem schnell auf. Jeweils:
 1. `bildwechsel` und `stellen` zeigen, wo etwas Neues beginnen kann. Eine Folie ist nur ein **Hinweis**: Sie kommt oft zu früh oder zu spät.
 2. Bild ansehen: `await KKH.blatt([sek, …])`, Bildschirmfoto, `KKH.blatt()`. Meldet es „ohne Bild“, in Tab B `await KKH.bilder([sek, …])`, aber nur, wenn B gerade nichts hört. Gut für Liednummer, Bibelstelle, Chor, Gruppe, Kinder.
 3. B hört 20 Sekunden vor bis 60 Sekunden nach dem Übergang: Ansage, Nummer, Titel, Bibelstelle.
 4. Beginn und Ende mit `KKH.pegel([[a, b]])` auf 2 Sekunden genau bestimmen.
 5. Kapitel eintragen und **senden**. Das laufende Kapitel steht schon ohne `bis` als letzte Zeile in der Tabelle, mit leerem Titel, solange er nicht klar ist. Spätere Berichtigungen einfach mit der nächsten Tabelle schicken.
 Hört B bei einem Rückstand noch zu, während Neues kommt: erst die laufenden Übergänge, dann die älteren. Predigten geben Zeit zum Aufholen. Predigten nicht ganz anhören, nur Beginn, Ende und auffällige Stellen (eine Strophe oder ein Gebet mittendrin).
-Nach jedem Kapitel eine Zeile in `ID.md`: bis wohin geprüft, was noch offen ist. So geht es auch nach einer Unterbrechung weiter.
+Nach jedem Kapitel eine Zeile in `ID.md`: bis wohin geprüft, was noch offen ist. So geht es auch nach einer Unterbrechung weiter. Wurde das Gespräch zusammengefasst, zuerst diese Datei und `stand\ID.md` neu lesen, die laufenden Tabs weiterbenutzen und nicht von vorn beginnen.
 
 **Ende:** Nach Schlussvers und Verabschiedung oder wenn `stand().zuEnde` wahr ist. Letztes `bis` setzen, senden, dann Abschnitt 4.
 
