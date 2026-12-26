@@ -225,7 +225,7 @@
       v.kapitel = fest.filter(k => !(frei.has(k) && !k.titel && !k.hand && !eigenesT(k) && (k.art === 'Gemeinsamer Gesang' || g.kapitel.some(z => z.kat === k.kat && z.titel))));
       for (const z of g.kapitel) {
         const k = paar.get(z);
-        if (k) { if (!k.hand) { k.t = z.t; delete k.von; delete k.bis; if (z.bis) k.bis = z.bis; } if (!k.titel && z.titel && worte(z) !== woerter(k.art).join(' ')) { k.titel = z.titel; if (/[&+]|\bund\b/.test(k.art)) { k.art = z.art; k.kat = z.kat; } if (z.unsicher) k.unsicher = true; } continue; } // Sammelkapitel wie „Gemeinsamer Gesang & Abschluss“ werden aufgeteilt
+        if (k) { if (!k.hand) { k.t = z.t; delete k.von; delete k.bis; if (z.bis) k.bis = z.bis; } if (!k.titel && z.titel && worte(z) !== woerter(k.art).join(' ')) { k.titel = z.titel; if ((z.kat !== k.kat && (v.yt || []).some(y => y[0] === k.id && y[2] === k.art)) || /[&+]|\bund\b/.test(k.art)) { k.art = z.art; k.kat = z.kat; } if (z.unsicher) k.unsicher = true; } continue; } // Sammelkapitel wie „Gemeinsamer Gesang & Abschluss“ werden aufgeteilt
         const a = alt.find(x => x.kat === z.kat && Math.abs(x.t - z.t) <= 60 && !belegt.has(x.id)); let id = a ? a.id : z.id; while (belegt.has(id)) id += 'a'; belegt.add(id); v.kapitel.push({ ...z, id }); // gleiche Kennung: Playlists bleiben heil
       }
       if (g.id && g.richtig) v.datum = g.richtig; // falsches Datum im Videotitel berichtigen, nur mit eindeutiger Kennung

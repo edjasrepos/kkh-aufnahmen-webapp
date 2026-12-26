@@ -160,3 +160,13 @@ test('Tabelle: berichtigt ein falsches Datum, auch nach erneutem Abruf bei YouTu
   K.wendeAn(d, [{ id: 'AAAAAAAAAAA', titel: 'Gottesdienst 25.04.2026', datum: '2026-04-25', dauer: 7000, kapitel: K.kapitelAus('0:10 Chorlied: A\n5:00 Predigt: B') }], 1); a.equal(K.sauberDaten(d).videos[0].datum, '2026-05-25');
   a.equal(lauf({ richtig: '2026-05-25' }).videos[0].datum, '2026-04-25', 'ohne Kennung nicht'); a.equal(lauf({ id: 'AAAAAAAAAAA', richtig: 'x' }).videos[0].datum, '2026-04-25');
 });
+test('Tabelle: nennt ein Kapitel ohne Titel die falsche Art, gilt die Art aus der Tabelle; Handänderungen bleiben', () => {
+  const lauf = art => {
+    const roh = K.kapitelAus('0:00 Gemeinsamer Gesang'), d = K.sauberDaten({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-03-07', dauer: 7000, kapitel: roh, yt: K.alsYt(roh) }], ohne: [] });
+    if (art) Object.assign(d.videos[0].kapitel[0], { art, kat: K.kategorie(art) });
+    K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-03-07', kapitel: [{ von: '0:00', bis: '5:14', kat: 'Berichte/Beiträge', titel: 'Vorstellung der Bücher' }, { von: '6:11', bis: '7:13', kat: 'Gemeinsamer Gesang', titel: 'GL 59' }] }] }));
+    return K.sauberDaten(d).videos[0].kapitel.map(k => [k.t, k.kat, k.titel]);
+  };
+  a.deepEqual(lauf(), [[0, 'Berichte/Beiträge', 'Vorstellung der Bücher'], [371, 'Gemeinsamer Gesang', 'GL 59']]);
+  a.equal(lauf('Orchester')[0][1], 'Orchester', 'von Hand gewählte Art bleibt');
+});
