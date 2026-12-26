@@ -205,7 +205,7 @@
   // Vorhandene Einträge behalten Kennung, Titel und Inhalt und bekommen nur Beginn und Ende; frühere Tabelleneinträge werden ersetzt.
   function liesTabelle(t) {
     if (!t || t.kkhTabelle !== 1 || !Array.isArray(t.gottesdienste)) return null;
-    const l = t.gottesdienste.slice(0, 1000).map(g => g && Array.isArray(g.kapitel) ? { id: ID.test(g.id) ? g.id : '', datum: text(g.datum, 10), kapitel: g.kapitel.slice(0, 200).map(z => {
+    const l = t.gottesdienste.slice(0, 1000).map(g => g && Array.isArray(g.kapitel) ? { id: ID.test(g.id) ? g.id : '', datum: text(g.datum, 10), ...(/^\d{4}-\d\d-\d\d$/.test(g.richtig) && { richtig: g.richtig }), kapitel: g.kapitel.slice(0, 200).map(z => {
       if (!z || !KATEGORIEN.includes(z.kat)) return null;
       const t = sekunden(text(z.von, 9)), bis = sekunden(text(z.bis, 9)); if (t === null) return null;
       return sauberKapitel({ id: 'a' + t, t, ...(bis !== null && { bis }), kat: z.kat, art: text(z.art, 100) || z.kat, titel: z.titel, notiz: z.notiz, auto: true, unsicher: z.unsicher === true });
@@ -228,6 +228,7 @@
         if (k) { if (!k.hand) { k.t = z.t; delete k.von; delete k.bis; if (z.bis) k.bis = z.bis; } if (!k.titel && z.titel && worte(z) !== woerter(k.art).join(' ')) { k.titel = z.titel; if (/[&+]|\bund\b/.test(k.art)) { k.art = z.art; k.kat = z.kat; } if (z.unsicher) k.unsicher = true; } continue; } // Sammelkapitel wie „Gemeinsamer Gesang & Abschluss“ werden aufgeteilt
         const a = alt.find(x => x.kat === z.kat && Math.abs(x.t - z.t) <= 60 && !belegt.has(x.id)); let id = a ? a.id : z.id; while (belegt.has(id)) id += 'a'; belegt.add(id); v.kapitel.push({ ...z, id }); // gleiche Kennung: Playlists bleiben heil
       }
+      if (g.id && g.richtig) v.datum = g.richtig; // falsches Datum im Videotitel berichtigen, nur mit eindeutiger Kennung
       v.kapitel.sort((a, b) => a.t - b.t); erg.geaendert.push(v.datum);
     }
     return erg;

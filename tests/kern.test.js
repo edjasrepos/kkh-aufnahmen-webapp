@@ -154,3 +154,9 @@ test('Tabelle: altes Kapitel ohne Titel mitten in einem Lied entfällt, wenn die
   a.deepEqual(lauf([{ von: '1:14:13', bis: '1:15:17', kat: 'Abendmahl/Taufe/Segnung', titel: 'Einsetzungsworte' }, lied]), [[4453, 'Abendmahl/Taufe/Segnung'], [4923, 'Gemeinsamer Gesang']]);
   a.equal(lauf([lied]).length, 2, 'ohne Ersatz bleibt es stehen');
 });
+test('Tabelle: berichtigt ein falsches Datum, auch nach erneutem Abruf bei YouTube', () => {
+  const lauf = g => { const d = K.sauberDaten({ videos: [{ id: 'AAAAAAAAAAA', titel: 'Gottesdienst 25.04.2026', datum: '2026-04-25', dauer: 7000, kapitel: K.kapitelAus('0:10 Chorlied: A') }], ohne: [] }); K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ datum: '2026-04-25', kapitel: [{ von: '0:10', bis: '1:00', kat: 'Chorlied', titel: 'A' }], ...g }] })); return d; };
+  const d = lauf({ id: 'AAAAAAAAAAA', richtig: '2026-05-25' }); a.equal(d.videos[0].datum, '2026-05-25');
+  K.wendeAn(d, [{ id: 'AAAAAAAAAAA', titel: 'Gottesdienst 25.04.2026', datum: '2026-04-25', dauer: 7000, kapitel: K.kapitelAus('0:10 Chorlied: A\n5:00 Predigt: B') }], 1); a.equal(K.sauberDaten(d).videos[0].datum, '2026-05-25');
+  a.equal(lauf({ richtig: '2026-05-25' }).videos[0].datum, '2026-04-25', 'ohne Kennung nicht'); a.equal(lauf({ id: 'AAAAAAAAAAA', richtig: 'x' }).videos[0].datum, '2026-04-25');
+});
