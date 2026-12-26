@@ -138,3 +138,8 @@ test('Zeiten ohne Text sind das Ende des Eintrags davor; schon gespeicherte vers
   let d = K.sauberDaten({ videos: [v] }); d.videos[0].kapitel.find(k => k.t === 5592).bis = 5760; const e = K.wendeAn(d, [{ ...v, kapitel: K.kapitelAus(text) }], 1); d = K.sauberDaten(d);
   a.deepEqual(e.fragen, []); a.deepEqual(d.videos[0].kapitel.map(k => [k.t, k.bis]), [[0, undefined], [3182, 3367], [3413, undefined], [3812, 5564], [5592, 5760], [5984, 6221]], 'genaueres Ende bleibt');
 });
+test('Tabelle: Predigtkapitel, das bei YouTube schon Minuten vorher beim Gebet beginnt, wird nicht doppelt', () => {
+  const d = K.sauberDaten({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-12-06', dauer: 7200, kapitel: K.kapitelAus('10:00 Predigt 1: Lukas 21\n53:10 Predigt 2: Römer 1, 16-25') }], ohne: [] });
+  const t = K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-12-06', kapitel: [{ von: '10:05', bis: '40:00', kat: 'Predigt', titel: 'Lukas 21' }, { von: '53:15', bis: '56:00', kat: 'Gebet/Abschluss', titel: 'Gebet' }, { von: '58:59', bis: '1:33:34', kat: 'Predigt', titel: 'Römer 1, 16-25' }] }] });
+  K.wendeTabelleAn(d, t); a.deepEqual(d.videos[0].kapitel.map(k => [k.kat, k.t, k.bis]), [['Predigt', 605, 2400], ['Gebet/Abschluss', 3195, 3360], ['Predigt', 3539, 5614]]);
+});
