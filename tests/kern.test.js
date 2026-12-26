@@ -143,3 +143,8 @@ test('Tabelle: Predigtkapitel, das bei YouTube schon Minuten vorher beim Gebet b
   const t = K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-12-06', kapitel: [{ von: '10:05', bis: '40:00', kat: 'Predigt', titel: 'Lukas 21' }, { von: '53:15', bis: '56:00', kat: 'Gebet/Abschluss', titel: 'Gebet' }, { von: '58:59', bis: '1:33:34', kat: 'Predigt', titel: 'Römer 1, 16-25' }] }] });
   K.wendeTabelleAn(d, t); a.deepEqual(d.videos[0].kapitel.map(k => [k.kat, k.t, k.bis]), [['Predigt', 605, 2400], ['Gebet/Abschluss', 3195, 3360], ['Predigt', 3539, 5614]]);
 });
+test('Tabelle: Predigtkapitel ohne Titel bleibt nicht übrig und wird nicht zum Gruß davor', () => {
+  const d = K.sauberDaten({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-10-04', dauer: 9000, kapitel: K.kapitelAus('36:26 Predigt 1: Lukas 12, 16-21\n1:19:47 Predigt 2\n1:49:20 Predigt 3') }], ohne: [] });
+  const t = K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-10-04', kapitel: [['36:26', '59:10', 'Predigt', 'Lukas 12, 16-21'], ['1:19:47', '1:20:32', 'Berichte/Beiträge', 'Grüße'], ['1:24:34', '1:37:53', 'Predigt', 'Lukas 12, 16-21'], ['1:54:43', '2:09:24', 'Predigt', 'Galater 6, 7-9']].map(([von, bis, kat, titel]) => ({ von, bis, kat, titel })) }] });
+  K.wendeTabelleAn(d, t); a.deepEqual(d.videos[0].kapitel.map(k => [k.kat, k.titel, k.t]), t[0].kapitel.map(k => [k.kat, k.titel, k.t]));
+});

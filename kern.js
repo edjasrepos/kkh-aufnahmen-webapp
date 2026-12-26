@@ -220,7 +220,7 @@
       if (d.ohne.includes(v)) { d.ohne = d.ohne.filter(x => x !== v); v = { ...v, dauer: 0, kapitel: [], yt: [] }; d.videos.push(v); }
       const alt = v.kapitel.filter(k => k.auto), fest = v.kapitel.filter(k => !k.auto), frei = new Set(fest), paar = new Map(), worte = k => woerter(k.titel).join(' ');
       const suche = passt => { for (const z of g.kapitel) { if (paar.has(z)) continue; const k = [...frei].filter(k => passt(z, k)).sort((x, y) => Math.abs(x.t - z.t) - Math.abs(y.t - z.t))[0]; if (k) { paar.set(z, k); frei.delete(k); } } };
-      suche((z, k) => z.kat === k.kat && z.titel && worte(z) === worte(k) && Math.abs(z.t - k.t) <= 300); suche((z, k) => z.kat === k.kat && Math.abs(z.t - k.t) <= 120); suche((z, k) => z.kat === k.kat && z.titel && worte(z) === worte(k) && Math.abs(z.t - k.t) <= 900); suche((z, k) => Math.abs(z.t - k.t) <= 20);
+      suche((z, k) => z.kat === k.kat && z.titel && worte(z) === worte(k) && Math.abs(z.t - k.t) <= 300); suche((z, k) => z.kat === k.kat && Math.abs(z.t - k.t) <= 120); suche((z, k) => z.kat === k.kat && z.titel && worte(z) === worte(k) && Math.abs(z.t - k.t) <= 900); suche((z, k) => z.kat === 'Predigt' && k.kat === 'Predigt' && !k.titel && Math.abs(z.t - k.t) <= 900); suche((z, k) => Math.abs(z.t - k.t) <= 20);
       const belegt = new Set(fest.map(k => k.id)); // Zeiten ohne Text bei YouTube markieren meist nur ein Ende: ohne Gegenstück in der Tabelle entfallen sie
       v.kapitel = fest.filter(k => !(frei.has(k) && !k.titel && !k.hand && !eigenesT(k) && k.art === 'Gemeinsamer Gesang'));
       for (const z of g.kapitel) {
