@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.78'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.79'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -193,7 +193,7 @@
   }
   const aktionen = (v, k, alle, extern) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern], ['Teilen', () => teileStueck(stueck(v, k, alle))]];
   // Drei Punkte im großen Player: dasselbe Menü wie in der Liste und der Weg zum Gottesdienst
-  { const b = punkte('', '', () => []); b.id = 'sMehr'; b.title = 'Mehr'; b.setAttribute('aria-label', 'Mehr zum Eintrag im Player'); $('sText').after(b);
+  { const b = punkte('', '', () => []); b.id = 'sMehr'; b.title = 'Mehr'; b.setAttribute('aria-label', 'Mehr zum Eintrag im Player'); const d = el('div'); d.id = 'sSeite'; d.append(b); $('sText').after(d);
     b.onclick = () => {
       const s = Spieler.gezeigt(); if (!s) return; const v = daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid), extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, s.video, s.t);
       zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(', '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle, extern) : [[extern], ['Teilen', () => teileStueck(s)]])]);
@@ -234,7 +234,7 @@
   }
   $('sKnoepfe').prepend(zufallsknopf());
   { const b = el('button'); b.type = 'button'; b.id = 'sTeilen'; b.title = 'Teilen'; b.setAttribute('aria-label', 'Teilen'); b.append(symbol('M15.700 6.300 8.300 10.700M8.300 13.300l7.400 4.400M20.500 5a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M8.500 12a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M20.500 19a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0'));
-    b.onclick = () => { const s = Spieler.gezeigt(); if (s) teileStueck(s); }; $('sKnoepfe').prepend(b); }
+    b.onclick = () => { const s = Spieler.gezeigt(); if (s) teileStueck(s); }; $('sSeite').append(b); }
   function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', spielknoepfe);
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
