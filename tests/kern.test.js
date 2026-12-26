@@ -170,3 +170,7 @@ test('Tabelle: nennt ein Kapitel ohne Titel die falsche Art, gilt die Art aus de
   a.deepEqual(lauf(), [[0, 'Berichte/Beiträge', 'Vorstellung der Bücher'], [371, 'Gemeinsamer Gesang', 'GL 59']]);
   a.equal(lauf('Orchester')[0][1], 'Orchester', 'von Hand gewählte Art bleibt');
 });
+test('Tabelle: „fest“ ersetzt Art und Titel eines vorhandenen Kapitels, sonst bleiben sie', () => {
+  const lauf = fest => { const d = K.sauberDaten({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-03-07', dauer: 7000, kapitel: K.kapitelAus('0:00 Gemeinsamer Gesang: Bücher') }], ohne: [] }); K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-03-07', kapitel: [{ von: '0:00', bis: '5:14', kat: 'Berichte/Beiträge', titel: 'Vorstellung der Bücher', fest }] }] })); return K.sauberDaten(d).videos[0].kapitel; };
+  const [k] = lauf(true); a.deepEqual([k.kat, k.titel, k.fest], ['Berichte/Beiträge', 'Vorstellung der Bücher', undefined]); a.equal(lauf(undefined)[0].kat, 'Gemeinsamer Gesang');
+});

@@ -208,7 +208,7 @@
     const l = t.gottesdienste.slice(0, 1000).map(g => g && Array.isArray(g.kapitel) ? { id: ID.test(g.id) ? g.id : '', datum: text(g.datum, 10), ...(/^\d{4}-\d\d-\d\d$/.test(g.richtig) && { richtig: g.richtig }), kapitel: g.kapitel.slice(0, 200).map(z => {
       if (!z || !KATEGORIEN.includes(z.kat)) return null;
       const t = sekunden(text(z.von, 9)), bis = sekunden(text(z.bis, 9)); if (t === null) return null;
-      return sauberKapitel({ id: 'a' + t, t, ...(bis !== null && { bis }), kat: z.kat, art: text(z.art, 100) || z.kat, titel: z.titel, notiz: z.notiz, auto: true, unsicher: z.unsicher === true });
+      const k = sauberKapitel({ id: 'a' + t, t, ...(bis !== null && { bis }), kat: z.kat, art: text(z.art, 100) || z.kat, titel: z.titel, notiz: z.notiz, auto: true, unsicher: z.unsicher === true }); if (k && z.fest === true) k.fest = true; return k; // fest: geprüfte Berichtigung, ersetzt auch Art und Titel
     }).filter(Boolean).sort((a, b) => a.t - b.t) } : null).filter(g => g && g.kapitel.length);
     return l.length ? l : null;
   }
@@ -225,6 +225,7 @@
       v.kapitel = fest.filter(k => !(frei.has(k) && !k.titel && !k.hand && !eigenesT(k) && (k.art === 'Gemeinsamer Gesang' || g.kapitel.some(z => z.kat === k.kat && z.titel))));
       for (const z of g.kapitel) {
         const k = paar.get(z);
+        if (k && z.fest) { k.art = z.art; k.kat = z.kat; if (z.titel) k.titel = z.titel; }
         if (k) { if (!k.hand) { k.t = z.t; delete k.von; delete k.bis; if (z.bis) k.bis = z.bis; } if (!k.titel && z.titel && worte(z) !== woerter(k.art).join(' ')) { k.titel = z.titel; if ((z.kat !== k.kat && (v.yt || []).some(y => y[0] === k.id && y[2] === k.art)) || /[&+]|\bund\b/.test(k.art)) { k.art = z.art; k.kat = z.kat; } if (z.unsicher) k.unsicher = true; } continue; } // Sammelkapitel wie „Gemeinsamer Gesang & Abschluss“ werden aufgeteilt
         const a = alt.find(x => x.kat === z.kat && Math.abs(x.t - z.t) <= 60 && !belegt.has(x.id)); let id = a ? a.id : z.id; while (belegt.has(id)) id += 'a'; belegt.add(id); v.kapitel.push({ ...z, id }); // gleiche Kennung: Playlists bleiben heil
       }
