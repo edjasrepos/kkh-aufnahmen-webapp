@@ -162,11 +162,21 @@
     const suche = passt => { for (const n of neu) { if (paar.has(n)) continue; const b = [...frei].filter(b => passt(n, b)).sort((x, y) => Math.abs(x.t - n.t) - Math.abs(y.t - n.t))[0]; if (b) { paar.set(n, b); frei.delete(b); } } };
     suche((n, b) => n.t === b.t && worte(n) === worte(b)); suche((n, b) => n.titel && worte(n) === worte(b)); suche((n, b) => n.t === b.t); suche((n, b) => worte(n) === worte(b) && Math.abs(n.t - b.t) <= 300);
     const belegt = new Set([...v.kapitel, ...basis].map(k => k.id)), stand = [];
+    // Eigene Einträge (vom Laptop, aus einer Tabelle oder von Hand) nur verbessern: fehlende oder unsichere Titel, nie Zeiten oder gute Titel
+    const gleich = new Map(), eigene = v.kapitel.filter(eigenesT).sort((x, y) => x.t - y.t);
+    for (const n of neu) {
+      const abstand = x => Math.abs(x.t - n.t); // ohne Ende gilt nur die nähere Umgebung, sonst verschwände das nächste Lied
+      const x = eigene.filter(x => x.kat === n.kat && (abstand(x) <= (x.auto ? 60 : 15) || (x.bis && n.t > x.t - 120 && n.t < x.bis))).sort((x, y) => abstand(x) - abstand(y))[0]; if (x) gleich.set(n, x);
+    }
+    for (const x of eigene) {
+      const n = neu.filter(n => gleich.get(n) === x && n.titel).sort((p, q) => Math.abs(p.t - x.t) - Math.abs(q.t - x.t))[0]; if (!n) continue;
+      if (!x.titel) { x.titel = n.titel; delete x.unsicher; } else if (x.auto && x.unsicher && istMusik(x) && Math.abs(n.t - x.t) <= 60) { x.titel = n.titel; delete x.unsicher; }
+    }
     for (const n of neu) {
       const b = paar.get(n);
       if (!b) {
         let id = 'k' + n.t; while (belegt.has(id)) id += 'a'; belegt.add(id); const k = { ...n, id }; stand.push(k);
-        if (v.kapitel.some(x => eigenesT(x) && Math.abs(x.t - n.t) <= (x.auto ? 60 : 15))) continue; // steht schon von Hand da
+        if (gleich.has(n) || v.kapitel.some(x => eigenesT(x) && Math.abs(x.t - n.t) <= (x.auto ? 60 : 15))) continue; // steht schon von Hand da
         if (alt) frage('neu', k); else v.kapitel.push(k); continue;
       }
       stand.push({ ...n, id: b.id });

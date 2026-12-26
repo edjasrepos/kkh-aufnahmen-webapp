@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.86'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.87'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -135,7 +135,7 @@
       const probe = K.sauberDaten(structuredClone(daten)), vorher = JSON.stringify(probe); K.wendeAn(probe, gelesen, jetzt());
       if (JSON.stringify(K.sauberDaten(probe)) !== vorher) await speichere(d => { erg = K.wendeAn(d, gelesen, jetzt()); return d; }); else erg = { gefunden: 0, geaendert: 0, fragen: [] };
       const einzeln = ids.length === 1, leer = einzeln && gelesen[0] && !gelesen[0].kapitel.length;
-      melde([leer ? 'Bei YouTube stehen noch keine Kapitel' : '', erg.gefunden ? (einzeln ? 'Kapitel gefunden' : 'Kapitel gefunden bei ' + erg.gefunden) : '', erg.geaendert ? (einzeln ? 'Aktualisiert' : 'Geändert: ' + erg.geaendert) : '', erg.fragen.length ? 'Bitte prüfen: ' + erg.fragen.length : '', fehlt ? (einzeln ? 'YouTube kennt dieses Video nicht mehr' : 'bei YouTube nicht gefunden: ' + fehlt) : ''].filter(Boolean).join(', ') || 'Alles ist auf dem neuesten Stand');
+      melde([leer ? 'Bei YouTube stehen noch keine Kapitel' : '', erg.gefunden ? (einzeln ? 'Kapitel gefunden' : 'Kapitel gefunden bei ' + erg.gefunden) : '', erg.geaendert ? (einzeln ? 'Abgeglichen' : 'Geändert: ' + erg.geaendert) : '', erg.fragen.length ? 'Bitte prüfen: ' + erg.fragen.length : '', fehlt ? (einzeln ? 'YouTube kennt dieses Video nicht mehr' : 'bei YouTube nicht gefunden: ' + fehlt) : ''].filter(Boolean).join(', ') || 'Alles ist auf dem neuesten Stand');
       if (erg.fragen.length) { eingang = erg.fragen; zeigeEingang(true); }
     } catch (e) { melde(e.message); } finally { beschaeftigt = false; }
   }
@@ -290,7 +290,7 @@
       n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
       const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise')); kopfz.append(t);
-      kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Aktualisieren', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
+      kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
@@ -450,7 +450,7 @@
   // ---------- Hinzufügen ----------
   function zeigeOhne() {
     $('ohne').replaceChildren(); const alle = [...daten.videos, ...daten.ohne];
-    if (lies('yt') && alle.length) { const b = el('button', 'Alle aktualisieren'); b.type = 'button'; b.id = 'alleAkt'; b.onclick = () => { $('dNeu').close(); aktualisiere(alle.filter(v => !v.chat).map(v => v.id)); }; $('ohne').append(el('h3', 'Vorhandene Aufnahmen'), el('p', 'Holt geänderte Kapitel von YouTube. Deine eigenen Änderungen bleiben erhalten.', 'leise'), b); }
+    if (lies('yt') && alle.length) { const b = el('button', 'Alle mit YouTube abgleichen'); b.type = 'button'; b.id = 'alleAkt'; b.onclick = () => { $('dNeu').close(); aktualisiere(alle.filter(v => !v.chat).map(v => v.id)); }; $('ohne').append(el('h3', 'Vorhandene Aufnahmen'), el('p', 'Ergänzt fehlende Kapitel und Titel von YouTube. Deine eigenen Änderungen und die Kapitel vom Laptop bleiben erhalten.', 'leise'), b); }
   }
   const handModus = () => { $('nHand').hidden = !!lies('yt') || K.videoIds($('nLinks').value).length !== 1; };
   $('zuNeu').onclick = () => { $('fNeu').reset(); $('nFehler').textContent = ''; handModus(); zeigeOhne(); $('dNeu').showModal(); };

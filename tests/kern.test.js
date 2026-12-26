@@ -202,3 +202,11 @@ test('Link aus dem Chat: keine Kapitel von YouTube; Link aus der App: wie bisher
     a.equal(faellig(e, 5100)[0], 'CHATVIDEO01'); const r = K.wendeTabelleAn(e, g(kapitel), 5100); e = K.sauberDaten(e); a.deepEqual(faellig(e, 5100), ['', '']); a.equal(JSON.stringify(K.sauberDaten(K.nimmZurueck(e, r.vorher))), vor);
   }
 });
+test('Abgleich mit YouTube verbessert Einträge vom Laptop nur: Titel ergänzen, Fehlendes ergänzen, nichts doppelt', () => {
+  const id = 'CHATVIDEO01', z = (von, bis, kat, titel, unsicher) => ({ von, bis, kat, titel, unsicher });
+  let d = { videos: [], ohne: [] }; K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id, neu: true, name: 'x', datum: '2026-12-27', kapitel: [z('0:00', '4:00', 'Gemeinsamer Gesang', 'GL 5: Test'), z('10:00', '30:00', 'Predigt', 'Johannes 3, 16'), z('40:00', '44:00', 'Chorlied', ''), z('44:30', '47:00', 'Chorlied', 'Nach Gehör', true), z('60:00', '64:00', 'Orchester', '')] }] }), 1); d = K.sauberDaten(d);
+  const text = '0:00 Gemeinsamer Gesang: Anders\n10:30 Predigt 1: Lukas 2\n42:30 Chorlied: Stern\n44:40 Chorlied: Richtig\n50:00 Gruppenlied: Fehlt noch\n1:00:10 Orchester', gleiche = t => K.wendeAn(d, [{ id, titel: 'x', datum: '2026-12-27', dauer: 6000, kapitel: K.kapitelAus(t) }], 2);
+  const zeiten = () => { d = K.sauberDaten(d); return d.videos[0].kapitel.map(k => [k.t, k.bis, k.titel, !!k.unsicher]); }; a.deepEqual(gleiche(text).fragen, []);
+  const soll = [[0, 240, 'GL 5: Test', false], [600, 1800, 'Johannes 3, 16', false], [2400, 2640, 'Stern', false], [2670, 2820, 'Richtig', false], [3000, undefined, 'Fehlt noch', false], [3600, 3840, '', false]]; a.deepEqual(zeiten(), soll);
+  a.equal(gleiche(text).geaendert, 0); soll[5][2] = 'Suite'; a.equal(gleiche(text + ': Suite').geaendert, 1); a.deepEqual(zeiten(), soll); // Titel später bei YouTube nachgetragen
+});
