@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.87'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.88'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -185,9 +185,11 @@
   // Eintrag für den Player; Ende = Beginn des nächsten Kapitels. Die Liste zeigt dieselben Zeiten
   // Ist das Ende bekannt, spielt der Player etwas Ruhe mit: VOR und NACH in Sekunden, aber nie in den Nachbareintrag hinein. Ein gehörter Liedanfang (von) bleibt genau.
   const VOR = 2, NACH = 2;
+  // Läuft die Übertragung noch? Der Laptop trägt die Dauer erst nach dem Ende ein.
+  const istLive = v => !!v.chat && !v.dauer && !!v.seit && jetzt() - v.seit < 4 * 3600 && v.datum === K.tagHier(jetzt());
   function stueck(v, k, alle) { const i = alle.findIndex(x => x.id === k.id), n = alle[i + 1], p = alle[i - 1], e = n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, t = k.von && (!e || k.von < e) ? k.von : k.t, genau = k.bis > t && (!e || k.bis < e), bis = genau ? k.bis : e;
     const start = t !== k.t || (p ? !(p.bis <= t) : !k.bis) ? t : Math.max(p ? p.bis : 0, t - VOR);
-    return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || k.art || 'Ohne Titel', art: k.titel ? k.art : '', musik: K.istMusik(k), info: mitFest(v.datum.split('-').reverse().join('.')) }; }
+    return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || k.art || 'Ohne Titel', art: k.titel ? k.art : '', musik: K.istMusik(k), live: istLive(v) && k.id !== 'ganz' || undefined, info: mitFest(v.datum.split('-').reverse().join('.')) }; }
   // Teilen: YouTube-Link mit Startzeit und kurzem Text. Nie einen Link zur App: er würde ohne Zugang nichts nützen, der Zugangscode bleibt hier.
   async function teile(text) {
     if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -310,9 +312,9 @@
         let j = i + 1; while (j < l.length && GRUPPEN[l[i].kat] && l[j].kat === l[i].kat && alle.indexOf(l[j]) === alle.indexOf(l[j - 1]) + 1) j++;
         const teil = l.slice(i, j), zeilen = teil.map(zeile); if (teil.length > 1) ul.append(gruppe(v, teil, zeilen, alle)); ul.append(...zeilen); i = j;
       }
-      if (v.wartet) {
-        const ganz = { id: 'ganz', t: 0, titel: 'Ganzer Gottesdienst' }, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), p = spielknopf(v.id, 'ganz', ganz.titel, () => Spieler.spiele([stueck(v, ganz, [ganz])], 0, melde));
-        a.type = 'button'; a.onclick = () => p.click(); d.append(el('strong', ganz.titel), el('span', K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel', 'leise')); a.append(el('time', '0:00'), d); kn.append(p); li.append(a, kn); ul.append(li);
+      if (v.wartet || (istLive(v) && !filtert)) {
+        const live = istLive(v), ganz = { id: 'ganz', t: 0, titel: live ? 'Live mithören' : 'Ganzer Gottesdienst' }, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), p = spielknopf(v.id, 'ganz', ganz.titel, () => Spieler.spiele([stueck(v, ganz, [ganz])], 0, melde));
+        a.type = 'button'; a.onclick = () => p.click(); d.append(el('strong', ganz.titel), el('span', live ? 'Kapitel kommen nach und nach' : K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel', 'leise')); a.append(el('time', live ? 'Live' : '0:00'), d); kn.append(p); li.append(a, kn); ul.prepend(li);
       }
       b.append(kopfz, ul); return b;
     }).filter(Boolean);
@@ -365,8 +367,8 @@
     $('tEinlesen').onclick = () => $('tDatei').click();
     $('tDatei').onchange = async () => { const f = $('tDatei').files[0]; if (!f) return; let t = null; try { if (f.size < 2e7) t = K.liesTabelle(JSON.parse(await f.text())); } catch (e) { /* unten gemeldet */ } $('tDatei').value = '';
       if (!t) return sage('Diese Datei ist keine Tabelle für die App.');
-      tu(async () => { let erg; const probe = K.wendeTabelleAn(structuredClone(daten), t); if (!probe.geaendert.length) return sage('Kein passender Gottesdienst gefunden: ' + tage(probe.fehlt));
-        await speichere(d => { erg = K.wendeTabelleAn(d, t); return d; }); schreib('vorTabelle', JSON.stringify(erg.vorher)); sage('Eingetragen: ' + tage(erg.geaendert) + (erg.fehlt.length ? '. Nicht gefunden: ' + tage(erg.fehlt) : '') + '.'); }); };
+      tu(async () => { let erg; const probe = K.wendeTabelleAn(structuredClone(daten), t, jetzt()); if (!probe.geaendert.length) return sage('Kein passender Gottesdienst gefunden: ' + tage(probe.fehlt));
+        await speichere(d => { erg = K.wendeTabelleAn(d, t, jetzt()); return d; }); schreib('vorTabelle', JSON.stringify(erg.vorher)); sage('Eingetragen: ' + tage(erg.geaendert) + (erg.fehlt.length ? '. Nicht gefunden: ' + tage(erg.fehlt) : '') + '.'); }); };
     $('tZurueck').onclick = () => { let l; try { l = JSON.parse(lies('vorTabelle')); } catch (e) { return; } if (!confirm('Den Stand vor der letzten Tabelle für ' + l.length + (l.length === 1 ? ' Gottesdienst' : ' Gottesdienste') + ' zurückholen? Spätere Änderungen daran gehen verloren.')) return; tu(async () => { await speichere(d => K.nimmZurueck(d, l)); schreib('vorTabelle', ''); sage('Zurückgenommen.'); }); }; }
   $('kLoeschen').onclick = () => { if (confirm('Diesen Eintrag für alle löschen?')) mach('kLoeschen', 'kFehler', async () => { await speichere(d => { const v = d.videos.find(x => x.id === offen.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== offen.id); return d; }); $('dKapitel').close(); }); };
   async function entferne(v) { if (!confirm('Aufnahme vom ' + tag(v.datum) + ' für alle entfernen? Auch deine Ergänzungen gehen verloren.')) return; try { await speichere(d => { d.videos = d.videos.filter(x => x.id !== v.id); d.ohne = d.ohne.filter(x => x.id !== v.id); return d; }); melde('Aufnahme entfernt.'); } catch (e) { melde(e.message); } }

@@ -14,9 +14,9 @@ const Spieler = (() => {
     $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1;
   }
   // halt: gemerkte Stelle nach dem Neuladen, solange YouTube noch nicht läuft; beginn: Stelle, ab der geladen wurde
-  let halt = null, beginn = 0;
+  let halt = null, beginn = 0, seit = 0, geholt = 0;
   function starte(n, ab) {
-    halt = null; beginn = Math.floor(ab === undefined ? liste[n].t : ab); nr = n; dran = false; fertig = false; sprung = 0; spielt = false; gesamt = 0; zieht = false; $('sZeit').textContent = ''; balken(0); const s = liste[nr];
+    seit = Date.now(); geholt = 0; halt = null; beginn = Math.floor(ab === undefined ? liste[n].t : ab); nr = n; dran = false; fertig = false; sprung = 0; spielt = false; gesamt = 0; zieht = false; $('sZeit').textContent = ''; balken(0); const s = liste[nr];
     if (rahmen && !steht) { rahmen.remove(); rahmen = null; } // lädt noch und hört noch nicht zu
     if (!rahmen) {
       rahmen = document.createElement('iframe'); rahmen.title = 'YouTube-Player'; rahmen.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -33,6 +33,8 @@ const Spieler = (() => {
   function stand(zustand, neu) {
     const s = liste[nr]; let l = laeuft;
     if (neu !== undefined && Date.now() < sprung && Math.abs(neu - zeit) > 5) neu = undefined; // Nachzügler von vor dem Sprung
+    // Eine laufende Übertragung öffnet YouTube oft am aktuellen Punkt statt am gewünschten Beginn: dann dorthin springen
+    if (neu !== undefined && s.live && !sprung && geholt < 3 && Date.now() - seit < 15000 && neu - beginn > 30) { if (Date.now() - seit > 1200 * (geholt + 1)) { geholt++; befehl('seekTo', beginn, true); } return; }
     if (neu !== undefined) {
       if (zeit !== undefined && neu > zeit && neu - zeit < 5) l = true; // Zeit läuft weiter, also läuft das Lied
       zeit = neu; gemeldet = Date.now();
@@ -104,6 +106,6 @@ const Spieler = (() => {
   }
   $('sMinus').onclick = () => springe(-10); $('sPlus').onclick = () => springe(10);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
-  function erneuere(neu) { let anders = false; for (const s of new Set([...basis, ...liste])) { const n = neu(s); if (!n || JSON.stringify(n) === JSON.stringify(s)) continue; if (s === liste[nr]) anders = true; Object.assign(s, n); } if (anders) zeige(); }
+  function erneuere(neu) { let anders = false; for (const s of new Set([...basis, ...liste])) { const n = neu(s); if (!n || JSON.stringify(n) === JSON.stringify(s)) continue; if (s === liste[nr]) { anders = true; if (dran && !s.ende && n.ende && zeit >= n.ende - 1) n.ende = 0; } /* live mitgehört, das Ende kam erst danach: nicht mitten drin abbrechen */ Object.assign(s, n); } if (anders) zeige(); }
   return { erneuere, gezeigt: () => liste[nr], zustand, stelleHer, spiele, bereit, umschalten, aktuell, setzeZufall };
 })();
