@@ -1,0 +1,17 @@
+// Kapiteltext für YouTube: hält die Regeln von YouTube ein, und die App erkennt beim Abgleich alles wieder
+const test = require('node:test'), a = require('node:assert/strict'), K = require('../kern.js'), youtube = require('../laptop/youtube.js');
+const g = kapitel => ({ id: 'NNNNNNNNNNN', datum: '2026-12-27', dauer: 6000, kapitel });
+const GANZ = [['0:28', '3:50', 'Gemeinsamer Gesang', '', true], ['4:28', '7:25', 'Gemeinsamer Gesang', 'GL 377: Mich verlangt nicht'], ['8:00', '9:00', 'Gemeinsamer Gesang', 'Песнь возрождения 12: Пример'], ['12:08', '12:14', 'Begrüßung/Einleitung', ''], ['12:16', '13:08', 'Gebet/Abschluss', 'Gebet'], ['13:18', '14:40', 'Gebet/Abschluss', 'Glaubensbekenntnis', true], ['15:00', '15:30', 'Psalm/Lesung', 'Psalm 113'], ['15:35', '15:50', 'Psalm/Lesung', 'Jesaja 9, 1-6'],
+  ['18:32', '30:00', 'Predigt', 'Matthäus 2, 1-12'], ['30:10', '31:00', 'Gemeinsamer Gesang', 'GB 121: Stern (Str. 1)'], ['31:05', '40:00', 'Predigt', 'Matthäus 2, 1-12 (Fortsetzung)'], ['41:00', '42:00', 'Chorlied', 'Tochter Zion'], ['43:00', '44:00', 'Gruppenlied', ''], ['45:00', '46:00', 'Kinderchor', 'Ihr Kinderlein kommet'], ['46:30', '47:00', 'Orchester', ''], ['47:30', '48:00', 'Gedichte/Anspiele', 'Gedicht (1. Gedicht)'], ['48:10', '49:00', 'Weitere Lieder', 'Ein <Solo>'],
+  ['50:00', '1:20:00', 'Predigt', 'Römer 7, 7-25'], ['1:21:00', '1:22:00', 'Abendmahl/Taufe/Segnung', 'Taufe'], ['1:23:00', '1:24:00', 'Abendmahl/Taufe/Segnung', 'Beichte und Absolution'], ['1:25:00', '1:26:00', 'Berichte/Beiträge', 'Grüße und Bekanntmachungen', true], ['1:30:00', '1:33:00', 'Gebet/Abschluss', 'Schlussgebet, Vaterunser und Segen'], ['1:33:10', '1:34:00', 'Gemeinsamer Gesang', 'GB 20: Unsern Ausgang segne Gott (letzter Vers)']].map(([von, bis, kat, titel, unsicher]) => ({ von, bis, kat, titel, ...(unsicher && { unsicher }) }));
+test('Regeln von YouTube und Hinweise', () => {
+  const { text, hinweise } = youtube(g(GANZ)), z = text.split('\n'), t = z.map(x => K.sekunden(x.split(' ')[0])); a.equal(z[0], '0:00 Gemeinsamer Gesang'); a.ok(t.every((x, i) => !i || x - t[i - 1] >= 10)); a.ok(!/[<>]/.test(text));
+  a.ok(z.includes('18:32 Predigt 1: Matthäus 2, 1-12') && z.includes('31:05 Predigt 1: Matthäus 2, 1-12 (Fortsetzung)') && z.includes('50:00 Predigt 2: Römer 7, 7-25') && z.includes('4:28 GL 377: Mich verlangt nicht'), text);
+  a.ok(hinweise.some(h => /Ausgelassen.*12:08 Begrüßung/.test(h)) && hinweise.some(h => /Unsicher.*13:18/.test(h)) && hinweise.some(h => /Titel fehlt: 43:00/.test(h)));
+  a.match(youtube(g([{ von: '2:00', kat: 'Predigt', titel: 'X' }])).text, /^0:00 Beginn der Übertragung\n2:00 Predigt: X$/); a.ok(youtube(g([{ von: '2:00', kat: 'Predigt' }])).hinweise.some(h => /Weniger als drei/.test(h)));
+});
+test('Die App liest dieselben Arten und legt beim Abgleich nichts doppelt an', () => {
+  const zurueck = K.kapitelAus(youtube(g(GANZ)).text); for (const k of zurueck) { const o = GANZ.find(x => Math.abs(K.sekunden(x.von) - k.t) < 30 && K.sekunden(x.von) >= k.t); a.equal(k.kat, o.kat, k.art + ' | ' + k.titel); }
+  const d = K.sauberDaten({ videos: [], ohne: [] }); K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ ...g(GANZ), neu: true, name: 'X' }] }), 1798360000); const v = d.videos[0], vor = v.kapitel.map(k => [k.t, k.bis, k.kat, k.titel]);
+  a.equal(vor.length, GANZ.length); K.mische(v, zurueck); a.deepEqual(v.kapitel.map(k => [k.t, k.bis, k.kat, k.titel]), vor.map(k => [...k.slice(0, 3), k[3].replace('<Solo>', 'Solo')]).map((k, i) => vor[i][3].includes('<') ? vor[i] : k));
+});
