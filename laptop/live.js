@@ -10,26 +10,29 @@
   const anfang = () => (ruf('getProgressState') || {}).seekableStart || 0;
   const werbung = () => !!spieler().classList && (spieler().classList.contains('ad-showing') || spieler().classList.contains('ad-interrupting'));
   const zeit = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
-  const warte = ms => new Promise(f => setTimeout(f, ms));
+  // Zeitgeber sind in verdeckten, stummen Tabs stark gebremst; der Ton-Takt läuft weiter und weckt deshalb mit
+  const wartend = new Set(), wecke = () => { const n = performance.now(); for (const w of wartend) if (n >= w.bis) w.los(); };
+  const warte = ms => new Promise(f => { const w = { bis: performance.now() + ms, los: () => { if (wartend.delete(w)) { clearTimeout(w.u); f(); } } }; wartend.add(w); w.u = setTimeout(w.los, ms); });
   const springe = t => { if (spieler().seekTo) ruf('seekTo', t, true); else video().currentTime = t; };
 
   // ---------- Ton ----------
-  let ctx, knoten, quelle, strom, spur;
+  let ctx, knoten, quelle, strom, spur, laut, ziel, nullen = 0;
   function toene() { // nach Sprüngen und Werbung kann YouTube die Tonspur austauschen
     const v = video(); if (!v || v.readyState < 2) return false;
     if (spur && spur.readyState === 'live' && strom.v === v) return true;
-    if (!ctx) { ctx = new AudioContext(); knoten = ctx.createScriptProcessor(4096, 1, 1); knoten.onaudioprocess = miss; knoten.connect(ctx.destination); } // läuft auch in verdeckten Tabs weiter, Zeitgeber dort nur gebremst
+    if (!ctx) { ctx = new AudioContext(); knoten = ctx.createScriptProcessor(4096, 1, 1); knoten.onaudioprocess = miss; knoten.connect(ctx.destination); laut = ctx.createGain(); laut.gain.value = 8; ziel = ctx.createMediaStreamDestination(); laut.connect(ziel); } // laut: der Ton ist für die Spracherkennung sonst zu leise // läuft auch in verdeckten Tabs weiter, Zeitgeber dort nur gebremst
     if (ctx.state !== 'running') ctx.resume();
     const s = v.captureStream(); s.v = v; const t = s.getAudioTracks()[0]; if (!t) return false;
-    if (quelle) quelle.disconnect(); strom = s; spur = t; quelle = ctx.createMediaStreamSource(new MediaStream([t])); quelle.connect(knoten); return true;
+    if (quelle) quelle.disconnect(); strom = s; spur = t; quelle = ctx.createMediaStreamSource(new MediaStream([t])); quelle.connect(knoten); quelle.connect(laut); v.muted = true; nullen = 0; return true;
   }
   function miss(e) {
-    const v = video(); if (!v || v.paused || v.seeking || v.readyState < 3 || werbung()) return;
+    wecke(); const v = video(); if (!v || v.paused || v.seeking || v.readyState < 3 || werbung()) return;
     const d = e.inputBuffer.getChannelData(0); let q = 0; for (let i = 0; i < d.length; i++) q += d[i] * d[i];
-    const t = jetzt(), b = Math.floor(t / 2), x = S.pegel.get(b) || [0, 0]; x[0] += q / d.length; x[1]++; S.pegel.set(b, x);
-    const c = Math.floor(t / 5); if (c !== S.letztesT) { S.letztesT = c; bild(t); }
+    const t = jetzt(), c = Math.floor(t / 5); if (c !== S.letztesT) { S.letztesT = c; bild(t); }
+    if (!q) { if (++nullen > 25) { nullen = 0; spur = null; toene(); } return; } // völlige Stille heißt: YouTube hat die Tonspur getauscht, neu verbinden
+    nullen = 0; const b = Math.floor(t / 2), x = S.pegel.get(b) || []; x.push(-10 * Math.log10(q / d.length + 1e-12)); S.pegel.set(b, x);
   }
-  const wert = b => { const x = S.pegel.get(b); return x ? Math.min(99, Math.max(0, Math.round(-10 * Math.log10(x[0] / x[1] + 1e-10)))) : null; };
+  const wert = b => { const x = S.pegel.get(b); return x ? Math.min(99, Math.max(0, Math.round(mitte(x)))) : null; };
   const pegel = (a, b) => { let z = ''; for (let i = Math.floor(a / 2), n = 0; i < b / 2; i++, n++) { if (n % 15 === 0) z += (n ? ' | ' : '') + zeit(i * 2); const w = wert(i); z += ' ' + (w === null ? 'x' : w); } return z; };
   const mitte = l => l.length ? [...l].sort((x, y) => x - y)[l.length >> 1] : null;
   // Übersicht: je 10 Sekunden der mittlere Pegel
@@ -102,13 +105,13 @@
   async function hoerLauf(h) {
     const mein = ++lauf; const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) { h.fertig = true; S.meldung.push('Keine Spracherkennung in diesem Browser'); return; }
     for (; h.i < h.teile.length && mein === lauf; h.i++) {
-      let [a, b] = h.teile[h.i]; if (!await bereit(a, 1)) { await warte(1500); await bereit(a, 1); }
+      const [a, b] = h.teile[h.i], ab = Math.max(0, a - 2); if (!await bereit(ab, 1)) { await warte(1500); await bereit(ab, 1); }
       let an = false, letzter = '', beginn = jetzt(), rec;
       const starte = () => {
         rec = new R(); rec.lang = h.sprache; rec.continuous = true; rec.interimResults = true; beginn = jetzt();
         rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) { const s = x[0].transcript.trim(); if (s) S.texte.push([Math.round(beginn), Math.round(jetzt()), s]); beginn = jetzt(); letzter = ''; } else { if (!letzter) beginn = jetzt() - 1; letzter = x[0].transcript.trim(); } } };
         rec.onerror = e => { if (!['no-speech', 'aborted'].includes(e.error)) S.meldung.push('Spracherkennung: ' + e.error + ' bei ' + zeit(jetzt())); }; rec.onend = () => { an = false; if (letzter) { S.texte.push([Math.round(beginn), Math.round(jetzt()), letzter]); letzter = ''; } };
-        toene(); try { rec.start(spur); an = true; } catch (e) { S.meldung.push('Spracherkennung startet nicht: ' + e.message); }
+        toene(); try { rec.start(ziel.stream.getAudioTracks()[0]); an = true; } catch (e) { S.meldung.push('Spracherkennung startet nicht: ' + e.message); }
       };
       starte(); let vor = -1, steht = 0, neu = 0;
       while (mein === lauf) {
@@ -127,6 +130,9 @@
   function dazu(teile) { if (!S.hoer || S.hoer.fertig) return hoere(teile); S.hoer.teile.push(...teile); return 'angestellt'; }
   const texte = (a = 0, b = Infinity) => S.texte.filter(x => x[1] >= a && x[0] <= b).sort((x, y) => x[0] - y[0]).map(x => zeit(x[0]) + '–' + zeit(x[1]) + ' ' + x[2]);
 
+  // Fehlen Bilder (ohne Bild: …): die Stellen einzeln anspringen und aufnehmen, danach blatt(). Hält an, was in diesem Tab gerade läuft.
+  async function bilder(zeiten) { const mein = ++lauf; if (S.hoer) S.hoer.fertig = true; for (const t of zeiten) { if (mein !== lauf) return; await bereit(t, 1); await warte(700); bild(t); } video().pause(); await warte(300); return blatt(zeiten); }
+
   // ---------- Auskunft ----------
   async function info() {
     let r = {}; try { const h = await (await fetch(location.href, { credentials: 'include' })).text(), i = h.indexOf('ytInitialPlayerResponse = '); if (i > 0) { let t = h.slice(i + 26), n = 0, s = false, e = 0; for (; e < t.length; e++) { const c = t[e]; if (s) { if (c === '\\') e++; else if (c === '"') s = false; } else if (c === '"') s = true; else if (c === '{') n++; else if (c === '}' && !--n) break; } r = JSON.parse(t.slice(0, e + 1)); } } catch (e) { /* dann nur vom Player */ }
@@ -143,6 +149,6 @@
   const stopp = () => { lauf++; if (S.hoer) S.hoer.fertig = true; if (S.mess) S.mess.fertig = true; const v = video(); if (v) v.pause(); return 'aus'; };
   // Bildausschnitt, in dem die Einblendungen stehen, als Anteile [links, oben, breite, höhe]: eine bewegte Kamera stört dann nicht
   const einblendung = (l, o, b, h, schwelle = 14) => { S.bereich = [l, o, b, h]; S.schwelle = schwelle; letzte = kandidat = null; S.wechsel = []; return 'gesetzt'; };
-  window.KKH = { info, stand, neu, messe: (a, b, r) => { messe(a, b, r); return 'läuft'; }, mitlaufen, pegel: l => l.map(x => pegel(x[0], x[1])), grob, stellen: (a, b) => stellen(a, b).map(x => zeit(x[0]) + ' ' + x[1]), wechsel: () => S.wechsel.map(zeit), blatt, hoere, dazu, texte, einblendung, stopp, zeit, S };
+  window.KKH = { info, stand, neu, messe: (a, b, r) => { messe(a, b, r); return 'läuft'; }, mitlaufen, pegel: l => l.map(x => pegel(x[0], x[1])), grob, stellen: (a, b) => stellen(a, b).map(x => zeit(x[0]) + ' ' + x[1]), wechsel: () => S.wechsel.map(zeit), blatt, bilder, hoere, dazu, texte, einblendung, stopp, zeit, S };
   return 'KKH bereit';
 })();

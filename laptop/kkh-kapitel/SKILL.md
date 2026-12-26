@@ -19,6 +19,7 @@ Der Link ist der Startschuss. Nicht nachfragen, sofort beginnen und bis zum Ende
 `C:\dev\ai\KKH-Live\kkh-aufnahmen-webapp` (Programme, Unterordner `laptop`), `C:\dev\ai\KKH-Live\kkh-aufnahmen-daten` (nur für `senden.js`), `C:\dev\ai\KKH-Live\stand` (je Video `ID.json` = Tabelle und `ID.md` = Notizen). Liedtitel stehen in `C:\dev\ai\KKH\LIEDER.md`, nur lesen. Reserve, falls `live.js` versagt: `C:\dev\ai\KKH-Live\altes-werkzeug.js`.
 
 ## 1. Start
+0. `git -C C:/dev/ai/KKH-Live/kkh-aufnahmen-webapp pull -q`. Ist `laptop\kkh-kapitel\SKILL.md` neuer als diese Fassung, die neue nach `.claude\skills\kkh-kapitel` kopieren und danach arbeiten.
 1. Video-ID aus dem Link nehmen (youtu.be/…, watch?v=…, /live/…). Gibt es `stand\ID.md` schon, dort weitermachen.
 2. Ist Chrome nicht verbunden: `cmd //c start chrome`, 10 Sekunden warten, noch einmal versuchen. Bleibt es dabei, Bescheid geben.
 3. Neuen Tab **A** mit `https://www.youtube.com/watch?v=ID` öffnen und **einmal in den Player klicken** (sonst bleibt der Ton gesperrt). Dann das Werkzeug laden. Erst dieser kurze Weg:
@@ -40,7 +41,7 @@ Reicht das Zurückspulen nicht bis zum Anfang (`stand().anfang` größer als 0),
 
 **Danach im Takt:** `sleep 100` im Hintergrund, dann in A `KKH.neu()` und in B `KKH.neu()`. Während einer Predigt genügen 240 Sekunden. Jeweils:
 1. `bildwechsel` und `stellen` zeigen, wo etwas Neues beginnen kann. Eine Folie ist nur ein **Hinweis**: Sie kommt oft zu früh oder zu spät.
-2. Bild ansehen: `await KKH.blatt([sek, …])`, Bildschirmfoto, `KKH.blatt()`. Gut für Liednummer, Bibelstelle, Chor, Gruppe, Kinder.
+2. Bild ansehen: `await KKH.blatt([sek, …])`, Bildschirmfoto, `KKH.blatt()`. Meldet es „ohne Bild“, in Tab B `await KKH.bilder([sek, …])`, aber nur, wenn B gerade nichts hört. Gut für Liednummer, Bibelstelle, Chor, Gruppe, Kinder.
 3. B hört 20 Sekunden vor bis 60 Sekunden nach dem Übergang: Ansage, Nummer, Titel, Bibelstelle.
 4. Beginn und Ende mit `KKH.pegel([[a, b]])` auf 2 Sekunden genau bestimmen.
 5. Kapitel eintragen und **senden**. Das laufende Kapitel steht schon ohne `bis` als letzte Zeile in der Tabelle, mit leerem Titel, solange er nicht klar ist. Spätere Berichtigungen einfach mit der nächsten Tabelle schicken.
