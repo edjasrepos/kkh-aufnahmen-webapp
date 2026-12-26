@@ -210,3 +210,9 @@ test('Abgleich mit YouTube verbessert Einträge vom Laptop nur: Titel ergänzen,
   const soll = [[0, 240, 'GL 5: Test', false], [600, 1800, 'Johannes 3, 16', false], [2400, 2640, 'Stern', false], [2670, 2820, 'Richtig', false], [3000, undefined, 'Fehlt noch', false], [3600, 3840, '', false]]; a.deepEqual(zeiten(), soll);
   a.equal(gleiche(text).geaendert, 0); soll[5][2] = 'Suite'; a.equal(gleiche(text + ': Suite').geaendert, 1); a.deepEqual(zeiten(), soll); // Titel später bei YouTube nachgetragen
 });
+test('Berichtigung: ändert nur unveränderte Einträge und lässt sich zurücknehmen', () => {
+  const d = K.sauberDaten({ videos: [{ id: 'AAAAAAAAAAA', titel: 'x', datum: '2026-03-07', dauer: 7000, kapitel: K.kapitelAus('0:10 Gemeinsamer Gesang: GL 612\n5:00 Kinder\n9:00 Chorlied: Mein Titel') }], ohne: [] }), alt = JSON.stringify(d), [x, y, z] = d.videos[0].kapitel;
+  const e = K.berichtige(d, [{ video: 'AAAAAAAAAAA', id: x.id, alt: { art: x.art, titel: x.titel }, neu: { titel: 'GL 612: Ich blicke' } }, { video: 'AAAAAAAAAAA', id: y.id, alt: { art: y.art, titel: y.titel }, neu: { art: 'Kinderchor', kat: 'Kinderchor' } }, { video: 'AAAAAAAAAAA', id: z.id, alt: { art: z.art, titel: 'früher' }, neu: { titel: 'B' } }, null]);
+  a.deepEqual([e.geaendert, e.bleibt, e.vorher.length], [2, 2, 1]); a.deepEqual(K.sauberDaten(d).videos[0].kapitel.map(k => [k.kat, k.titel]), [['Gemeinsamer Gesang', 'GL 612: Ich blicke'], ['Kinderchor', ''], ['Chorlied', 'Mein Titel']]);
+  a.equal(JSON.stringify(K.sauberDaten(K.nimmZurueck(d, e.vorher))), alt);
+});
