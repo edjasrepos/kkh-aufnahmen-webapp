@@ -5,7 +5,7 @@ Bei YouTube wird nichts geändert. Videolinks, Titel und Tabellen gehören nie i
 ## Reihenfolge
 0. Test mit fünf Gottesdiensten, Freigabe durch „Test in Ordnung“.
 1. Gottesdienste ohne Kapitel in Blöcken zu 8 Videos (etwa ein Monat), vom neuesten zum ältesten.
-2. Gottesdienste mit Kapiteln: Beginn und Ende verbessern, Sammelkapitel aufteilen. Erst nach Zustimmung.
+2. Gottesdienste mit Kapiteln: Beginn und Ende verbessern, Sammelkapitel aufteilen, Fehlendes ergänzen. Blöcke 2.1, 2.2 …, neueste zuerst. Freigegeben am 26.12.2026, darf mit Phase 1 abwechseln. Vorhandene Titel bleiben.
 
 ## Ablauf je Block
 1. Auftrag mit 8 Videos im Auswertungs-Chat auf dem Laptop einfügen.
