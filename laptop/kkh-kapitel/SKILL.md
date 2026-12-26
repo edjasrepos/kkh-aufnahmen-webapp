@@ -85,6 +85,8 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 - Titel: „GL 12: Titel“ oder „GB 34: Titel (Str. 1-3)“. GL und GB sind zwei Bücher, nie vertauschen. Titel zur Nummer in LIEDER.md nachschlagen. Nur gehört oder ohne Nummer: `unsicher`.
 - Russische Lieder sind fast immer Gemeinsamer Gesang: „Песнь возрождения 12: Titel“.
 - Chor- und Gruppenlieder: nur der Titel, ohne „Chorlied:“ davor. Orchester ohne bekannten Titel bleibt leer. Lied von Jungschar oder Kindern: Kinderchor.
+- Gruppenlied, Chorlied oder Kinderchor **ohne angesagten oder eingeblendeten Titel**: die Anfangsworte der ersten Strophe nehmen, höchstens eine Zeile. Sind sie nicht zu verstehen, Titel oder Anfangsworte aus dem Refrain, bei den Wiederholungen noch einmal hinhören. Beides immer `unsicher`. Die Spracherkennung versteht Gesang schlecht: Nur nehmen, was sinnvoll klingt oder zweimal gleich gehört wurde, sonst leer lassen und den Grund in `ID.md` und in der Schlussmeldung nennen.
+  **Live:** Das Kapitel sofort mit leerem Titel senden und den Titel nachreichen. B hört diese Lieder ganz mit, der nächste Übergang geht aber vor. Fehlt der Titel am Ende noch, in Abschnitt 4 nachhören.
 - Schlussvers als eigener Eintrag: „GB 20: Unsern Ausgang segne Gott (letzter Vers)“ oder „GB 21: Gib uns, eh wir gehn nach Haus (letzter Vers)“, `unsicher`, außer die Nummer wurde angesagt. „GB 9: Lass mich dein sein und bleiben“ ist sicher.
 
 **Predigt**
