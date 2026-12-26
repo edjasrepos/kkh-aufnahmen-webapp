@@ -179,3 +179,14 @@ test('Tabelle: Predigtkapitel mit anderen Versen gehört zur selben Predigt', ()
   K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'AAAAAAAAAAA', datum: '2026-01-17', kapitel: [{ von: '15:22', bis: '16:31', kat: 'Gebet/Abschluss', titel: 'Gebet' }, { von: '20:14', bis: '51:21', kat: 'Predigt', titel: 'Offenbarung 19, 11-16' }, { von: '1:01:52', bis: '1:26:24', kat: 'Predigt', titel: 'Offenbarung 19, 11-16', fest: true }] }] }));
   a.deepEqual(K.sauberDaten(d).videos[0].kapitel.map(k => [k.t, k.kat, k.titel]), [[922, 'Gebet/Abschluss', 'Gebet'], [1214, 'Predigt', 'Offenbarung 19, 11-19'], [3712, 'Predigt', 'Offenbarung 19, 11-16']]);
 });
+test('Tabelle legt einen neuen Gottesdienst an und lässt ihn Kapitel für Kapitel wachsen', () => {
+  const g = (kapitel, mehr) => K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'NNNNNNNNNNN', neu: true, name: 'Gottesdienst 27.12.2026', datum: '2026-12-27', kapitel, ...mehr }] });
+  let d = { v: 1, videos: [], ohne: [] }, e = K.wendeTabelleAn(d, g([]), 5000); d = K.sauberDaten(d);
+  a.deepEqual(d.ohne, [{ id: 'NNNNNNNNNNN', titel: 'Gottesdienst 27.12.2026', datum: '2026-12-27', seit: 5000 }]); a.deepEqual(e.fehlt, []);
+  a.equal(K.sauberDaten(K.nimmZurueck(structuredClone(d), e.vorher)).ohne.length, 0);
+  K.wendeTabelleAn(d, g([{ von: '0:00', kat: 'Gemeinsamer Gesang', titel: '' }]), 5100); d = K.sauberDaten(d); a.equal(d.ohne.length, 0); a.equal(d.videos[0].seit, 5000); const id = d.videos[0].kapitel[0].id;
+  K.wendeTabelleAn(d, g([]), 5200); a.equal(d.videos[0].kapitel.length, 1); // ohne Kapitel bleibt Vorhandenes stehen
+  K.wendeTabelleAn(d, g([{ von: '0:00', bis: '4:10', kat: 'Gemeinsamer Gesang', titel: 'GL 5: Test' }, { von: '4:40', kat: 'Predigt', titel: '' }], { dauer: 6000 }), 5300); d = K.sauberDaten(d);
+  a.equal(d.videos.length, 1); a.equal(d.videos[0].dauer, 6000); a.deepEqual(d.videos[0].kapitel.map(k => [k.t, k.bis, k.titel]), [[0, 250, 'GL 5: Test'], [280, undefined, '']]); a.equal(d.videos[0].kapitel[0].id, id);
+  a.equal(K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ neu: true, datum: '2026-12-27', kapitel: [] }] }), null); // nur mit Kennung
+});

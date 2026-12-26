@@ -313,5 +313,10 @@ const bilder = process.env.BILDER;
   a.equal(await c.locator('.video').count(), 25); await c.click('#aeltere'); a.equal(await c.locator('.video').count(), 50);
   const ms = await c.evaluate(() => { const q = document.querySelector('#q'), t = performance.now(); q.value = 'lukass 42'; q.dispatchEvent(new Event('input')); return Math.round(performance.now() - t); });
   console.log('450 Videos: Datei ' + Math.round(datei.length / 1024) + ' KB, erste Suche ' + ms + ' ms'); a.ok(datei.length < 7e5 && ms < 1000);
+  // Offene App lädt von selbst nach, ohne Neuladen und ohne Zutun
+  { const K = require('../kern.js'), l = await c.context().newPage(); await l.clock.install(); await l.goto(url); await l.waitForSelector('.video'); const code = await l.evaluate(() => localStorage.getItem('kkh:code')), d = await K.entschluessle(datei, code);
+    d.ohne.push({ id: 'LIVEVIDEO01', titel: 'Gottesdienst live', datum: '2027-01-03', seit: Math.floor(Date.now() / 1000) }); datei = await K.verschluessle(K.sauberDaten(d), code); sha++; await l.clock.runFor(200000); await warte(l, '#videos', 'Gottesdienst live');
+    K.wendeTabelleAn(d, K.liesTabelle({ kkhTabelle: 1, gottesdienste: [{ id: 'LIVEVIDEO01', datum: '2027-01-03', kapitel: [{ von: '0:00', kat: 'Gemeinsamer Gesang', titel: 'Liveprobe' }] }] })); datei = await K.verschluessle(K.sauberDaten(d), code); sha++;
+    await l.clock.runFor(40000); await warte(l, '#videos', 'Liveprobe'); await l.close(); }
   a.deepEqual(fehler, []); console.log('App-Test bestanden'); await b.close(); srv.close();
 })().catch(e => { console.error(e.message.split('\n')[0], e.stack.match(/app.test.js:[0-9:]+/)); process.exit(1); });

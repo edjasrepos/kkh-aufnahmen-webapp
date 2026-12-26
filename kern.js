@@ -205,19 +205,24 @@
   // Vorhandene Einträge behalten Kennung, Titel und Inhalt und bekommen nur Beginn und Ende; frühere Tabelleneinträge werden ersetzt.
   function liesTabelle(t) {
     if (!t || t.kkhTabelle !== 1 || !Array.isArray(t.gottesdienste)) return null;
-    const l = t.gottesdienste.slice(0, 1000).map(g => g && Array.isArray(g.kapitel) ? { id: ID.test(g.id) ? g.id : '', datum: text(g.datum, 10), ...(/^\d{4}-\d\d-\d\d$/.test(g.richtig) && { richtig: g.richtig }), kapitel: g.kapitel.slice(0, 200).map(z => {
+    const l = t.gottesdienste.slice(0, 1000).map(g => g && Array.isArray(g.kapitel) ? { id: ID.test(g.id) ? g.id : '', datum: text(g.datum, 10), ...(/^\d{4}-\d\d-\d\d$/.test(g.richtig) && { richtig: g.richtig }), ...(g.neu === true && ID.test(g.id) && /^\d{4}-\d\d-\d\d$/.test(g.datum) && { neu: true, name: text(g.name, 200) }), ...(Number.isInteger(g.dauer) && g.dauer > 0 && { dauer: g.dauer }), kapitel: g.kapitel.slice(0, 200).map(z => {
       if (!z || !KATEGORIEN.includes(z.kat)) return null;
       const t = sekunden(text(z.von, 9)), bis = sekunden(text(z.bis, 9)); if (t === null) return null;
       const k = sauberKapitel({ id: 'a' + t, t, ...(bis !== null && { bis }), kat: z.kat, art: text(z.art, 100) || z.kat, titel: z.titel, notiz: z.notiz, auto: true, unsicher: z.unsicher === true }); if (k && z.fest === true) k.fest = true; return k; // fest: geprüfte Berichtigung, ersetzt auch Art und Titel
-    }).filter(Boolean).sort((a, b) => a.t - b.t) } : null).filter(g => g && g.kapitel.length);
+    }).filter(Boolean).sort((a, b) => a.t - b.t) } : null).filter(g => g && (g.kapitel.length || g.neu));
     return l.length ? l : null;
   }
-  function wendeTabelleAn(d, tabelle) {
+  // neu: true (mit id, datum, name) legt einen noch unbekannten Gottesdienst an, auch ganz ohne Kapitel; so beginnt eine Liveübertragung
+  function wendeTabelleAn(d, tabelle, jetzt) {
     const erg = { geaendert: [], fehlt: [], vorher: [] };
     for (const g of tabelle) {
+      const legeAn = g.neu && ![...d.videos, ...d.ohne].some(v => v.id === g.id);
+      if (legeAn) d.ohne.push({ id: g.id, titel: g.name, datum: g.datum, ...(jetzt && { seit: jetzt }) }); // seit: GitHub sucht danach auch nach Kapiteln bei YouTube
+      if (!g.kapitel.length) { if (legeAn) { erg.vorher.push({ id: g.id, weg: true }); erg.geaendert.push(g.datum); } continue; } // nie vorhandene Einträge leeren
       const da = [...d.videos, ...d.ohne].filter(v => g.id ? v.id === g.id : v.datum === g.datum); if (da.length !== 1) { erg.fehlt.push(g.datum || g.id); continue; }
-      let v = da[0]; erg.vorher.push(structuredClone(v));
+      let v = da[0]; erg.vorher.push(legeAn ? { id: v.id, weg: true } : structuredClone(v));
       if (d.ohne.includes(v)) { d.ohne = d.ohne.filter(x => x !== v); v = { ...v, dauer: 0, kapitel: [], yt: [] }; d.videos.push(v); }
+      if (g.dauer) v.dauer = g.dauer;
       const alt = v.kapitel.filter(k => k.auto), fest = v.kapitel.filter(k => !k.auto), frei = new Set(fest), paar = new Map(), worte = k => woerter(k.titel).join(' ');
       const stelle = k => (/^((?:\d\.\s*)?\p{L}+\s*\d+)/u.exec(k.titel) || ['', ''])[1].replace(/\s/g, '').toLowerCase(); // Buch und Kapitel, die Verse sind oft verschieden angegeben
       const suche = passt => { for (const z of g.kapitel) { if (paar.has(z)) continue; const k = [...frei].filter(k => passt(z, k)).sort((x, y) => Math.abs(x.t - z.t) - Math.abs(y.t - z.t))[0]; if (k) { paar.set(z, k); frei.delete(k); } } };
@@ -236,7 +241,7 @@
     return erg;
   }
   // Stand vor der Tabelle zurückholen
-  function nimmZurueck(d, vorher) { for (const v of vorher) { d.videos = d.videos.filter(x => x.id !== v.id); d.ohne = d.ohne.filter(x => x.id !== v.id); (Array.isArray(v.kapitel) ? d.videos : d.ohne).push(v); } return d; }
+  function nimmZurueck(d, vorher) { for (const v of vorher) { d.videos = d.videos.filter(x => x.id !== v.id); d.ohne = d.ohne.filter(x => x.id !== v.id); if (!v.weg) (Array.isArray(v.kapitel) ? d.videos : d.ohne).push(v); } return d; }
   const SCHNELL = 2.5 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
   const tagHier = s => new Date(s * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   // auch nach dem Fund bis zum Ende der Frist: die Kapitel werden oft nach und nach eingetragen

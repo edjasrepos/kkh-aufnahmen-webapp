@@ -1,0 +1,98 @@
+---
+name: kkh-kapitel
+description: Teilt einen Gottesdienst der Klosterkirche Hennef auf YouTube sauber in Kapitel ein (live während der Übertragung oder als fertige Aufnahme) und schickt sie Kapitel für Kapitel in die App „KKH Aufnahmen“. Sofort verwenden, sobald eine Nachricht einen YouTube-Link enthält, auch wenn sonst nichts dabeisteht.
+---
+
+# Gottesdienst in Kapitel einteilen
+
+Der Link ist der Startschuss. Nicht nachfragen, sofort beginnen und bis zum Ende selbst arbeiten. Der Nutzer ist unterwegs: Antworten kurz und auf Deutsch.
+
+## Grenzen
+- Bei YouTube nichts ändern. Nichts herunterladen, keine Aufnahme speichern.
+- Die Videos sind nicht gelistet: Link, Titel und Tabellen nie veröffentlichen, nie in ein öffentliches Repo, auch nicht in Commit-Texte. In die App kommen sie nur verschlossen über `senden.js`.
+- Verlangt YouTube eine Prüfung (CAPTCHA) oder bremst es: nicht umgehen, sofort aufhören, Stand sichern, Bescheid sagen.
+- Höchstens zwei Videotabs zugleich, nie zwei Spracherkennungen zugleich. Läuft auf dem Laptop noch eine andere Auswertung, das melden: eine Liveübertragung hat Vorrang, fremde Tabs aber nie schließen oder anhalten.
+- Gehörtes nicht wörtlich wiedergeben (Liedtexte, Predigt). Keine Namen aus Grüßen, Taufen, Fürbitten.
+- Nichts erfinden: Unklares ist `unsicher`, ein unbekannter Titel bleibt leer.
+
+## Ordner
+`C:\dev\ai\KKH-Live\kkh-aufnahmen-webapp` (Programme, Unterordner `laptop`), `C:\dev\ai\KKH-Live\kkh-aufnahmen-daten` (nur für `senden.js`), `C:\dev\ai\KKH-Live\stand` (je Video `ID.json` = Tabelle und `ID.md` = Notizen). Liedtitel stehen in `C:\dev\ai\KKH\LIEDER.md`, nur lesen. Reserve, falls `live.js` versagt: `C:\dev\ai\KKH-Live\altes-werkzeug.js`.
+
+## 1. Start
+1. Video-ID aus dem Link nehmen (youtu.be/…, watch?v=…, /live/…). Gibt es `stand\ID.md` schon, dort weitermachen.
+2. Ist Chrome nicht verbunden: `cmd //c start chrome`, 10 Sekunden warten, noch einmal versuchen. Bleibt es dabei, Bescheid geben.
+3. Neuen Tab **A** mit `https://www.youtube.com/watch?v=ID` öffnen und **einmal in den Player klicken** (sonst bleibt der Ton gesperrt). Dann das Werkzeug laden. Erst dieser kurze Weg:
+   `const q=await (await fetch('https://raw.githubusercontent.com/edjasrepos/kkh-aufnahmen-webapp/main/laptop/live.js')).text(); (0,eval)(window.trustedTypes?trustedTypes.createPolicy('kkh'+Date.now(),{createScript:x=>x}).createScript(q):q)`
+   Sperrt YouTube das, den Inhalt von `laptop\live.js` unverändert selbst einsetzen. Nach jedem Neuladen der Seite ist das wieder nötig.
+4. `await KKH.info()` nennt Titel, Beschreibung und Zustand. Datum aus dem Titel nehmen, sonst aus `begonnen` oder `geplant`.
+5. Gottesdienst sofort in der App anlegen: Tabelle mit leerer Kapitelliste schreiben und senden (siehe 5). Danach eine kurze Meldung: „In der App, warte auf den Beginn um …“, „Läuft seit …, ich hole auf“ oder „Fertige Aufnahme, ich werte sie ganz aus“.
+
+**Zustand `wartet`:** Bis 5 Minuten vor Beginn mit `sleep` im Hintergrund (`run_in_background`) warten, dann jede Minute `KKH.info()`. Sobald `live`: Seite neu laden, in den Player klicken, Werkzeug laden.
+**Zustand `live`:** Abschnitt 2. **Zustand `fertig`:** Abschnitt 3.
+
+## 2. Live
+Zwei Tabs, beide mit demselben Video und dem Werkzeug:
+- **A misst:** `KKH.mitlaufen(0)` holt vom Anfang an schnell auf und läuft dann am aktuellen Punkt mit: Tonpegel und Bilder, ohne Spracherkennung. Beim ersten Blick ein Bildschirmfoto machen und den Bereich der Einblendungen setzen, damit die Kamera nicht stört: `KKH.einblendung(links, oben, breite, höhe)` als Anteile von 0 bis 1.
+- **B hört:** `KKH.hoere([[von, bis], …], 'de-DE')` in Sekunden, in Echtzeit. Weitere Stellen mit `KKH.dazu([[von, bis]])`. Russisch: eigener Lauf mit `'ru-RU'`.
+
+**Der Anfang:** Die Übertragung beginnt meist mitten im gemeinsamen Gesang, und die Folien sind noch nicht umgestellt. Sie können sogar vom letzten Mal stammen: noch nichts daraus ableiten. B hört deshalb ab 0:00 **durchgehend** mit, bis eine angesagte Liednummer oder Begrüßung zur neuen Folie passt. Das erste Kapitel beginnt bei 0:00. Den Titel des ersten Liedes möglichst aus der Ansage oder aus der ersten gehörten Zeile, dann `unsicher`.
+Reicht das Zurückspulen nicht bis zum Anfang (`stand().anfang` größer als 0), beim frühesten Punkt beginnen und den fehlenden Teil nach dem Ende nachholen.
+
+**Danach im Takt:** `sleep 100` im Hintergrund, dann in A `KKH.neu()` und in B `KKH.neu()`. Während einer Predigt genügen 240 Sekunden. Jeweils:
+1. `bildwechsel` und `stellen` zeigen, wo etwas Neues beginnen kann. Eine Folie ist nur ein **Hinweis**: Sie kommt oft zu früh oder zu spät.
+2. Bild ansehen: `await KKH.blatt([sek, …])`, Bildschirmfoto, `KKH.blatt()`. Gut für Liednummer, Bibelstelle, Chor, Gruppe, Kinder.
+3. B hört 20 Sekunden vor bis 60 Sekunden nach dem Übergang: Ansage, Nummer, Titel, Bibelstelle.
+4. Beginn und Ende mit `KKH.pegel([[a, b]])` auf 2 Sekunden genau bestimmen.
+5. Kapitel eintragen und **senden**. Das laufende Kapitel steht schon ohne `bis` als letzte Zeile in der Tabelle, mit leerem Titel, solange er nicht klar ist. Spätere Berichtigungen einfach mit der nächsten Tabelle schicken.
+Hört B bei einem Rückstand noch zu, während Neues kommt: erst die laufenden Übergänge, dann die älteren. Predigten geben Zeit zum Aufholen. Predigten nicht ganz anhören, nur Beginn, Ende und auffällige Stellen (eine Strophe oder ein Gebet mittendrin).
+Nach jedem Kapitel eine Zeile in `ID.md`: bis wohin geprüft, was noch offen ist. So geht es auch nach einer Unterbrechung weiter.
+
+**Ende:** Nach Schlussvers und Verabschiedung oder wenn `stand().zuEnde` wahr ist. Letztes `bis` setzen, senden, dann Abschnitt 4.
+
+## 3. Fertige Aufnahme
+1. `KKH.info().beschreibung`: stehen dort Kapitel? Trotzdem alles so auswerten, als gäbe es keine, danach in beide Richtungen vergleichen. Vergessenes ergänzen, nichts still weglassen, Titel im Wortlaut übernehmen. Zeiten ohne Text markieren nur ein Ende.
+2. Gibt es ein Transkript, es für die Übergänge nutzen; den Beginn und das Ende trotzdem mit dem Ton messen.
+3. A: `KKH.messe(0, dauer, 8)`. Schon während der Messung beginnen: B hört die Übergänge der gemessenen Teile von vorn nach hinten.
+4. Auch hier Kapitel für Kapitel eintragen, aber höchstens alle 2 Minuten senden.
+
+## 4. Schlussprüfung
+1. Ist nach dem Ende die Aufnahme abrufbar, zwei klare Übergänge (vorn und hinten) mit `KKH.pegel` nachmessen. Sind alle um denselben Betrag verschoben, alle Zeiten anpassen.
+2. Lücken über 60 Sekunden ohne Eintrag nachhören. Jedes Lied, Gebet, Gedicht und jede Lesung drin?
+3. `dauer` in Sekunden eintragen, mit `--nachsehen` senden und die Antwort mit der eigenen Tabelle vergleichen.
+4. Eigene Tabs schließen. Kurz melden: Zahl der Einträge, was unsicher ist, was nicht geklappt hat.
+
+## 5. Tabelle senden
+`stand\ID.json`, immer der **ganze** bisherige Gottesdienst in zeitlicher Reihenfolge:
+```json
+{"kkhTabelle":1,"gottesdienste":[{"id":"ID","neu":true,"name":"Titel des Videos","datum":"2026-12-27","kapitel":[
+ {"von":"0:00","bis":"4:12","kat":"Gemeinsamer Gesang","titel":"","unsicher":true},
+ {"von":"4:31","kat":"Begrüßung/Einleitung","titel":""}]}]}
+```
+`node C:/dev/ai/KKH-Live/kkh-aufnahmen-webapp/laptop/senden.js C:/dev/ai/KKH-Live/stand/ID.json`
+Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ nennt den Grund: Zeile berichtigen oder es eine Minute später noch einmal versuchen. `kapitel` ist nur beim Anlegen leer. Nur die letzte Zeile darf ohne `bis` sein.
+
+## 6. So wird eingeteilt
+**Arten (genau so schreiben):** Chorlied, Gruppenlied, Kinderchor, Orchester, Weitere Lieder, Gemeinsamer Gesang, Predigt, Psalm/Lesung, Gedichte/Anspiele, Begrüßung/Einleitung, Gebet/Abschluss, Abendmahl/Taufe/Segnung, Berichte/Beiträge.
+
+**Zeiten:** `von` ist der wirkliche Beginn, `bis` das wirkliche Ende, ohne Zuschlag; die App rechnet ihre Ränder selbst. Ansagen, Umbau und Stille gehören zu keinem Eintrag.
+- Ein Lied beginnt mit dem Vorspiel: Eine leise Stelle direkt vor dem Gesang gehört dazu. Im Pegel springt es nach der Ansage von etwa 70 auf 35–45, am Ende von etwa 25 auf 50–60. Kurze Einzelwerte dazwischen sind Strophenpausen.
+- 65–80 ist Stille oder stilles Gebet, darüber ist das Mikrofon aus, `x` heißt nicht gemessen.
+
+**Lieder**
+- Gemeinsame Lieder nur trennen, wenn dazwischen eine neue Nummer angesagt oder eingeblendet wird.
+- Titel: „GL 12: Titel“ oder „GB 34: Titel (Str. 1-3)“. GL und GB sind zwei Bücher, nie vertauschen. Titel zur Nummer in LIEDER.md nachschlagen. Nur gehört oder ohne Nummer: `unsicher`.
+- Russische Lieder sind fast immer Gemeinsamer Gesang: „Песнь возрождения 12: Titel“.
+- Chor- und Gruppenlieder: nur der Titel, ohne „Chorlied:“ davor. Orchester ohne bekannten Titel bleibt leer. Lied von Jungschar oder Kindern: Kinderchor.
+- Schlussvers als eigener Eintrag: „GB 20: Unsern Ausgang segne Gott (letzter Vers)“ oder „GB 21: Gib uns, eh wir gehn nach Haus (letzter Vers)“, `unsicher`, außer die Nummer wurde angesagt. „GB 9: Lass mich dein sein und bleiben“ ist sicher.
+
+**Predigt**
+- Beginnt mit der Lesung des Predigttextes. Das Gebet davor ist ein eigener Eintrag (Gebet/Abschluss).
+- Titel ist nur die Bibelstelle, zum Beispiel „Johannes 3, 16-18“, ohne „Predigt 1:“.
+- Wird sie durch eine Strophe oder ein Gebet unterbrochen, heißt der nächste Teil „Bibelstelle (Fortsetzung)“.
+
+**Übriges**
+- Glaubensbekenntnis: Gebet/Abschluss, Titel „Glaubensbekenntnis“, `unsicher`.
+- Am Schluss: Gebet/Abschluss „Schlussgebet, Vaterunser und Segen“, ab dem hörbaren Beginn des Gebets.
+- „Grüße und Bekanntmachungen“: Berichte/Beiträge, `unsicher`.
+- Lesung oder Psalm: Psalm/Lesung mit Bibelstelle. Mehrere Gedichte: „Gedicht (1. Gedicht)“, „Gedicht (2. Gedicht)“.
+- Taufe ist ein Eintrag. Abendmahl: „Beichte und Absolution“, „Abendmahl: Einsetzungsworte“, die Lieder dazwischen einzeln.

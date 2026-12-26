@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.84'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.85'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -90,6 +90,20 @@
     } catch (e) { melde(e.art === 'code' && !verwaltet() ? 'Dein Zugang gilt nicht mehr. Bitte um einen neuen Einladungslink.' : e.message + (e.art === 'netz' && daten.videos.length ? ' Du siehst den letzten Stand.' : '')); }
     zeichne();
   }
+
+  // Offene App hält sich selbst aktuell: während eines Gottesdienstes alle 30 Sekunden, sonst alle 3 Minuten. Nie, während etwas geöffnet ist oder gespeichert wird.
+  let gesehen = Date.now();
+  async function frische() {
+    const ruht = () => document.hidden || beschaeftigt || !!document.querySelector('dialog[open], .klapp[open]') || /^(input|select|textarea)$/i.test((document.activeElement || {}).tagName || '');
+    const live = [...daten.ohne, ...daten.videos].some(v => v.seit && jetzt() - v.seit < 4 * 3600);
+    if (ruht() || Date.now() - gesehen < (live ? 28000 : 178000) || (!lies('code') && !verwaltet())) return; gesehen = Date.now();
+    try {
+      let roh, d; if (verwaltet()) { const s = await holeStand(); roh = s.roh; d = s.d; } else { const a = await hole(ROH); if (!a.ok) return; roh = a.text; if (roh !== lies('stand')) d = K.sauberDaten(await K.entschluessle(roh, lies('code'))); }
+      if (!roh || !d || roh === lies('stand') || ruht()) return;
+      daten = d; schreib('stand', roh); raeumeVorschlaege(); zeichne();
+    } catch (e) { /* still: beim nächsten Mal wieder */ }
+  }
+  setInterval(frische, 10000);
 
   // ---------- YouTube ----------
   async function vonYoutube(ids) {

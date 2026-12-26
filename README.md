@@ -4,6 +4,8 @@ Web-App zum Durchsuchen von Gottesdienst-Aufnahmen nach Kapiteln. Die Daten lieg
 
 `pruefer/pruefe.js` läuft als GitHub Action im Daten-Repo und sucht bei neuen Livestreams nach Kapiteln.
 
+`laptop/` teilt Liveübertragungen vom Laptop aus in Kapitel ein und schickt sie in die App: [laptop/README.md](laptop/README.md)
+
 Tests: `node --test tests/kern.test.js` , `node --test tests/pruefer.test.js` und `node tests/app.test.js` (braucht Playwright).
 
 ## Android-App

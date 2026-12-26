@@ -33,7 +33,7 @@ const wieder = async f => { for (let n = 0; n < 5; n++) { if (await f()) return;
     let d; try { d = K.sauberDaten(await K.entschluessle(s.text, ZUGANGSCODE)); } catch (e) { throw panne('Der Zugangscode passt nicht. Bitte das Secret ZUGANGSCODE erneuern.'); }
     const alt = JSON.stringify(d);
     if (zurueck) { K.nimmZurueck(d, vorher); meldung = 'Zurückgenommen: ' + vorher.length + ' Gottesdienste.'; }
-    else if (tab) { const e = K.wendeTabelleAn(d, tab); vorher = e.vorher; meldung = 'Eingetragen: ' + e.geaendert.length + ' Gottesdienste, nicht gefunden: ' + e.fehlt.length + '.'; }
+    else if (tab) { const e = K.wendeTabelleAn(d, tab, Math.floor(Date.now() / 1000)); vorher = e.vorher; meldung = 'Eingetragen: ' + e.geaendert.length + ' Gottesdienste, nicht gefunden: ' + e.fehlt.length + '.'; }
     d = K.sauberDaten(d); liste = t && Array.isArray(t.zeige) ? d.videos.filter(v => t.zeige.includes(v.id)).map(v => [v.id, v.datum, v.kapitel]) : t.mitKapiteln === true ? d.videos.map(v => [v.id, v.datum, v.kapitel.length, v.kapitel.filter(k => k.auto).length]) : d.ohne.map(v => [v.id, v.datum]); return JSON.stringify(d) === alt || lege('daten.txt', await K.verschluessle(d, ZUGANGSCODE), s.sha); // false: die App hat gleichzeitig gespeichert
   });
   if (!zurueck && vorher.length) { const text = await K.verschluessle(vorher, ZUGANGSCODE); await wieder(async () => lege('tabellen/vorher.txt', text, (await api('tabellen/vorher.txt')).sha)); }

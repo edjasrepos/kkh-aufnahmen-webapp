@@ -25,6 +25,9 @@ test('Tabelle wird eingetragen, weggeräumt und lässt sich zurücknehmen; gleic
     r = await h.lauf(); a.equal(r.ende, 0, r.aus); a.match(r.aus, /Eingetragen: 1 Gottesdienste, nicht gefunden: 0/); let d = await h.daten(); a.deepEqual(d.ohne.map(v => v.id), ['BBBBBBBBBBB']); a.deepEqual(d.videos[0].kapitel.map(k => [k.t, k.bis, k.titel]), [[25, 283, 'GEHEIM']]); a.ok(!h.f.has('tabellen/eingang.txt'));
     h.lege('tabellen/eingang.txt', U.verschliesse({ zurueck: true }, an)); r = await h.lauf(); a.equal(r.ende, 0, r.aus); d = await h.daten(); a.equal(d.videos.length, 0); a.equal(d.ohne.length, 2);
     h.lege('tabellen/eingang.txt', U.verschliesse(tab('CCCCCCCCCCC'), an)); r = await h.lauf(); a.match(r.aus, /Eingetragen: 0 Gottesdienste, nicht gefunden: 1/);
+    // Laptop legt einen neuen Gottesdienst an, der Link muss nicht in der App stehen; danach wieder zurück
+    h.lege('tabellen/eingang.txt', U.verschliesse({ kkhTabelle: 1, gottesdienste: [{ id: 'DDDDDDDDDDD', neu: true, name: 'GEHEIM', datum: '2026-12-27', kapitel: [] }] }, an)); r = await h.lauf(); a.match(r.aus, /Eingetragen: 1 Gottesdienste, nicht gefunden: 0/); { const n = (await h.daten()).ohne.find(v => v.id === 'DDDDDDDDDDD'); a.ok(n.seit > 1e9); }
+    h.lege('tabellen/eingang.txt', U.verschliesse({ zurueck: true }, an)); r = await h.lauf(); a.equal((await h.daten()).ohne.length, 2);
     const vor = h.f.get('daten.txt').t; h.lege('tabellen/eingang.txt', U.verschliesse(tab(), U.adresse(K.neuerCode()))); r = await h.lauf(); a.equal(r.ende, 1); a.match(r.aus, /lässt sich nicht öffnen/); a.equal(h.f.get('daten.txt').t, vor);
     r = await h.lauf({ ZUGANGSCODE: '' }); a.equal(r.ende, 1);
     // offene Gottesdienste verschlossen zurückgeben, auch zusammen mit einer Tabelle
