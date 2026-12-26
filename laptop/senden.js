@@ -30,14 +30,14 @@ async function hole() { for (let n = 0; ; n++) try { git('fetch', '-q', 'origin'
   const t = JSON.parse(fs.readFileSync(datei, 'utf8').replace(/^\uFEFF/, '')), f = pruefe(t); if (f.length) ende('NICHT GESENDET:\n' + f.join('\n'));
   const zahl = t.gottesdienste.reduce((n, g) => n + g.kapitel.length, 0); if (wahl.includes('--nur-pruefen')) ende('Tabelle in Ordnung, ' + zahl + ' Einträge.', 0);
   const code = K.neuerCode(), nach = wahl.includes('--nachsehen'); if (nach) { t.offenAn = U.adresse(code); t.zeige = t.gottesdienste.map(g => g.id); }
-  const start = Date.now(); let mein = '';
+  const start = Date.now(), MERK = path.join(DATEN, '.git/kkh-mein'); let mein = ''; const letzte = fs.existsSync(MERK) ? fs.readFileSync(MERK, 'utf8') : '-';
   for (let n = 0; ; n++) {
     await hole();
-    if (blob(EIN)) { if (Date.now() - start > GEDULD) ende('NICHT GESENDET: Es liegt noch eine andere Tabelle zum Eintragen da. Später noch einmal senden.'); await warte(TAKT); continue; } // nie eine fremde Tabelle überschreiben
+    if (blob(EIN) && blob(EIN) !== letzte) { if (Date.now() - start > GEDULD) ende('NICHT GESENDET: Es liegt noch eine andere Tabelle zum Eintragen da. Später noch einmal senden.'); await warte(TAKT); continue; } // nie eine fremde Tabelle überschreiben; die eigene liegengebliebene ersetzt die neue
     git('checkout', '-q', '-B', 'main', 'origin/main'); git('reset', '-q', '--hard', 'origin/main');
     fs.mkdirSync(path.join(DATEN, 'tabellen'), { recursive: true }); fs.writeFileSync(path.join(DATEN, EIN), U.verschliesse(t, fs.readFileSync(path.join(DATEN, 'tabellen/schluessel.txt'), 'utf8')) + '\n');
     git('add', EIN); git('-c', 'user.name=KKH Laptop', '-c', 'user.email=laptop@users.noreply.github.com', 'commit', '-q', '-m', 'Aktualisiert');
-    try { git('push', '-q', 'origin', 'main'); mein = git('rev-parse', 'HEAD:' + EIN); break; } catch (e) { if (n > 5) ende('NICHT GESENDET: ' + String(e.stderr || e.message).trim().split('\n').pop()); await warte(TAKT); }
+    try { git('push', '-q', 'origin', 'main'); mein = git('rev-parse', 'HEAD:' + EIN); fs.writeFileSync(MERK, mein); break; } catch (e) { if (n > 5) ende('NICHT GESENDET: ' + String(e.stderr || e.message).trim().split('\n').pop()); await warte(TAKT); }
   }
   for (;;) { await warte(TAKT); await hole(); if (blob(EIN) !== mein) break; if (Date.now() - start > GEDULD) ende('Gesendet, aber GitHub hat sie nach ' + Math.round(GEDULD / 1000) + ' Sekunden noch nicht eingetragen. In der App nachsehen.'); }
   let text = 'EINGETRAGEN: ' + zahl + ' Einträge, nach ' + Math.round((Date.now() - start) / 1000) + ' Sekunden.';

@@ -10,9 +10,11 @@ const K = require('../kern.js'), U = require('./umschlag.js');
 const { REPO, GITHUB_TOKEN, ZUGANGSCODE } = process.env, PAUSE = +process.env.PAUSE_MS || 1000;
 const kopf = { Authorization: 'Bearer ' + GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'kkh-aufnahmen' };
 const panne = text => Object.assign(new Error(text), { eigen: true }), warte = ms => new Promise(f => setTimeout(f, ms));
-async function api(datei, method, body) {
-  let r; try { r = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + datei, { method: method || 'GET', headers: kopf, body: body && JSON.stringify({ message: 'Aktualisiert', ...body }), signal: AbortSignal.timeout(25000) }); } catch (e) { throw panne('GitHub ist nicht erreichbar.'); }
-  if ([404, 409, 422].includes(r.status)) return { status: r.status }; if (!r.ok) throw panne('GitHub antwortet mit Fehler ' + r.status + '.');
+// Kurze Störungen bei GitHub (Fehler 5xx, 429, keine Verbindung) bis zu fünfmal neu versuchen; war doch schon gespeichert, meldet GitHub 409 oder 422, und wieder() liest neu
+async function api(datei, method, body, n = 1) {
+  const nochmal = async text => { if (n > 5) throw panne(text); await warte(PAUSE * 2 ** n); return api(datei, method, body, n + 1); };
+  let r; try { r = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + datei, { method: method || 'GET', headers: kopf, body: body && JSON.stringify({ message: 'Aktualisiert', ...body }), signal: AbortSignal.timeout(25000) }); } catch (e) { return nochmal('GitHub ist nicht erreichbar.'); }
+  if ([404, 409, 422].includes(r.status)) return { status: r.status }; if (r.status >= 500 || r.status === 429) return nochmal('GitHub antwortet mit Fehler ' + r.status + '.'); if (!r.ok) throw panne('GitHub antwortet mit Fehler ' + r.status + '.');
   const j = await r.json(); return { status: 200, sha: j.sha, text: typeof j.content === 'string' ? Buffer.from(j.content, 'base64').toString() : '' };
 }
 const b64 = t => Buffer.from(t).toString('base64');
