@@ -31,7 +31,7 @@
     <p>Du verwaltest die App? Dann trage den GitHub-Schlüssel in den Einstellungen ein.</p>
   </section>
   <div id="suchTeil" role="search">
-    <div id="qFeld"><input type="search" id="q" placeholder="Lied, Bibelstelle, Chor oder Datum" aria-label="Aufnahmen durchsuchen" autocomplete="off"></div>
+    <div id="qFeld"><input type="search" id="q" placeholder="Lied, Bibelstelle, Chor oder Datum" aria-label="Aufnahmen durchsuchen" autocomplete="off"><button type="button" id="qLeer" title="Suche leeren" aria-label="Suche leeren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="reihe" id="filterZeile"><details id="filter" class="klapp"><summary id="fText"></summary><div id="fFeld" class="klappfeld"><div class="reihe"><button type="button" id="fAlle">Alles auswählen</button><button type="button" id="fLieder">Nur Lieder</button><button type="button" id="fNichts">Nichts</button></div><div id="kats" role="group" aria-label="Inhalte anzeigen"></div></div></details><details id="zeit" class="klapp"><summary id="zText"></summary><div class="klappfeld" role="radiogroup" aria-label="Zeit">
       <label class="haken"><input type="radio" name="zArt" value="" checked> Alle Aufnahmen</label>
       <div class="zeile"><label class="haken"><input type="radio" name="zArt" value="jahr"> Jahr</label><select id="zJahr" data-art="jahr" aria-label="Jahr"></select></div>

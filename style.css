@@ -111,3 +111,5 @@ body.auto { overflow: hidden; }
 /* Filter immer in einer Zeile: langer Text bekommt nur den übrigen Platz, „3 von 13“ bleibt ganz */
 #filterZeile { flex-wrap: nowrap; gap: 8px; } #filterZeile .klapp { flex: 0 1 auto; min-width: 0; } #filterZeile .klapp.lang { flex: 1 1 56px; max-width: max-content; } #filterZeile .klapp.fest { flex-shrink: 0; } .klapp summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .klapp.gewaehlt summary { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
 @media (max-width: 380px) { #filterZeile { gap: 6px; } #filterZeile summary { padding-inline: 8px; font-size: 15px; } }
+/* eigenes x im Suchfeld: das vom Browser verschwindet, sobald man woanders hintippt */
+#q { padding-right: 48px; } #q::-webkit-search-cancel-button { display: none; } #qLeer { position: absolute; right: 0; top: 12px; bottom: 10px; width: 48px; padding: 0; border: 0; } #qLeer svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } #q:placeholder-shown + #qLeer { display: none; }
