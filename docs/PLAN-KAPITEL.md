@@ -28,6 +28,15 @@ Gewünscht, noch nicht gebaut und noch nicht freigegeben. Das Transkript kommt m
 4. Nach 3 Tagen ohne Transkript: Ton messen.
 5. Prüfen, automatisch eintragen, geänderte Einträge auflisten. Von Hand geänderte oder bestätigte Einträge bleiben unverändert.
 
+### Live eingeteilte Gottesdienste: einmalige Titelprüfung am 2. Tag
+Vorgemerkt am 26.12.2026, noch nicht gebaut. Für diese Gottesdienste gilt nur dieser Abschnitt, nicht die volle Auswertung oben.
+1. Genau **einmal**, zwei Tage nach dem Gottesdienst (Sonntag → Dienstag), automatisch auf dem Laptop. Keine tägliche Wiederholung.
+2. Nur wenn Titel leer oder „unsicher“ sind. Sonst nichts tun.
+3. Nur diese Titel mit dem Transkript prüfen und ergänzen. Zeiten, sichere Einträge und von Hand Geändertes bleiben. Was unklar bleibt, bleibt „unsicher“ oder leer.
+4. Danach in die App senden und den YouTube-Text (`laptop/youtube.js`) neu ausgeben. Bei YouTube nichts ändern.
+5. Noch kein Transkript da: nur melden und aufhören, nicht erneut versuchen.
+6. Vor dem Bauen klären: Wie startet der Laptop die Prüfung zuverlässig, auch wenn er gesperrt ist oder am 2. Tag aus war? Und: Das Senden muss leere und unsichere Titel ersetzen, ohne Handänderungen zu überschreiben.
+
 ### Kleiner Rechner statt Laptop
 - Bedarf: 64-Bit-Linux, mindestens 4 GB Arbeitsspeicher (besser 8), Google Chrome mit der Claude-Erweiterung, Claude Code.
 - Umzug: Ordner mit PLAN.md, ARBEITSWEISE.md, LIEDER.md, STAND.md und den Blockdateien kopieren, anmelden, mit einem schon ausgewerteten Gottesdienst testen und die Zeiten vergleichen. Erst danach den Laptop ablösen.
