@@ -262,6 +262,18 @@
     }
     return erg;
   }
+  // Lieder, die nur mit Nummer dastehen („GB 758 (Str. 1–3)“), bekommen den Titel, den dieselbe Nummer anderswo hat; nur wenn er sicher und eindeutig ist
+  function trageTitelNach(d) {
+    const form = /^(GB|GL|Песнь возрождения) (\d+)(?:: ([^(]*?))?\s*(\([^)]*\))?$/, bekannt = new Map(), erg = { geaendert: 0, vorher: [] };
+    const alle = f => { for (const v of d.videos) for (const k of v.kapitel) { const m = form.exec(k.titel || ''); if (m) f(v, k, m, m[1] + ' ' + m[2]); } };
+    alle((v, k, m, nr) => { if (m[3] && !k.unsicher) bekannt.set(nr, (bekannt.get(nr) || new Set()).add(m[3])); });
+    alle((v, k, m, nr) => {
+      const t = bekannt.get(nr); if (m[3] || !t || t.size !== 1) return;
+      if (!erg.vorher.some(x => x.id === v.id)) erg.vorher.push(structuredClone(v));
+      k.titel = nr + ': ' + [...t][0] + (m[4] ? ' ' + m[4] : ''); erg.geaendert++;
+    });
+    return erg;
+  }
   // Stand vor der Tabelle zurückholen
   function nimmZurueck(d, vorher) { for (const v of vorher) { d.videos = d.videos.filter(x => x.id !== v.id); d.ohne = d.ohne.filter(x => x.id !== v.id); if (!v.weg) (Array.isArray(v.kapitel) ? d.videos : d.ohne).push(v); } return d; }
   const SCHNELL = 2.5 * 3600, LANGE = 14.5 * 86400; // erst alle 10 Minuten, dann täglich zwei Wochen lang
@@ -347,6 +359,6 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { liesTabelle, wendeTabelleAn, berichtige, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);
