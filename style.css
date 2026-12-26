@@ -108,3 +108,6 @@ body.auto { overflow: hidden; }
 #sSeite { align-self: flex-start; display: flex; flex-direction: column; margin: -8px -10px -4px -12px; } #sSeite button { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; color: #fff; } .klein #sSeite, #spieler.auto #sSeite { display: none; }
 .video { scroll-margin-top: 76px; } .hier { background: light-dark(#f7dfa8, #57431a); border-radius: 8px; }
 #sInfo { white-space: pre-line; }
+/* Filter immer in einer Zeile: langer Text bekommt nur den übrigen Platz, „3 von 13“ bleibt ganz */
+#filterZeile { flex-wrap: nowrap; gap: 8px; } #filterZeile .klapp { flex: 0 1 auto; min-width: 0; } #filterZeile .klapp.lang { flex: 1 1 56px; max-width: max-content; } #filterZeile .klapp.fest { flex-shrink: 0; } .klapp summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .klapp.gewaehlt summary { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
+@media (max-width: 380px) { #filterZeile { gap: 6px; } #filterZeile summary { padding-inline: 8px; font-size: 15px; } }

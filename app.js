@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.80'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.81'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -249,19 +249,25 @@
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
     kn.append(p); li.append(a, kn); return li;
   }
+  // Klappe beschriften: ohne Auswahl nur der Name, sonst nur die Auswahl; Vorleseprogramme hören beides
+  function beschrifte(id, name, wahl) {
+    const s = $(id); s.textContent = wahl || name; s.setAttribute('aria-label', name + ': ' + (wahl || 'alle')); s.parentNode.classList.toggle('gewaehlt', !!wahl); s.parentNode.classList.toggle('lang', wahl.length > 12); s.parentNode.classList.toggle('fest', / von \d/.test(wahl));
+  }
+  const auswahl = (an, von) => an.length === 1 ? an[0] : an.length + ' von ' + von; // eine Auswahl beim Namen nennen
   function zeichne() {
     gefunden = []; uebrige = [];
     const zugang = !!lies('code') || verwaltet();
     $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
-    fuelleZeit(); const [ab, bis, ztext] = zeitraum(); $('zText').textContent = 'Zeit: ' + ztext;
+    fuelleZeit(); const [ab, bis, ztext] = zeitraum(); beschrifte('zText', 'Zeit', ab || bis ? ztext : '');
     if (!$('kats').children.length) $('kats').append(...INHALTE.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'f' + i; c.value = x; c.onchange = () => setzeAus(c.checked ? aus.filter(y => y !== x) : [...aus, x]); l.append(c, el('span'), el('small', '', 'leise')); return l; }));
     const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1; if (daten.ohne.length) zahl[OHNE] = daten.ohne.length;
     const reihe = [...$('kats').children].sort((a, b) => (zahl[b.children[0].value] || 0) - (zahl[a.children[0].value] || 0)); // häufigste zuerst
     if (reihe.some((l, i) => l !== $('kats').children[i])) $('kats').append(...reihe);
     for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = x; l.children[2].textContent = zahl[x] || 0; l.hidden = !zahl[x]; }
-    const da = INHALTE.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)).length; // leere Gruppen nicht zeigen
-    $('fText').textContent = an < da.length ? 'Inhalte: ' + an + ' von ' + da.length : 'Inhalte: alle';
+    const da = INHALTE.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)); // leere Gruppen nicht zeigen
+    beschrifte('fText', 'Inhalte', an.length < da.length ? auswahl(an, da.length) : '');
     $('lUnsicher').hidden = !daten.videos.some(v => v.kapitel.some(k => k.unsicher)); const nurUnsicher = () => !$('lUnsicher').hidden && $('unsicher').checked;
+    const sonst = [$('fehlt').checked && 'Titel fehlt', nurUnsicher() && 'Unsicher'].filter(Boolean); beschrifte('oText', 'Sonstige', sonst.length ? auswahl(sonst, 2) : '');
     let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
     const imZeitraum = v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis));
     const bloecke = sichtbare().filter(v => v.id === gesucht || imZeitraum(v)).map(v => {
@@ -296,7 +302,7 @@
       }
       b.append(kopfz, ul); return b;
     }).filter(Boolean);
-    if (!bloecke.length && zugang) bloecke.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder wähle unter „Inhalte“ und „Zeit“ mehr aus.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
+    if (!bloecke.length && zugang) bloecke.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder ändere oben die Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
     if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
     $('videos').replaceChildren(...bloecke); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     if (!gefunden.length) gefunden = uebrige;

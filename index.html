@@ -32,13 +32,14 @@
   </section>
   <div id="suchTeil" role="search">
     <div id="qFeld"><input type="search" id="q" placeholder="Lied, Bibelstelle, Chor oder Datum" aria-label="Aufnahmen durchsuchen" autocomplete="off"></div>
-    <div class="reihe"><details id="filter" class="klapp"><summary id="fText"></summary><div id="fFeld" class="klappfeld"><div class="reihe"><button type="button" id="fAlle">Alles auswählen</button><button type="button" id="fLieder">Nur Lieder</button><button type="button" id="fNichts">Nichts</button></div><div id="kats" role="group" aria-label="Inhalte anzeigen"></div></div></details><details id="zeit" class="klapp"><summary id="zText"></summary><div class="klappfeld" role="radiogroup" aria-label="Zeit">
+    <div class="reihe" id="filterZeile"><details id="filter" class="klapp"><summary id="fText"></summary><div id="fFeld" class="klappfeld"><div class="reihe"><button type="button" id="fAlle">Alles auswählen</button><button type="button" id="fLieder">Nur Lieder</button><button type="button" id="fNichts">Nichts</button></div><div id="kats" role="group" aria-label="Inhalte anzeigen"></div></div></details><details id="zeit" class="klapp"><summary id="zText"></summary><div class="klappfeld" role="radiogroup" aria-label="Zeit">
       <label class="haken"><input type="radio" name="zArt" value="" checked> Alle Aufnahmen</label>
       <div class="zeile"><label class="haken"><input type="radio" name="zArt" value="jahr"> Jahr</label><select id="zJahr" data-art="jahr" aria-label="Jahr"></select></div>
       <div class="zeile"><label class="haken"><input type="radio" name="zArt" value="monat"> Monat</label><select id="zMonat" data-art="monat" aria-label="Monat"></select></div>
       <div class="zeile"><label class="haken"><input type="radio" name="zArt" value="tag"> Tag</label><select id="zTag" data-art="tag" aria-label="Tag"></select></div>
       <label class="haken"><input type="radio" name="zArt" value="raum"> Zeitraum</label>
-      <div class="zeile"><label for="zVon">von</label><input type="date" id="zVon" data-art="raum"></div><div class="zeile"><label for="zBis">bis</label><input type="date" id="zBis" data-art="raum"></div></div></details><label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label><label class="haken" id="lUnsicher" hidden><input type="checkbox" id="unsicher"> Unsicher</label></div>
+      <div class="zeile"><label for="zVon">von</label><input type="date" id="zVon" data-art="raum"></div><div class="zeile"><label for="zBis">bis</label><input type="date" id="zBis" data-art="raum"></div></div></details><details id="sonst" class="klapp"><summary id="oText"></summary><div class="klappfeld" role="group" aria-label="Sonstige Filter">
+      <label class="haken"><input type="checkbox" id="fehlt"> Titel fehlt</label><label class="haken" id="lUnsicher" hidden><input type="checkbox" id="unsicher"> Unsicher</label></div></details></div>
     <div id="treffer" class="reihe"><span id="tKnoepfe"></span><span id="anzahl"></span></div>
   </div>
   <div id="videos"></div>
