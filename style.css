@@ -107,3 +107,4 @@ body.auto { overflow: hidden; }
 @media (max-width: 340px) { #spieler:not(.klein, .auto) #sKnoepfe { flex-basis: calc(100% + 24px); margin: 0 -12px; } }
 #sSeite { align-self: flex-start; display: flex; flex-direction: column; margin: -8px -10px -4px -12px; } #sSeite button { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; color: #fff; } .klein #sSeite, #spieler.auto #sSeite { display: none; }
 .video { scroll-margin-top: 76px; } .hier { background: light-dark(#f7dfa8, #57431a); border-radius: 8px; }
+#sInfo { white-space: pre-line; }

@@ -10,7 +10,7 @@ const Spieler = (() => {
   }
   function zeige() {
     document.dispatchEvent(new Event('spieler')); // Knöpfe in der Liste nachziehen
-    const s = liste[nr]; $('sTitel').textContent = s.titel; $('sInfo').textContent = (nr + 1) + ' von ' + liste.length + (s.info ? ', ' + s.info : '');
+    const s = liste[nr]; $('sTitel').textContent = s.titel; $('sInfo').textContent = (s.art ? s.art + ', ' : '') + (nr + 1) + ' von ' + liste.length + (s.info ? '\n' + s.info.replace(/(\. )(?=[A-Z])/, '.\u00a0') : ''); // zwei Zeilen: Gruppenlied, 19 von 272 / 06.12.2026, 2. Advent
     $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1;
   }
   // halt: gemerkte Stelle nach dem Neuladen, solange YouTube noch nicht läuft; beginn: Stelle, ab der geladen wurde
