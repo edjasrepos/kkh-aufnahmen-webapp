@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.90'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.91'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -258,12 +258,20 @@
   function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', spielknoepfe);
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
-  const offeneGruppen = new Set(), GRUPPEN = { [K.GESANG]: 'Lieder', 'Gedichte/Anspiele': 'Beiträge' }; // mehrere hintereinander: eine Zeile zum Aufklappen
-  function gruppe(v, teil, zeilen, alle) {
-    const art = teil[0].kat, anzahl = teil.length + ' ' + GRUPPEN[art], id = v.id + teil[0].id, li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
-    const klappe = () => { const auf = offeneGruppen.has(id); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
+  // Gruppen zum Aufklappen (Regeln: K.gruppen). Neu geordnet wird ein Gottesdienst nur, wenn sich seine Einträge geändert haben.
+  const umgeschaltet = new Map(), geordnet = new Map(), MEHRERE = { [K.GESANG]: 'Lieder', 'Gedichte/Anspiele': 'Beiträge' };
+  function ordnung(v, alle) {
+    const stand = JSON.stringify(alle.map(k => [k.id, k.kat, k.art, k.titel])); let x = geordnet.get(v.id);
+    if (!x || x.stand !== stand) geordnet.set(v.id, x = { stand, gruppen: K.gruppen(alle) });
+    return x.gruppen;
+  }
+  const kurzArt = k => k.kat === K.GESANG ? 'Lied' : /glaubensbekenntnis/i.test(k.titel) ? 'Glaubensbekenntnis' : k.kat === 'Psalm/Lesung' ? (/psalm/i.test(k.art + k.titel) ? 'Psalm' : 'Lesung') : k.kat === 'Gebet/Abschluss' ? (/schlussgebet/i.test(k.art + ' ' + k.titel) ? 'Schlussgebet' : 'Gebet') : k.kat === 'Begrüßung/Einleitung' ? 'Begrüßung' : k.kat === 'Abendmahl/Taufe/Segnung' ? k.titel.replace(/^Abendmahl: /, '') || k.art : k.kat;
+  function gruppe(v, g, teil, zeilen, alle) {
+    const art = g.art === 'Predigt' ? (g.mehrere ? g.nr + '. ' : '') + 'Predigt' + (g.stelle ? ': ' + g.stelle : '') : g.art, anzahl = MEHRERE[g.art] ? teil.length + ' ' + MEHRERE[g.art] : [...new Set(teil.map(kurzArt))].join(', '), id = v.id + g.art + (g.nr || (MEHRERE[g.art] ? teil[0].id : '')), li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
+    const laeuft = istLive(v) && g.bis === alle.length - 1, istAuf = () => umgeschaltet.has(id) ? umgeschaltet.get(id) : laeuft; // was live gerade läuft, bleibt offen
+    const klappe = () => { const auf = istAuf(); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
     for (const z of zeilen) z.classList.add('ingruppe'); klappe();
-    a.type = 'button'; a.onclick = () => { if (!offeneGruppen.delete(id)) offeneGruppen.add(id); klappe(); };
+    a.type = 'button'; a.onclick = () => { umgeschaltet.set(id, !istAuf()); klappe(); };
     d.append(el('strong', art), el('span', anzahl + (ende ? ', ' + dauer(lieder[0].t, ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', vonBis(lieder[0].t, ende)), d);
     const p = spielknopf(v.id, '', art + ', ' + anzahl, () => {}); p.gruppe = teil.map(k => k.id);
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
@@ -334,11 +342,9 @@
         li.append(a, kn); return li;
       };
       b.fuelle = () => {
-      // Mehrmals Gemeinsamer Gesang oder Gedichte direkt nacheinander: eine Zeile zum Aufklappen, Play spielt alle der Reihe nach
-      for (let i = 0; i < l.length;) {
-        let j = i + 1; while (j < l.length && GRUPPEN[l[i].kat] && l[j].kat === l[i].kat && alle.indexOf(l[j]) === alle.indexOf(l[j - 1]) + 1) j++;
-        const teil = l.slice(i, j), zeilen = teil.map(zeile); if (teil.length > 1) ul.append(gruppe(v, teil, zeilen, alle)); ul.append(...zeilen); i = j;
-      }
+      // Gruppen nur in der vollständigen Liste: Treffer von Suche und Filter verschwinden nie in einer zugeklappten Zeile
+      const zeilen = l.map(zeile), gr = l.length === alle.length && !filtert ? ordnung(v, alle) : [];
+      for (let i = 0; i < l.length;) { const g = gr.find(x => x.von === i), j = g ? g.bis + 1 : i + 1, z = zeilen.slice(i, j); if (g) ul.append(gruppe(v, g, l.slice(i, j), z, alle)); ul.append(...z); i = j; }
       if (v.wartet || (istLive(v) && !filtert)) {
         const live = istLive(v), ganz = { id: 'ganz', t: 0, titel: live ? 'Live mithören' : 'Ganzer Gottesdienst' }, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), p = spielknopf(v.id, 'ganz', ganz.titel, () => Spieler.spiele([stueck(v, ganz, [ganz])], 0, melde));
         a.type = 'button'; a.onclick = () => p.click(); d.append(el('strong', ganz.titel), el('span', live ? 'Kapitel kommen nach und nach' : K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel', 'leise')); a.append(el('time', live ? 'Live' : '0:00'), d); kn.append(p); li.append(a, kn); ul.prepend(li);

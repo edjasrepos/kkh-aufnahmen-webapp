@@ -224,3 +224,14 @@ test('Liedtitel nachtragen: nur bei Nummer ohne Titel, sicher und eindeutig', ()
   const alt = JSON.stringify(d.videos[0]), e = K.trageTitelNach(d); a.deepEqual([e.geaendert, e.vorher.length, JSON.stringify(e.vorher[0])], [2, 1, alt]);
   a.deepEqual(d.videos[0].kapitel.map(k => k.titel), ['GB 758: Den nach seiner Niedrigkeit', 'GB 12: Mein Lied (Str. 1–3)', 'GL 5', 'GL 758', 'GB 7']); a.equal(K.trageTitelNach(d).geaendert, 0);
 });
+
+test('Einklappen: Einleitung, Predigten, Abschluss; Vortragslieder und Neuigkeiten immer einzeln', () => {
+  const k = (kat, titel = '', art = kat) => ({ kat, titel, art }), G = t => k('Gemeinsamer Gesang', t), P = t => k('Predigt', t), B = (t = 'Gebet') => k('Gebet/Abschluss', t), kurz = l => K.gruppen(l).map(g => [g.art, g.von, g.bis]);
+  const so = [G('GL 1: A'), G('GL 2: B'), k('Psalm/Lesung', 'Psalm 85'), B(), B('Glaubensbekenntnis'), G('GB 87: L (Str. 1)'), P('Matthäus 11'), G('GB 87: L (Str. 2)'), P('Matthäus 11 (Fortsetzung)'), G('GB 87: L (Str. 6)'), B(), k('Chorlied', 'C'), G('GB 224: J (Str. 1)'), B(), P('Lukas 1'), G('GB 224: J (Str. 4)'), G('GL 3: X'), G('GL 4: Y'), k('Berichte/Beiträge', 'Grüße und Bekanntmachungen'), G('GL 5: Z'), B('Schlussgebet, Vaterunser und Segen'), G('GL 15: O')];
+  a.deepEqual(kurz(so), [['Gemeinsamer Gesang', 0, 1], ['Einleitung', 2, 5], ['Predigt', 6, 10], ['Predigt', 12, 15], ['Gemeinsamer Gesang', 16, 17], ['Abschluss', 19, 21]]);
+  a.deepEqual(K.gruppen(so).filter(g => g.nr).map(g => [g.nr, g.mehrere, g.stelle]), [[1, true, 'Matthäus 11'], [2, true, 'Lukas 1']]);
+  a.deepEqual(kurz([P('Lukas 1'), G('GL 1: A'), B(), G('GL 2: B'), G('GL 3: C'), B(), P('Lukas 1')]), [['Predigt', 0, 2], ['Predigt', 4, 6]], 'gleiche Stelle, aber zwei Predigten; das Lied dazwischen bleibt einzeln');
+  for (let n = 1; n < so.length; n++) for (const g of K.gruppen(so.slice(0, n))) a.ok(g.art !== 'Abschluss' && !so.slice(g.von, g.bis + 1).some(x => ['Chorlied', 'Berichte/Beiträge'].includes(x.kat)) || n > 20, 'live ' + n);
+  for (const x of [k('Gebet/Abschluss', '', 'Vermeldung'), k('Gebet/Abschluss', '', 'Bekanntmachungen'), k('Begrüßung/Einleitung', 'Grußwort'), k('Orchester'), k('Kinderchor'), k('Gruppenlied'), k('Weitere Lieder'), k('Berichte/Beiträge', 'Missionsbericht')]) { const l = [P('Lukas 1'), G('GL 1: A'), B(), x, B('Schlussgebet'), G('GL 2: B')]; a.deepEqual(kurz(l), [['Predigt', 0, 2], ['Abschluss', 4, 5]], x.art); }
+  a.deepEqual(kurz([]), []); a.deepEqual(kurz([G('')]), []);
+});

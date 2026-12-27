@@ -359,6 +359,39 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
-  const K = { liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
+  // ---------- Einklappen ----------
+  // Fasst einen Gottesdienst zu Gruppen zusammen: [{ art, von, bis }], bei Predigten auch nr, mehrere, stelle, mit Stellen in der nach Zeit sortierten Liste. Wird nie gespeichert.
+  // Vortragslieder, Grüße, Bekanntmachungen und Berichte kommen nie in eine Gruppe, sie sollen immer zu sehen sein.
+  const KURZ_ART = { 'Gemeinsamer Gesang': 'g', Predigt: 'P', 'Psalm/Lesung': 'p', 'Gedichte/Anspiele': 'd', 'Begrüßung/Einleitung': 'b', 'Gebet/Abschluss': 'a', 'Abendmahl/Taufe/Segnung': 'T' };
+  const NEUIGKEIT = /gruß|grüße|bekanntmach|vermeldung|ansage|hinweis|bericht|einladung/i; // steckt auch unter „Gebet/Abschluss“ oder „Begrüßung“
+  const liedName = k => { const m = /^(GB|GL)\s?(\d+)/.exec(k.titel); return m ? m[1] + m[2] : k.titel.replace(/\s*\(.*/, '').toLowerCase(); };
+  function gruppen(l) {
+    const worte = k => k.art + ' | ' + k.titel, s = l.map(k => k.kat !== GESANG && k.kat !== 'Predigt' && NEUIGKEIT.test(worte(k)) ? 'x' : KURZ_ART[k.kat] || 'x').join(''), n = l.length, belegt = Array(n).fill(false), erg = [];
+    const frei = (i, arten) => i >= 0 && i < n && !belegt[i] && arten.includes(s[i]);
+    const setze = (art, von, bis, mehr) => { if (bis <= von) return; for (let i = von; i <= bis; i++) belegt[i] = true; erg.push({ art, von, bis, ...mehr }); };
+    const erste = s.indexOf('P'), letzte = s.lastIndexOf('P');
+    // Abschluss: Schlussgebet nach der letzten Predigt, ein gemeinsames Lied davor, alles danach
+    for (let i = n - 1; i > letzte; i--) if (s[i] === 'a' && /schlussgebet|vaterunser.*segen/i.test(worte(l[i]))) { let a = i, b = i; if (frei(a - 1, 'g')) a--; while (frei(b + 1, 'ga')) b++; setze('Abschluss', a, b); break; }
+    // Einleitung: ab Psalm oder Gebet bis vor die erste Predigt oder das erste Vortragslied
+    { const i = s.search(/[pa]/); if (i >= 0 && i < erste) { let a = i, b = i; while (frei(a - 1, 'b')) a--; while (frei(b + 1, 'pabg')) b++; if (/[pa].*[pa]/.test(s.slice(a, b + 1))) setze('Einleitung', a, b); } }
+    // Predigt: mit Fortsetzungen, Lied und Gebet davor und danach; stehen zwei Predigten ohne Vortrag nebeneinander, gehört das letzte „Lied, Gebet“ zur nächsten
+    const bloecke = [];
+    for (let i = 0; i < n; i++) if (s[i] === 'P') { let e = i; for (;;) { let j = e + 1; while (frei(j, 'ga')) j++; if (j > e + 1 && s[j] === 'P' && /Fortsetzung/i.test(l[j].titel)) e = j; else break; } bloecke.push([i, e]); i = e; }
+    const vorlauf = (i, ab) => { let a = i; while (a - 1 > ab && frei(a - 1, 'a')) a--; if (a < i && a - 1 > ab && frei(a - 1, 'g')) a--; return a; };
+    bloecke.forEach(([i, e], nr) => {
+      const a = vorlauf(i, -1); let r = e + 1, b = e, lieder = 0; while (frei(r, 'ga')) r++; if (s[r] === 'P') r = vorlauf(r, e);
+      for (let j = e + 1; j < r; j++) if (s[j] === 'g') lieder++; else if (lieder <= 2) b = j;
+      const davor = l.slice(Math.max(0, a - 1), i).filter(k => k.kat === GESANG && k.titel).map(liedName);
+      if (b === e && r > e + 1 && s[e + 1] === 'g' && davor.includes(liedName(l[e + 1]))) b++; // letzte Strophen desselben Liedes
+      setze('Predigt', a, b, { nr: nr + 1, mehrere: bloecke.length > 1, stelle: l[i].titel });
+    });
+    // Abendmahl oder Beichte mit den gemeinsamen Liedern dazu
+    for (let i = 0; i < n; i++) if (frei(i, 'T') && /abendmahl|beichte/i.test(worte(l[i]))) { let a = i, b = i; while (frei(a - 1, 'gaT')) a--; while (frei(b + 1, 'gaT')) b++; setze(l.slice(a, b + 1).some(k => /abendmahl/i.test(worte(k))) ? 'Abendmahl' : 'Beichte', a, b); }
+    // Übriges: gemeinsame Lieder oder Gedichte direkt hintereinander
+    for (let i = 0; i < n; i++) if (frei(i, 'gd')) { let b = i; while (frei(b + 1, s[i])) b++; setze(l[i].kat, i, b); i = b; }
+    return erg.sort((x, y) => x.von - y.von);
+  }
+
+  const K = { gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);
