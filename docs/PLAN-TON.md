@@ -31,7 +31,10 @@ Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 
 Neue Gottesdienste und Altbestand laufen durch **dasselbe Skript**. Es überwacht einen Ordner. Beim Kirchenrechner legt OBS die Datei hinein, bei Takeout ein Mensch.
 
-1. Warten, bis die Datei fertig ist: Sie wächst nicht mehr und ist nicht mehr geöffnet.
+1. Warten, bis die Datei fertig ist. OBS schreibt von der ersten Minute an in die endgültige Datei, sie liegt also schon während des Gottesdienstes im Ordner. Weiter geht es erst, wenn **alles** zutrifft:
+   - kein anderes Programm hat sie noch geöffnet (auch bei angehaltener Aufnahme bleibt sie in OBS offen)
+   - Größe und Änderungszeit sind seit 2 Minuten gleich
+   - `ffprobe` kann sie lesen und nennt eine Länge
 2. Den Ton mit `ffmpeg` unverändert herausziehen und **immer** im Unterordner `ton` ablegen. Nur wenn er nicht als AAC vorliegt, wird umgewandelt.
 3. Von dort mit `rclone` in den Eingang bei Cloudflare laden und vergleichen, ob er vollständig ankam.
 4. Das Video nach `fertig` verschieben, bei einem Fehler nach `fehler` mit einer kurzen Textdatei dazu. Schlägt nur das Hochladen fehl, später erneut versuchen.
@@ -149,7 +152,7 @@ Der Blindtest (Ton und Folien aus der Datei gegen die vorhandenen Kapitel) ist f
 
 ## Noch zu tun
 
-1. In OBS „Automatisch aufnehmen, wenn gestreamt wird“ einschalten, „Aufnahme fortsetzen, wenn der Stream beendet wird“ ausgeschaltet lassen. Format MKV, Qualität wie Stream. Unter der Woche testen.
+1. In OBS „Automatisch aufnehmen, wenn gestreamt wird“ einschalten, „Aufnahme fortsetzen, wenn der Stream beendet wird“ ausgeschaltet lassen. Format MKV, Qualität wie Stream. „Automatisch in MP4 umwandeln“ (Remux) ausgeschaltet lassen, sonst liegt jede Aufnahme doppelt im Ordner. Unter der Woche testen.
 2. Freien Platz und Tonbitrate auf dem Kirchenrechner notieren.
 3. Cloudflare-Konto der Gemeinde anlegen und R2 einschalten.
 4. Zwei bis fünf Tondateien für Stufe 0 und 1 auswählen, zum Beispiel aus der vorhandenen OBS-Testdatei.
