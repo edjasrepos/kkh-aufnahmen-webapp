@@ -55,24 +55,35 @@ Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
 
 ## Teilen und Herunterladen
 
-Beides nutzt dieselbe Funktion: Die App schneidet genau den Eintrag aus der Tondatei und macht daraus eine eigene Datei. Sie lädt dafür nur diesen Abschnitt, schneidet auf dem Handy und wandelt nichts um. Die Klangqualität bleibt gleich, bei Cloudflare wird nichts zusätzlich gespeichert.
+Entschieden: **Lieder werden als Audiodatei geteilt, alles andere als YouTube-Link.** Es gibt keine Auswahl dazwischen.
 
-| | Teilen | Herunterladen |
+| Eintrag | Teilen | Herunterladen |
 |---|---|---|
-| Ergebnis | öffnet das Teilen-Fenster des Handys, etwa für WhatsApp | speichert die Datei auf dem Gerät |
-| Auswahl | **Audiodatei** oder **YouTube-Link** wie heute | Audiodatei |
-| Wo | Teilen-Knopf und Menü ⋮ am Eintrag | Menü ⋮ am Eintrag und im Player |
-| Noch kein Ton | nur YouTube-Link | nicht angeboten |
+| Lied oder Musikstück mit Ton | Audiodatei | Audiodatei |
+| Lied, noch kein Ton | YouTube-Link | nicht angeboten |
+| Predigt, Gebet, Lesung, ganzer Gottesdienst und alles Übrige | YouTube-Link wie heute | nicht angeboten |
 
+- „Lied“ sind die Gruppen, die in der App schon als Musik gelten (`MUSIK` in `kern.js`).
+- Die App lädt nur den Abschnitt des Liedes, schneidet auf dem Handy und wandelt nichts um. Bei Cloudflare wird nichts zusätzlich gespeichert.
 - Geschnitten wird wie beim Abspielen, mit 2 Sekunden Ruhe davor und danach.
 - Dateiname: `2026-12-20 Das ist der Tag.m4a`. Ohne Titel steht dort die Art, zum Beispiel „Orchester“.
-- Größe bei 128 kbit/s: ein Lied von 4:35 Minuten etwa 4,5 MB, eine Predigt von 30 Minuten etwa 29 MB.
+- Größe bei 128 kbit/s: ein Lied von 4:35 Minuten etwa 4,5 MB.
 - Weil das Laden dauern kann, zeigt die App erst „Wird vorbereitet“ und danach den Knopf „Senden“. Manche Browser öffnen das Teilen-Fenster nur direkt nach einem Tippen.
-- Kann ein Gerät keine Dateien teilen, bietet die App stattdessen Herunterladen an.
-- Ganzer Gottesdienst: nur Herunterladen. Ganze Playlists: nicht in der ersten Fassung.
-- Offline hören innerhalb der App ist etwas anderes und kommt frühestens später.
+- Kann ein Gerät keine Dateien teilen, wird die Datei stattdessen heruntergeladen.
+- Eine verschickte Datei ist nicht mehr geschützt und lässt sich nicht zurückholen. Die Zustimmung der Gemeinde sollte das Weitergeben umfassen.
 
-**Zu beachten:** Eine verschickte oder heruntergeladene Datei ist nicht mehr geschützt und lässt sich nicht zurückholen. Vor dem Einschalten muss die Gemeinde bestätigen, dass ihre Zustimmung auch das Weitergeben umfasst. Bis dahin bleibt es beim YouTube-Link.
+## Zugang für Nutzer
+
+Nutzer brauchen **kein Token, kein Cloudflare-Konto und keine neue Eingabe.** Der Zugangscode, den die App schon hat, genügt; den Nachweis für Cloudflare bildet sie daraus selbst.
+
+| Wer | Braucht |
+|---|---|
+| Nutzer | nur den Zugang zur App wie heute |
+| Verwalter in der App | für den Ton nichts zusätzlich |
+| Kirchenrechner | Schlüssel nur für den Eingang |
+| Laptop | Schlüssel für Eingang und Aufnahmen |
+
+Wird der Zugangscode geändert, muss der Nachweis bei Cloudflare mit geändert werden.
 
 ## Cloudflare
 
@@ -94,7 +105,7 @@ Beides nutzt dieselbe Funktion: Die App schneidet genau den Eintrag aus der Tond
 |---|---|---|
 | 1 | Probe: wenige Tondateien, einfache Testseite, Android, iPhone und Bluetooth im Auto | eine Stunde gesperrt läuft, der nächste Eintrag von selbst startet und es nach Anruf und Pause weitergeht |
 | 2 | Cloudflare und Player in der Web-App | alle bisherigen Tests und neue für das Umschalten bestehen |
-| 2b | Teilen und Herunterladen als Audiodatei | Zustimmung zum Weitergeben vorliegt und die Datei auf Android und iPhone in WhatsApp ankommt und dort abspielt |
+| 2b | Lieder als Audiodatei teilen und herunterladen | die Datei auf Android und iPhone in WhatsApp ankommt und dort abspielt |
 | 3 | OBS und Kirchenrechner: Probe unter der Woche, ein Sonntag nur Aufnahme, ein Sonntag mit Hochladen | Ton und Versatz zweimal stimmen |
 | 4 | Altbestand | |
 
@@ -114,7 +125,7 @@ Der Blindtest (Ton und Folien aus der Datei gegen die vorhandenen Kapitel) ist f
 2. Freien Platz und Tonbitrate auf dem Kirchenrechner notieren.
 3. Cloudflare-Konto der Gemeinde anlegen und R2 einschalten.
 4. Zwei bis fünf Tondateien für Stufe 1 auswählen, zum Beispiel aus der vorhandenen OBS-Testdatei.
-5. Gemeinde fragen, ob Lieder und Predigten als Datei weitergegeben werden dürfen.
+5. Mit der Gemeinde bestätigen, dass Lieder als Datei weitergegeben werden dürfen.
 
 ## Risiken
 
