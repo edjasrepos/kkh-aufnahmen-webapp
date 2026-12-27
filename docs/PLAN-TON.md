@@ -27,6 +27,26 @@ Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 - Der Laptop wird nur noch für die Live-Einteilung gebraucht. Er darf danach aus sein und braucht keinen Schlüssel für Cloudflare.
 - Das Original bleibt 4 Wochen auf dem Kirchenrechner. Ein Test ergab 275 MB je Gottesdienst.
 
+### Ein Ordner, ein Skript
+
+Neue Gottesdienste und Altbestand laufen durch **dasselbe Skript**. Es überwacht einen Ordner. Beim Kirchenrechner legt OBS die Datei hinein, bei Takeout ein Mensch.
+
+1. Warten, bis die Datei fertig ist: Sie wächst nicht mehr und ist nicht mehr geöffnet.
+2. Den Ton mit `ffmpeg` unverändert herausziehen. Nur wenn er nicht als AAC vorliegt, wird umgewandelt.
+3. Mit `rclone` in den Eingang bei Cloudflare laden und vergleichen, ob er vollständig ankam.
+4. Das Video nach `fertig` verschieben, bei einem Fehler nach `fehler` mit einer kurzen Textdatei dazu. Schlägt nur das Hochladen fehl, später erneut versuchen.
+
+| Einstellung | Kirchenrechner | eigener Rechner (Takeout) |
+|---|---|---|
+| Videos in `fertig` löschen | nach 4 Wochen | **nie** |
+| Start | Windows-Aufgabe beim Einschalten | von Hand oder ebenso |
+| Dateien unter 20 Minuten | überspringen | überspringen |
+| Zuordnung zum Gottesdienst | Startzeit im Dateinamen | Titel, Datum und Länge |
+
+- Das Skript arbeitet nur in diesem Ordner. Zugeordnet, geprüft und freigegeben wird in beiden Fällen bei GitHub.
+- Probelauf ohne Hochladen: Der Ton landet dann nur in einem Unterordner `ton`. So lässt sich das Skript schon ohne Cloudflare testen.
+- Dateinamen nicht ändern, sie helfen beim Zuordnen.
+
 ### Zeitversatz
 
 Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher oder später beginnen. GitHub schiebt den live gemessenen Pegelverlauf und den der Tondatei gegeneinander, bis sie am besten passen, und speichert den Unterschied in der Liste der Tondateien. Beispiel: OBS beginnt 12 Sekunden früher, dann liegt 9:30 im Video bei 9:42 im Ton. Das rechnet ein Programm, ohne Tokens. Ziel ist weniger als eine Sekunde Abweichung. Die Kapitel selbst bleiben unverändert. Dafür schickt der Laptop den Pegelverlauf künftig mit, heute bleibt er nur im Speicher der Seite. GitHub lädt nichts von YouTube.
@@ -101,18 +121,19 @@ Wird der Zugangscode geändert, muss der Nachweis bei Cloudflare mit geändert w
 ## Altbestand
 
 1. Takeout mit dem Konto des Kanals bestellen, nur Videos, als ZIP auf eine externe Festplatte.
-2. Einmalig an einem Rechner mit der Festplatte: Dateien über Titel, Datum und Länge zuordnen, Unklares wird vorgelegt.
-3. Dort nur den Ton herausziehen und in den Eingang laden. Prüfen und freigeben übernimmt GitHub. Der Versatz ist meist 0, wird aber geprüft, falls ein Video nachträglich gekürzt wurde.
-4. Fehlende Videos, etwa nicht gelistete, einzeln über YouTube Studio holen.
+2. ZIP entpacken und die Videos nach und nach in den überwachten Ordner legen. Den Rest erledigt dasselbe Skript wie in der Kirche.
+3. GitHub ordnet zu, prüft und gibt frei. Unklares wird gemeldet. Der Versatz ist meist 0, wird aber geprüft, falls ein Video nachträglich gekürzt wurde.
+4. Fehlende Videos, etwa nicht gelistete, einzeln über YouTube Studio holen und in denselben Ordner legen.
 
 ## Stufen
 
 | Stufe | Inhalt | Weiter, wenn |
 |---|---|---|
+| 0 | Ordner-Skript am eigenen Windows-Rechner mit einem Video aus Takeout oder YouTube Studio: erst ohne, dann mit Cloudflare | der Ton vollständig im Eingang liegt und gut klingt |
 | 1 | Probe: wenige Tondateien, einfache Testseite, Android, iPhone und Bluetooth im Auto | eine Stunde gesperrt läuft, der nächste Eintrag von selbst startet und es nach Anruf und Pause weitergeht |
 | 2 | Cloudflare und Player in der Web-App | alle bisherigen Tests und neue für das Umschalten bestehen |
 | 2b | Lieder als Audiodatei teilen und herunterladen | die Datei auf Android und iPhone in WhatsApp ankommt und dort abspielt |
-| 3 | OBS und Kirchenrechner: Probe unter der Woche, ein Sonntag nur Aufnahme, ein Sonntag mit Hochladen | Ton und Versatz zweimal stimmen |
+| 3 | Dasselbe Skript auf dem Kirchenrechner: Probe unter der Woche, ein Sonntag nur Aufnahme, ein Sonntag mit Hochladen | Ton und Versatz zweimal stimmen |
 | 4 | Altbestand | |
 
 ## Getrennt davon: Kapitel aus der Datei
@@ -130,7 +151,7 @@ Der Blindtest (Ton und Folien aus der Datei gegen die vorhandenen Kapitel) ist f
 1. In OBS „Automatisch aufnehmen, wenn gestreamt wird“ einschalten, „Aufnahme fortsetzen, wenn der Stream beendet wird“ ausgeschaltet lassen. Format MKV, Qualität wie Stream. Unter der Woche testen.
 2. Freien Platz und Tonbitrate auf dem Kirchenrechner notieren.
 3. Cloudflare-Konto der Gemeinde anlegen und R2 einschalten.
-4. Zwei bis fünf Tondateien für Stufe 1 auswählen, zum Beispiel aus der vorhandenen OBS-Testdatei.
+4. Zwei bis fünf Tondateien für Stufe 0 und 1 auswählen, zum Beispiel aus der vorhandenen OBS-Testdatei.
 5. Mit der Gemeinde bestätigen, dass Lieder als Datei weitergegeben werden dürfen.
 
 ## Risiken
