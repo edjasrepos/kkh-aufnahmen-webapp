@@ -296,7 +296,7 @@
     const klappe = () => { const auf = istAuf(); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
     for (const z of zeilen) z.classList.add('ingruppe'); klappe();
     a.type = 'button'; a.onclick = () => { umgeschaltet.set(id, !istAuf()); klappe(); };
-    d.append(el('strong', art), el('span', anzahl + (ende ? ', ' + dauer(lieder[0].t, ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', vonBis(lieder[0].t, ende)), d);
+    d.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', art), el('span', anzahl + (ende ? ', ' + dauer(lieder[0].t, ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', vonBis(lieder[0].t, ende)), d);
     const p = spielknopf(v.id, '', art + ', ' + anzahl, () => {}); p.gruppe = teil.map(k => k.id);
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
     kn.append(p); li.append(a, kn); return li;
@@ -479,7 +479,7 @@
     const neu = () => { merkeListen(); zeigeListen(); };
     $('lInhalt').replaceChildren(...(listen.length ? listen.map(l => {
       const d = el('section', null, 'pl'), st = l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'plkopf'), ol = el('ol'), n = el('button', null, 'plname'), anzahl = da.every(x => x.musik) ? zahlLieder(l.lieder.length) : l.lieder.length + (l.lieder.length === 1 ? ' Eintrag' : ' Einträge'); n.type = 'button';
-      n.append(el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); };
+      n.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); };
       r.append(n, ...starter(da.length, 'Abspielen: ' + l.name, () => da), punkte(l.name, anzahl, () => [
         ['Umbenennen', () => { const x = prompt('Name der Playlist', l.name); if (x && x.trim()) { l.name = x.trim().slice(0, 60); neu(); } }],
         ['Playlist löschen', () => { if (confirm('Playlist „' + l.name + '“ löschen?')) { listen = listen.filter(y => y !== l); neu(); } }, 'gefahr']]));
@@ -710,6 +710,7 @@
       hoch.classList.toggle('da', !ab && scrollY > 300 && platz > 60); runter.classList.toggle('da', ab && seite.scrollHeight - innerHeight - scrollY > 300 && platz > 60); bleib();
     }; addEventListener('scroll', pruefe, { passive: true });
     hoch.onpointerdown = runter.onpointerdown = bleib; hoch.onclick = () => scrollTo(0, 0); runter.onclick = () => scrollTo(0, document.documentElement.scrollHeight); }
+  for (const s of document.querySelectorAll('details.gruppe > summary, #finden > summary')) s.prepend(symbol('M6 9l6 6 6-6', 'gpfeil')); // überall derselbe Klapp-Pfeil vor dem Text
   // x zum Leeren: Tastatur bleibt, wie sie war (offen oder zu)
   $('qLeer').onpointerdown = $('qLeer').onmousedown = e => e.preventDefault();
   $('qLeer').onclick = e => { $('q').value = ''; $('q').oninput(); if (!e.detail) $('q').focus(); };
