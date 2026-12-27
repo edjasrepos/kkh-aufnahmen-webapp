@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.91'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.92'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -194,6 +194,9 @@
   function stueck(v, k, alle) { const i = alle.findIndex(x => x.id === k.id), n = alle[i + 1], p = alle[i - 1], e = n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, t = k.von && (!e || k.von < e) ? k.von : k.t, genau = k.bis > t && (!e || k.bis < e), bis = genau ? k.bis : e;
     const start = t !== k.t || (p ? !(p.bis <= t) : !k.bis) ? t : Math.max(p ? p.bis : 0, t - VOR);
     return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || k.art || 'Ohne Titel', art: k.titel ? k.art : '', musik: K.istMusik(k), live: istLive(v) && k.id !== 'ganz' || undefined, info: mitFest(v.datum.split('-').reverse().join('.')) }; }
+  // Der ganze Gottesdienst am Stück, ohne Kapitelgrenzen. Live (jetzt): wie bei YouTube einfach am aktuellen Punkt mitlaufen
+  const ganzerEintrag = v => ({ id: 'ganz', t: 0, titel: istLive(v) ? 'Live mithören' : 'Ganzer Gottesdienst' }), ganzStueck = v => ({ ...stueck(v, ganzerEintrag(v), [ganzerEintrag(v)]), jetzt: istLive(v) || undefined });
+  const ganzKnopf = v => spielknopf(v.id, 'ganz', ganzerEintrag(v).titel, () => Spieler.spiele([ganzStueck(v)], 0, melde));
   // Teilen: YouTube-Link mit Startzeit und kurzem Text. Nie einen Link zur App: er würde ohne Zugang nichts nützen, der Zugangscode bleibt hier.
   async function teile(text) {
     if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -255,7 +258,7 @@
   $('sKnoepfe').prepend(zufallsknopf());
   { const b = el('button'); b.type = 'button'; b.id = 'sTeilen'; b.title = 'Teilen'; b.setAttribute('aria-label', 'Teilen'); b.append(symbol('M15.700 6.300 8.300 10.700M8.300 13.300l7.400 4.400M20.500 5a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M8.500 12a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M20.500 19a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0'));
     b.onclick = () => { const s = Spieler.gezeigt(); if (s) teileStueck(s); }; $('sSeite').append(b); }
-  function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
+  function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', spielknoepfe);
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
   // Gruppen zum Aufklappen (Regeln: K.gruppen). Neu geordnet wird ein Gottesdienst nur, wenn sich seine Einträge geändert haben.
@@ -325,7 +328,7 @@
       const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise'));
       const pfeil = el('button', null, 'vpfeil'), unter = t.lastChild; pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum)); unter.dataset.auf = v.titel; unter.dataset.zu = l.length ? l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') : v.titel;
-      pfeil.onclick = t.onclick = () => { if (!anders.delete(v.id)) anders.add(v.id); zeigeKlappen(); spielknoepfe(); }; kopfz.append(pfeil, t);
+      pfeil.onclick = t.onclick = () => { if (!anders.delete(v.id)) anders.add(v.id); zeigeKlappen(); spielknoepfe(); }; const pk = ganzKnopf(v); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
@@ -345,9 +348,9 @@
       // Gruppen nur in der vollständigen Liste: Treffer von Suche und Filter verschwinden nie in einer zugeklappten Zeile
       const zeilen = l.map(zeile), gr = l.length === alle.length && !filtert ? ordnung(v, alle) : [];
       for (let i = 0; i < l.length;) { const g = gr.find(x => x.von === i), j = g ? g.bis + 1 : i + 1, z = zeilen.slice(i, j); if (g) ul.append(gruppe(v, g, l.slice(i, j), z, alle)); ul.append(...z); i = j; }
-      if (v.wartet || (istLive(v) && !filtert)) {
-        const live = istLive(v), ganz = { id: 'ganz', t: 0, titel: live ? 'Live mithören' : 'Ganzer Gottesdienst' }, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), p = spielknopf(v.id, 'ganz', ganz.titel, () => Spieler.spiele([stueck(v, ganz, [ganz])], 0, melde));
-        a.type = 'button'; a.onclick = () => p.click(); d.append(el('strong', ganz.titel), el('span', live ? 'Kapitel kommen nach und nach' : K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel', 'leise')); a.append(el('time', live ? 'Live' : '0:00'), d); kn.append(p); li.append(a, kn); ul.prepend(li);
+      if (v.wartet) { // noch keine Kapitel: eine Zeile mit Hinweis, sonst wäre der Gottesdienst leer
+        const live = istLive(v), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), p = ganzKnopf(v);
+        a.type = 'button'; a.onclick = () => p.click(); d.append(el('strong', ganzerEintrag(v).titel), el('span', live ? 'Kapitel kommen nach und nach' : K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel', 'leise')); a.append(el('time', live ? 'Live' : '0:00'), d); kn.append(p); li.append(a, kn); ul.prepend(li);
       }
       };
       b.append(kopfz, ul); return b;
@@ -359,7 +362,7 @@
     $('videos').replaceChildren(...zeilenAlle); zeigeKlappen(); zeigeEnde(); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     if (!gefunden.length) gefunden = uebrige;
     $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').dataset.name = zahlLieder(gefunden.length) + ' abspielen'; Spieler.bereit(gefunden);
-    { const nach = new Map(daten.videos.map(v => [v.id, v])), sichten = new Map(); Spieler.erneuere(s => { const v = nach.get(s.video); if (!v) return null; if (!sichten.has(v)) sichten.set(v, sicht(v)); const alle = sichten.get(v), k = alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : null; }); } // Änderungen gelten auch für das, was schon im Player steht
+    { const nach = new Map(daten.videos.map(v => [v.id, v])), sichten = new Map(); Spieler.erneuere(s => { if (s.kid === 'ganz') { const w = sichtbare().find(x => x.id === s.video); return w ? ganzStueck(w) : null; } const v = nach.get(s.video); if (!v) return null; if (!sichten.has(v)) sichten.set(v, sicht(v)); const alle = sichten.get(v), k = alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : null; }); } // Änderungen gelten auch für das, was schon im Player steht
     if (!$('dListen').hidden) zeigeListen();
     sendeleiste(); spielknoepfe(); gezeichnet = lage();
   }

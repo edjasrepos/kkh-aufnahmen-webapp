@@ -20,11 +20,11 @@ const Spieler = (() => {
     if (rahmen && !steht) { rahmen.remove(); rahmen = null; } // lädt noch und hört noch nicht zu
     if (!rahmen) {
       rahmen = document.createElement('iframe'); rahmen.title = 'YouTube-Player'; rahmen.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
-      rahmen.src = YT + '/embed/' + s.video + '?enablejsapi=1&autoplay=1&playsinline=1&rel=0&start=' + beginn + '&origin=' + encodeURIComponent(location.origin);
+      rahmen.src = YT + '/embed/' + s.video + '?enablejsapi=1&autoplay=1&playsinline=1&rel=0' + (s.jetzt ? '' : '&start=' + beginn) + '&origin=' + encodeURIComponent(location.origin);
       steht = false; let n = 0; clearInterval(uhr);
       uhr = setInterval(() => { sende({ event: 'listening' }); if (++n > 40) clearInterval(uhr); }, 400);
       $('sBild').replaceChildren(rahmen);
-    } else befehl('loadVideoById', { videoId: s.video, startSeconds: beginn });
+    } else befehl('loadVideoById', { videoId: s.video, ...(!s.jetzt && { startSeconds: beginn }) }) // jetzt: live ohne Startzeit, dann öffnet YouTube am aktuellen Punkt;
     $('spieler').hidden = false; zeige();
   }
   function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { fertig = true; dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = 'Playlist zu Ende'; } }
