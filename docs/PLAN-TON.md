@@ -23,7 +23,8 @@ Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 
 - War ein Rechner aus, geht es beim nächsten Start weiter. Bis dahin spielt die App YouTube.
 - Fehlt der Ton am Abend noch oder passt etwas nicht, kommt eine Benachrichtigung über die App an die Verwaltung.
-- GitHub sieht sonntags etwa stündlich in den Eingang, sonst einmal täglich. Geplante Läufe können sich etwas verspäten.
+- **Auslöser bei GitHub:** nach Zeitplan jeden Tag stündlich von etwa 11 bis 22 Uhr, damit auch Feiertage unter der Woche dabei sind. Dazu nach jeder eingetragenen Tabelle vom Laptop und von Hand per Knopf. Ist der Eingang leer, endet der Lauf sofort. Nie zwei Läufe zugleich.
+- Geplante Läufe können sich verspäten oder ausfallen, der nächste holt es nach. Ein sofortiger Auslöser durch Cloudflare ginge auch, bräuchte dort aber einen GitHub-Schlüssel und lohnt sich nicht.
 - Der Laptop wird nur noch für die Live-Einteilung gebraucht. Er darf danach aus sein und braucht keinen Schlüssel für Cloudflare.
 - Das Original bleibt 4 Wochen auf dem Kirchenrechner. Ein Test ergab 275 MB je Gottesdienst.
 
