@@ -35,7 +35,7 @@ Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher
 
 - An der Stelle des YouTube-Bildes steht bei Ton das Kirchenlogo, in der App quadratisch.
 - Der Ton läuft bei gesperrtem Bildschirm weiter, mit Titel und Tasten auf dem Sperrbildschirm.
-- Alle anderen Knöpfe, Balken, Geschwindigkeit, Teilen und Kleinziehen bleiben.
+- Alle anderen Knöpfe, Balken, Geschwindigkeit und Kleinziehen bleiben. Teilen wird erweitert, siehe unten.
 
 **Der Video-Knopf ersetzt den Tippschutz:**
 
@@ -52,6 +52,27 @@ Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
 - „Video“ gilt, bis man zurückschaltet oder die App neu öffnet. Danach ist wieder Ton eingestellt.
 - Lässt sich eine Tondatei nicht laden, spielt die App YouTube und zeigt einen kurzen Hinweis.
 - **Einträge ohne Ton bei gesperrtem Bildschirm** werden übersprungen, damit die Playlist weiterläuft. Beim nächsten Öffnen zeigt die App: „2 Lieder übersprungen, weil sie noch keinen Ton haben“ mit dem Knopf „Jetzt abspielen“. Nichts startet von selbst. Der Knopf spielt sie über YouTube, danach geht die Playlist an der alten Stelle weiter. Bei eingeschaltetem Bildschirm wird nichts übersprungen.
+
+## Teilen und Herunterladen
+
+Beides nutzt dieselbe Funktion: Die App schneidet genau den Eintrag aus der Tondatei und macht daraus eine eigene Datei. Sie lädt dafür nur diesen Abschnitt, schneidet auf dem Handy und wandelt nichts um. Die Klangqualität bleibt gleich, bei Cloudflare wird nichts zusätzlich gespeichert.
+
+| | Teilen | Herunterladen |
+|---|---|---|
+| Ergebnis | öffnet das Teilen-Fenster des Handys, etwa für WhatsApp | speichert die Datei auf dem Gerät |
+| Auswahl | **Audiodatei** oder **YouTube-Link** wie heute | Audiodatei |
+| Wo | Teilen-Knopf und Menü ⋮ am Eintrag | Menü ⋮ am Eintrag und im Player |
+| Noch kein Ton | nur YouTube-Link | nicht angeboten |
+
+- Geschnitten wird wie beim Abspielen, mit 2 Sekunden Ruhe davor und danach.
+- Dateiname: `2026-12-20 Das ist der Tag.m4a`. Ohne Titel steht dort die Art, zum Beispiel „Orchester“.
+- Größe bei 128 kbit/s: ein Lied von 4:35 Minuten etwa 4,5 MB, eine Predigt von 30 Minuten etwa 29 MB.
+- Weil das Laden dauern kann, zeigt die App erst „Wird vorbereitet“ und danach den Knopf „Senden“. Manche Browser öffnen das Teilen-Fenster nur direkt nach einem Tippen.
+- Kann ein Gerät keine Dateien teilen, bietet die App stattdessen Herunterladen an.
+- Ganzer Gottesdienst: nur Herunterladen. Ganze Playlists: nicht in der ersten Fassung.
+- Offline hören innerhalb der App ist etwas anderes und kommt frühestens später.
+
+**Zu beachten:** Eine verschickte oder heruntergeladene Datei ist nicht mehr geschützt und lässt sich nicht zurückholen. Vor dem Einschalten muss die Gemeinde bestätigen, dass ihre Zustimmung auch das Weitergeben umfasst. Bis dahin bleibt es beim YouTube-Link.
 
 ## Cloudflare
 
@@ -73,6 +94,7 @@ Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
 |---|---|---|
 | 1 | Probe: wenige Tondateien, einfache Testseite, Android, iPhone und Bluetooth im Auto | eine Stunde gesperrt läuft, der nächste Eintrag von selbst startet und es nach Anruf und Pause weitergeht |
 | 2 | Cloudflare und Player in der Web-App | alle bisherigen Tests und neue für das Umschalten bestehen |
+| 2b | Teilen und Herunterladen als Audiodatei | Zustimmung zum Weitergeben vorliegt und die Datei auf Android und iPhone in WhatsApp ankommt und dort abspielt |
 | 3 | OBS und Kirchenrechner: Probe unter der Woche, ein Sonntag nur Aufnahme, ein Sonntag mit Hochladen | Ton und Versatz zweimal stimmen |
 | 4 | Altbestand | |
 
@@ -92,6 +114,7 @@ Der Blindtest (Ton und Folien aus der Datei gegen die vorhandenen Kapitel) ist f
 2. Freien Platz und Tonbitrate auf dem Kirchenrechner notieren.
 3. Cloudflare-Konto der Gemeinde anlegen und R2 einschalten.
 4. Zwei bis fünf Tondateien für Stufe 1 auswählen, zum Beispiel aus der vorhandenen OBS-Testdatei.
+5. Gemeinde fragen, ob Lieder und Predigten als Datei weitergegeben werden dürfen.
 
 ## Risiken
 
