@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.98'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.99'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -578,7 +578,7 @@
     $('eOeffnen').value = ziel[lies('oeffnen')] ? lies('oeffnen') : 'fragen'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
     $('gTabelle').hidden = $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
-    $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt');
+    $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt'); zeigePush();
   }
   const zeigeHinweis = an => { $('lHinweis').hidden = !an; $('lInfo').setAttribute('aria-expanded', an); }; $('lInfo').onclick = () => zeigeHinweis($('lHinweis').hidden);
   function zeigeTab(id) {
@@ -602,8 +602,98 @@
     catch (e) { $('pText').value = t; $('pText').hidden = false; $('pText').focus(); $('pText').select(); } // dann von Hand kopieren
   };
   $('kopieren').onclick = async () => { try { await navigator.clipboard.writeText(einladung()); $('kopieren').textContent = 'Kopiert'; } catch (e) { prompt('Einladungslink:', einladung()); } setTimeout(() => { $('kopieren').textContent = 'Einladungslink kopieren'; }, 2500); };
-  $('neuerCode').onclick = () => { if (confirm('Alle brauchen danach einen neuen Einladungslink. Fortfahren?')) mach('neuerCode', 'eFehler', async () => { await speichere(d => d, K.neuerCode()); zeigeEinst(); $('eFehler').textContent = 'Neuer Code gilt. Verschicke jetzt den neuen Einladungslink und trage den Code auch bei GitHub als ZUGANGSCODE ein, sonst werden Kapitel nicht mehr automatisch gesucht.'; }); };
+  $('neuerCode').onclick = () => { if (confirm('Alle brauchen danach einen neuen Einladungslink. Fortfahren?')) mach('neuerCode', 'eFehler', async () => { await speichere(d => d, K.neuerCode()); await pushNeuVerschliessen(); zeigeEinst(); $('eFehler').textContent = 'Neuer Code gilt. Verschicke jetzt den neuen Einladungslink und trage den Code auch bei GitHub als ZUGANGSCODE ein, sonst werden Kapitel nicht mehr automatisch gesucht.'; }); };
   $('abmelden').onclick = () => { if (confirm('GitHub- und YouTube-Schlüssel von diesem Gerät löschen? Lesen geht weiter.')) { schreib('pat', ''); schreib('yt', ''); zeigeEinst(); zeichne(); } };
+
+  // ---------- Benachrichtigungen ----------
+  // Das Gerät trägt sich selbst in das private Repo kkh-aufnahmen-geraete ein. Der Schlüssel dafür darf nur dieses eine Repo ändern und liegt mit dem Zugangscode verschlossen in benachrichtigung.txt: { token, oeffentlich, frei }.
+  // frei: für alle eingeschaltet; vorher sehen nur Creator etwas davon. Gesendet wird von pruefer/nachricht.js.
+  const GERAETE = 'https://api.github.com/repos/edjasrepos/kkh-aufnahmen-geraete/contents/', INHALT = 'https://api.github.com/repos/' + REPO + '/contents/', PUSHDATEI = 'benachrichtigung.txt';
+  const pushKann = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const pushStand = () => json(lies('push') || 'null') || {}; // { wahl: 'tage' | 'alle' | 'aus', endpoint, zeit }
+  const zu64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), pause = ms => new Promise(f => setTimeout(f, ms));
+  let push = null, gewuenscht = '';
+  function zeigeGewuenscht() { const v = gewuenscht; gewuenscht = ''; if (v && sichtbare().some(x => x.id === v)) zeigeGottesdienst({ video: v }); }
+  // Datei über die Schnittstelle: aendere(alter Text oder null) liefert den neuen Text, null löscht
+  async function legeDatei(url, token, aendere) {
+    const k = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+    for (let n = 0; n < 6; n++) {
+      const a = await hole(url, { headers: k }); if (!a.ok && a.status !== 404) return a; const j = a.ok ? json(a.text) : null, neu = aendere(j && atob(j.content.replace(/\s/g, ''))); if (neu === null && !j) return { ok: true, status: 200 };
+      const r = await hole(url, { method: neu === null ? 'DELETE' : 'PUT', headers: k, body: JSON.stringify({ message: 'Aktualisiert', ...(neu !== null && { content: btoa(neu) }), ...(j && { sha: j.sha }) }) });
+      if (r.status !== 409 && r.status !== 422) return r; await pause(400 * (n + 1) * (1 + Math.random())); // jemand hat gleichzeitig gespeichert
+    }
+    throw fehler('GitHub ist gerade beschäftigt. Bitte noch einmal versuchen.');
+  }
+  async function holePush() {
+    if (!lies('code')) return; let t = '';
+    if (verwaltet()) { const a = await hole(INHALT + PUSHDATEI, { headers: kopf() }); if (a.ok) t = atob(json(a.text).content.replace(/\s/g, '')); else if (a.status !== 404) return; }
+    else { const a = await hole('https://raw.githubusercontent.com/' + REPO + '/main/' + PUSHDATEI); if (a.ok) t = a.text; else if (a.status !== 404) return; }
+    let e = null; if (t) try { e = await K.entschluessle(t, lies('code')); } catch (x) { /* anderer Zugangscode */ } push = e && e.token && e.oeffentlich ? e : null;
+  }
+  async function speicherePush(neu) { const t = await K.verschluessle(neu, lies('code')); pruefe(await legeDatei(INHALT + PUSHDATEI, lies('pat'), () => t)); push = neu; }
+  async function pushNeuVerschliessen() { if (push) await speicherePush(push); }
+  function eigenesGeraet() { let id = lies('geraet'); if (!/^[\w-]{22}$/.test(id)) { id = zu64(crypto.getRandomValues(new Uint8Array(16))); schreib('geraet', id); } return id; }
+  async function meldeAn(wahl) {
+    const reg = await Promise.race([navigator.serviceWorker.ready, pause(15000).then(() => { throw fehler('Die App ist noch nicht bereit. Bitte neu laden und noch einmal versuchen.'); })]);
+    let s = await reg.pushManager.getSubscription(); if (s && s.options && s.options.applicationServerKey && zu64(s.options.applicationServerKey) !== push.oeffentlich) { await s.unsubscribe(); s = null; }
+    if (!s) try { s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: push.oeffentlich }); } catch (e) { throw fehler('Dieser Browser lässt keine Benachrichtigungen zu. Am besten klappt es mit Chrome oder der installierten App.'); }
+    const alt = pushStand(); if (alt.wahl === wahl && alt.endpoint === s.endpoint && Date.now() - alt.zeit < 14 * 864e5) return;
+    const { endpoint, keys } = s.toJSON(), a = await legeDatei(GERAETE + 'geraete/' + eigenesGeraet() + '.json', push.token, () => JSON.stringify({ wahl, sub: { endpoint, keys } }));
+    if (!a.ok) throw fehler('Die Anmeldung hat nicht geklappt (Fehler ' + a.status + '). Bitte sag einem Creator Bescheid.');
+    schreib('push', JSON.stringify({ wahl, endpoint, zeit: Date.now() }));
+  }
+  async function meldeAb() {
+    const war = pushStand(); if (war.endpoint) {
+      if (push) { const a = await legeDatei(GERAETE + 'geraete/' + eigenesGeraet() + '.json', push.token, () => null); if (!a.ok) throw fehler('Das Abmelden hat nicht geklappt (Fehler ' + a.status + '). Bitte später noch einmal versuchen.'); }
+      const reg = await navigator.serviceWorker.getRegistration(), s = reg && await reg.pushManager.getSubscription(); if (s) await s.unsubscribe();
+    }
+    schreib('push', JSON.stringify({ wahl: 'aus' }));
+  }
+  async function schalteEin(wahl) { // die Erlaubnis zuerst: Safari verlangt sie direkt beim Tippen
+    if (await Notification.requestPermission() !== 'granted') throw fehler('Das Handy erlaubt dieser App keine Benachrichtigungen. Ändern kannst du das in den Einstellungen des Geräts oder Browsers.');
+    await meldeAn(wahl);
+  }
+  function zeigePush() {
+    const c = verwaltet() && !!lies('code'), w = pushStand().wahl || 'aus', ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    $('gPush').hidden = !c && !(push && push.frei); $('pAuswahl').hidden = !pushKann || !push; $('pGehtNicht').hidden = pushKann;
+    $('pGehtNicht').textContent = ios ? 'Auf dem iPhone und iPad geht das nur in der installierten App, ab iOS 16.4. Wie das geht, steht oben unter „App installieren“.' : 'Dieser Browser kann keine Benachrichtigungen empfangen.';
+    document.querySelector('[name=pWahl][value=' + w + ']').checked = true; $('pTest').hidden = !c || w === 'aus'; $('pCreator').hidden = !c; $('pFrei').hidden = $('pNeu').hidden = !push;
+    $('pStand').textContent = !push ? 'Noch nicht eingerichtet.' : push.frei ? 'Freigeschaltet: Die App fragt alle Nutzer.' : 'Testbetrieb: Nur Creator sehen die Benachrichtigungen.';
+    $('pFrei').textContent = push && push.frei ? 'Zurück in den Testbetrieb' : 'Für alle freischalten'; $('pLos').textContent = push ? 'Schlüssel ersetzen' : 'Einrichten';
+  }
+  const pushMach = (knopf, arbeit) => { $('pMeldung').textContent = ''; return mach(knopf, 'pFehler', async () => { try { await arbeit(); } finally { zeigePush(); } }); };
+  $('pSpeichern').onclick = () => { const w = document.querySelector('[name=pWahl]:checked').value; pushMach('pSpeichern', async () => { if (w === 'aus') await meldeAb(); else await schalteEin(w); $('pMeldung').textContent = w === 'aus' ? 'Benachrichtigungen sind aus.' : 'Benachrichtigungen sind an.'; }); };
+  // Die Testnachricht geht denselben Weg wie die echte: GitHub schickt sie und räumt die Bestellung danach weg
+  $('pTest').onclick = () => pushMach('pTest', async () => {
+    await meldeAn(pushStand().wahl); const t = await K.verschluessle({ geraet: eigenesGeraet(), zeit: Date.now() }, lies('code')), url = INHALT + 'tabellen/probe.txt';
+    pruefe(await legeDatei(url, lies('pat'), () => t)); $('pMeldung').textContent = 'Bestellt. Die Nachricht kommt meist in unter einer Minute, du kannst die App solange schließen.';
+    (async () => { for (let n = 0; n < 18; n++) { await pause(10000); let a = null; try { a = await hole(url, { headers: kopf() }); } catch (e) { continue; } if (a.status === 404) { $('pMeldung').textContent = 'Testnachricht verschickt. Kommt nichts an, prüfe am Handy die Benachrichtigungen und „Nicht stören“.'; return; } } $('pMeldung').textContent = ''; $('pFehler').textContent = 'GitHub hat die Testnachricht nicht verschickt. Der Grund steht bei GitHub in kkh-aufnahmen-daten unter „Actions“.'; })();
+  });
+  $('pFrei').onclick = () => { if (confirm(push.frei ? 'Zurück in den Testbetrieb? Neue Nutzer werden dann nicht mehr gefragt. Schon angemeldete Geräte bekommen weiter Nachrichten.' : 'Alle Nutzer werden beim nächsten Öffnen gefragt. Freischalten?')) pushMach('pFrei', () => speicherePush({ ...push, frei: !push.frei })); };
+  async function neuesPaar() {
+    const p = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    return { oeffentlich: zu64(await crypto.subtle.exportKey('raw', p.publicKey)), geheim: (await crypto.subtle.exportKey('jwk', p.privateKey)).d };
+  }
+  const zeigeGeheim = g => { $('pGeheim').value = g; $('pGeheimTeil').hidden = false; };
+  $('pLos').onclick = () => pushMach('pLos', async () => {
+    const token = $('pToken').value.trim(); if (!/^github_pat_\w{20,}$/.test(token)) throw fehler('Das ist kein eingeschränkter GitHub-Schlüssel. Er beginnt mit github_pat_.'); if (token === lies('pat')) throw fehler('Das ist dein Schlüssel zum Verwalten. Erstelle einen eigenen, der nur kkh-aufnahmen-geraete ändern darf.');
+    // Alle mit Zugang können diesen Schlüssel benutzen: Darf er auch die Aufnahmen ändern, ist er zu mächtig. Die falsche Prüfsumme verhindert, dass hier wirklich etwas gespeichert wird
+    const zuViel = await hole(INHALT + 'README.md', { method: 'PUT', headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, body: JSON.stringify({ message: 'Aktualisiert', content: btoa('x'), sha: '0'.repeat(40) }) });
+    if (zuViel.status === 401) throw fehler('GitHub kennt diesen Schlüssel nicht. Bitte noch einmal kopieren.'); if (![403, 404].includes(zuViel.status)) throw fehler('Dieser Schlüssel darf auch die Aufnahmen ändern. Wähle bei GitHub nur kkh-aufnahmen-geraete aus.');
+    if (!(await legeDatei(GERAETE + 'pruefung.txt', token, () => 'Eingerichtet ' + new Date().toISOString())).ok) throw fehler('Der Schlüssel darf in kkh-aufnahmen-geraete nicht schreiben. Er braucht „Contents: Read and write“.');
+    const p = push ? null : await neuesPaar(); await speicherePush({ frei: false, ...push, token, ...(p && { oeffentlich: p.oeffentlich }) }); $('pToken').value = ''; if (p) zeigeGeheim(p.geheim); $('pMeldung').textContent = p ? 'Fast fertig: Trage noch den geheimen Schlüssel bei GitHub ein.' : 'Schlüssel ersetzt.';
+  });
+  $('pNeu').onclick = () => { if (confirm('Nur nötig, wenn der geheime Schlüssel verloren ging. Alle Geräte bekommen erst wieder Nachrichten, wenn die App dort einmal geöffnet wurde. Fortfahren?')) pushMach('pNeu', async () => { const p = await neuesPaar(); await speicherePush({ ...push, oeffentlich: p.oeffentlich }); zeigeGeheim(p.geheim); }); };
+  $('pGeheimKopie').onclick = async () => { try { await navigator.clipboard.writeText($('pGeheim').value); $('pGeheimKopie').textContent = 'Kopiert'; setTimeout(() => { $('pGeheimKopie').textContent = 'Kopieren'; }, 2500); } catch (e) { $('pGeheim').focus(); $('pGeheim').select(); } };
+  // Einmal fragen. „Jetzt nicht“ gilt, bis es jemand in den Einstellungen ändert
+  $('fPush').onsubmit = e => { e.preventDefault(); const w = document.querySelector('[name=puWahl]:checked').value; mach('puJa', 'puFehler', async () => { await schalteEin(w); $('dPush').close(); melde('Benachrichtigungen sind an.'); setTimeout(() => { if ($('meldung').textContent === 'Benachrichtigungen sind an.') melde(''); }, 4000); }); };
+  $('dPush').addEventListener('close', () => { if (!pushStand().wahl) schreib('push', JSON.stringify({ wahl: 'aus' })); zeigePush(); });
+  async function pushStart() {
+    try { await holePush(); } catch (e) { return; } zeigePush(); if (!push || !pushKann) return; const w = pushStand().wahl;
+    if (w && w !== 'aus') { if (Notification.permission === 'granted') try { await meldeAn(w); } catch (e) { /* beim nächsten Öffnen wieder */ } return; } // Adresse hat sich geändert oder ist alt: still erneuern
+    if (!w && (push.frei || verwaltet()) && Notification.permission !== 'denied' && daten.videos.length && !document.hidden && !document.querySelector('dialog[open]')) $('dPush').showModal();
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async e => { const id = (e.data || {}).zeige; if (!id) return; gewuenscht = id; await lade(); zeigeGewuenscht(); });
 
   // ---------- Player-Stand merken ----------
   // Wiedergabeliste nur bei Änderung, Stelle laufend. Nur auf diesem Gerät; ändert sich allein durch Bedienung des Players.
@@ -663,10 +753,11 @@
 
   // ---------- Start ----------
   async function anker() {
-    const h = location.hash; if (!h) return; const e = /^#e=([\w-]{43})$/.exec(h), v = /^#v=([\w.-]+)$/.exec(h), o = /^#o=([\w-]{11})\.(\d{1,6})$/.exec(h);
+    const h = location.hash; if (!h) return; const e = /^#e=([\w-]{43})$/.exec(h), v = /^#v=([\w.-]+)$/.exec(h), o = /^#o=([\w-]{11})\.(\d{1,6})$/.exec(h), g = /^#g=([\w-]{11})$/.exec(h);
     history.replaceState(null, '', location.pathname); // Code nicht in der Adresse stehen lassen
     if (e) { if (verwaltet() && lies('code') && lies('code') !== e[1]) melde('Dieser Einladungslink passt nicht zu deinem Zugang und wurde ignoriert.'); else { schreib('code', e[1]); return true; } }
     if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
+    if (g) gewuenscht = g[1]; // aus einer Benachrichtigung
     if (o) waehle(o[1], +o[2], 'Brave wurde nicht gefunden.');
   }
   const setzeAus = l => { aus = l; schreib('filter', JSON.stringify(aus)); schreib('filterOhne', '1'); gesucht = ''; zeigen = SEITE; zeichne(); };
@@ -717,7 +808,7 @@
   const passeFilter = () => { for (const f of document.querySelectorAll('.klapp[open] .klappfeld')) f.style.maxHeight = Math.max(120, $('unten').getBoundingClientRect().top - f.getBoundingClientRect().top - 8) + 'px'; };
   document.querySelectorAll('.klapp').forEach(d => d.addEventListener('toggle', passeFilter)); addEventListener('scroll', passeFilter, { passive: true }); addEventListener('resize', passeFilter);
   new ResizeObserver(() => { document.body.style.setProperty('--unten', $('unten').offsetHeight + 'px'); passeFilter(); }).observe($('unten'));
-  addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu) await lade(); zeigeEingang(); });
+  addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu || gewuenscht) await lade(); zeigeGewuenscht(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
   $('q').oninput = $('fehlt').onchange = $('unsicher').onchange = () => { gesucht = ''; zeigen = SEITE; zeichne(); };
   // Ganz nach oben und unten: nur beim Scrollen und nur der in Scrollrichtung, kurz danach ausgeblendet; nicht dort, wo man schon ist
@@ -728,7 +819,7 @@
       hoch.classList.toggle('da', !ab && scrollY > 300 && platz > 60); runter.classList.toggle('da', ab && seite.scrollHeight - innerHeight - scrollY > 300 && platz > 60); bleib();
     }; addEventListener('scroll', pruefe, { passive: true });
     hoch.onpointerdown = runter.onpointerdown = bleib; hoch.onclick = () => scrollTo(0, 0); runter.onclick = () => scrollTo(0, document.documentElement.scrollHeight); }
-  for (const s of document.querySelectorAll('details.gruppe > summary, #finden > summary')) s.prepend(symbol('M6 9l6 6 6-6', 'gpfeil')); // überall derselbe Klapp-Pfeil vor dem Text
+  for (const s of document.querySelectorAll('details:not(.klapp) > summary')) s.prepend(symbol('M6 9l6 6 6-6', 'gpfeil')); // überall derselbe Klapp-Pfeil vor dem Text
   // x zum Leeren: Tastatur bleibt, wie sie war (offen oder zu)
   $('qLeer').onpointerdown = $('qLeer').onmousedown = e => e.preventDefault();
   $('qLeer').onclick = e => { $('q').value = ''; $('q').oninput(); if (!e.detail) $('q').focus(); };
@@ -744,5 +835,5 @@
     leere(); aus = []; schreib('filter', '[]'); schreib('filterOhne', '1'); addEventListener('DOMContentLoaded', () => { leere(); if (daten.videos.length) zeichne(); }); // der Browser trägt alte Eingaben sonst wieder ein
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  (async () => { await anker(); await lade(neuGeladen()); zeigeEingang(); })();
+  (async () => { await anker(); await lade(neuGeladen()); zeigeGewuenscht(); zeigeEingang(); await pushStart(); })();
 })();
