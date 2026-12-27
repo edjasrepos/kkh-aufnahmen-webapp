@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '2.00'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '2.01'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -18,6 +18,7 @@
   let vorschlaege = []; try { vorschlaege = K.sauberVorschlaege(JSON.parse(lies('vorschlaege') || '[]')); } catch (e) { /* leer lassen */ }
   // abgewählte Inhalte; Gemeinsamer Gesang ist anfangs ausgeblendet
   const OHNE = 'Gottesdienst ohne Kapitel', INHALTE = [...K.KATEGORIEN, OHNE]; // OHNE gibt es nur im Filter, nicht als Kategorie eines Eintrags
+  const anzeige = kat => kat === 'Gebet/Abschluss' ? 'Gebet' : kat; // nur der gezeigte Name; in den Daten und beim Laptop bleibt die Kategorie gleich
   let aus = []; try { const x = JSON.parse(localStorage.getItem('kkh:filter')); if (Array.isArray(x)) aus = x.map(k => ({ Kinder: 'Kinderchor', Gedicht: 'Gedichte/Anspiele' })[k] || k).filter(k => INHALTE.includes(k)); if (aus.length && !lies('filterOhne')) aus.push(OHNE); } catch (e) { /* Vorgabe */ }
   const melde = t => { $('meldung').textContent = t || ''; $('meldung').hidden = !t; };
 
@@ -347,9 +348,9 @@
     const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1; if (daten.ohne.length) zahl[OHNE] = daten.ohne.length;
     const reihe = [...$('kats').children].sort((a, b) => (zahl[b.children[0].value] || 0) - (zahl[a.children[0].value] || 0)); // häufigste zuerst
     if (reihe.some((l, i) => l !== $('kats').children[i])) $('kats').append(...reihe);
-    for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = x; l.children[2].textContent = zahl[x] || 0; l.hidden = !zahl[x]; }
+    for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = anzeige(x); l.children[2].textContent = zahl[x] || 0; l.hidden = !zahl[x]; }
     const da = INHALTE.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)); // leere Gruppen nicht zeigen
-    beschrifte('fText', 'Inhalte', an.length < da.length ? auswahl(an, da.length) : '');
+    beschrifte('fText', 'Inhalte', an.length < da.length ? auswahl(an.map(anzeige), da.length) : '');
     $('lUnsicher').hidden = !daten.videos.some(v => v.kapitel.some(k => k.unsicher)); const nurUnsicher = () => !$('lUnsicher').hidden && $('unsicher').checked;
     const sonst = [$('fehlt').checked && 'Titel fehlt', nurUnsicher() && 'Unsicher'].filter(Boolean); beschrifte('oText', 'Sonstige', sonst.length ? auswahl(sonst, 2) : '');
     let n = 0, treffer = 0; const enger = !!(ab || bis || an.length < da.length); const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
@@ -407,7 +408,7 @@
   }
 
   // ---------- Eintrag ändern oder vorschlagen ----------
-  $('iKat').append(new Option('Automatisch nach Bezeichnung', ''), ...K.KATEGORIEN.map(x => new Option(x)));
+  $('iKat').append(new Option('Automatisch nach Bezeichnung', ''), ...K.KATEGORIEN.map(x => new Option(anzeige(x), x)));
   function oeffneKapitel(v, k) {
     offen = { von: k && k.von, bis: k && k.bis, t: k ? k.t : undefined, fest: !!k && !!(k.hand || k.auto), video: v.id, id: k ? k.id : 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), neu: !k };
     $('kTitel').textContent = k ? 'Eintrag ändern' : 'Eintrag ergänzen'; $('kVideo').textContent = tag(v.datum);
@@ -439,15 +440,7 @@
     $('dKapitel').close();
   }); };
   async function bestaetige(v, k) { try { await speichere(d => { const x = (d.videos.find(x => x.id === v.id) || { kapitel: [] }).kapitel.find(x => x.id === k.id); if (x) { delete x.unsicher; delete x.auto; } return d; }); melde('Bestätigt.'); } catch (e) { melde(e.message); } }
-  // ---------- Tabelle einlesen ----------
-  { const sage = t => { $('tMeldung').textContent = t; }, knopf = () => { $('tZurueck').hidden = !lies('vorTabelle'); }, tage = l => l.map(x => mitFest(kurz(x))).join('; '); knopf();
-    const tu = async f => { if (beschaeftigt) return; beschaeftigt = true; sage('Wird gespeichert …'); try { await f(); } catch (e) { sage(e.message); } finally { beschaeftigt = false; knopf(); } };
-    $('tEinlesen').onclick = () => $('tDatei').click();
-    $('tDatei').onchange = async () => { const f = $('tDatei').files[0]; if (!f) return; let t = null; try { if (f.size < 2e7) t = K.liesTabelle(JSON.parse(await f.text())); } catch (e) { /* unten gemeldet */ } $('tDatei').value = '';
-      if (!t) return sage('Diese Datei ist keine Tabelle für die App.');
-      tu(async () => { let erg; const probe = K.wendeTabelleAn(structuredClone(daten), t, jetzt()); if (!probe.geaendert.length) return sage('Kein passender Gottesdienst gefunden: ' + tage(probe.fehlt));
-        await speichere(d => { erg = K.wendeTabelleAn(d, t, jetzt()); return d; }); schreib('vorTabelle', JSON.stringify(erg.vorher)); sage('Eingetragen: ' + tage(erg.geaendert) + (erg.fehlt.length ? '. Nicht gefunden: ' + tage(erg.fehlt) : '') + '.'); }); };
-    $('tZurueck').onclick = () => { let l; try { l = JSON.parse(lies('vorTabelle')); } catch (e) { return; } if (!confirm('Den Stand vor der letzten Tabelle für ' + l.length + (l.length === 1 ? ' Gottesdienst' : ' Gottesdienste') + ' zurückholen? Spätere Änderungen daran gehen verloren.')) return; tu(async () => { await speichere(d => K.nimmZurueck(d, l)); schreib('vorTabelle', ''); sage('Zurückgenommen.'); }); }; }
+  schreib('vorTabelle', ''); // Rest der früheren Funktion „Tabelle einlesen“: Tabellen kommen nur noch über pruefer/tabelle.js
   $('kLoeschen').onclick = () => { if (confirm('Diesen Eintrag für alle löschen?')) mach('kLoeschen', 'kFehler', async () => { await speichere(d => { const v = d.videos.find(x => x.id === offen.video); if (v) v.kapitel = v.kapitel.filter(k => k.id !== offen.id); return d; }); $('dKapitel').close(); }); };
   async function entferne(v) { if (!confirm('Aufnahme vom ' + tag(v.datum) + ' für alle entfernen? Auch deine Ergänzungen gehen verloren.')) return; try { await speichere(d => { d.videos = d.videos.filter(x => x.id !== v.id); d.ohne = d.ohne.filter(x => x.id !== v.id); return d; }); melde('Aufnahme entfernt.'); } catch (e) { melde(e.message); } }
 
@@ -533,7 +526,7 @@
     if (!eingang) return;
     if (!verwaltet()) { melde('Dieser Link enthält Vorschläge. Übernehmen kann sie nur, wer die App verwaltet.'); eingang = null; return; }
     const bekannte = eingang.filter(s => daten.videos.some(v => v.id === s.video));
-    const was = k => k ? [K.zeit(k.t), k.art, k.titel, k.kat, k.notiz].filter(Boolean).join(' | ') : '';
+    const was = k => k ? [K.zeit(k.t), k.art, k.titel, anzeige(k.kat), k.notiz].filter(Boolean).join(' | ') : '';
     $('vListe').replaceChildren(...bekannte.map((s, i) => {
       const v = daten.videos.find(x => x.id === s.video), alt = v.kapitel.find(k => k.id === s.kapitel.id), d = el('div', null, 'vor'), l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.checked = !vonYt || s.art === 'neu'; c.dataset.i = i; l.append(c, tag(v.datum)); d.append(l);
       const p = el('p', 'Bisher: '); p.append(alt ? el('del', was(alt)) : 'kein Eintrag'); const q = el('p', vonYt ? 'YouTube: ' : 'Neu: '); q.append(el('strong', s.art === 'weg' ? 'nicht mehr vorhanden, entfernen' : was(s.kapitel))); d.append(p, q); return d;
@@ -577,7 +570,7 @@
   function zeigeEinst() {
     $('eOeffnen').value = ziel[lies('oeffnen')] ? lies('oeffnen') : 'fragen'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
-    $('gTabelle').hidden = $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
+    $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
     $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt'); zeigePush();
   }
   const zeigeHinweis = an => { $('lHinweis').hidden = !an; $('lInfo').setAttribute('aria-expanded', an); }; $('lInfo').onclick = () => zeigeHinweis($('lHinweis').hidden);
