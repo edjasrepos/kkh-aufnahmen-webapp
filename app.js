@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.94'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.95'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -72,38 +72,59 @@
     }
     throw fehler('Es wird gerade auf mehreren Geräten gespeichert. Bitte noch einmal versuchen.');
   }
+  // Lesen ohne Schlüssel: Die einfache Adresse liefert bis zu 5 Minuten alte Daten, die Schnittstelle höchstens 1 Minute, aber nur 60-mal je Stunde und Anschluss.
+  // Lehnt sie ab, eine Viertelstunde die einfache Adresse; direkt nach einem frischen Stand die aber nicht, sonst käme der alte zurück.
+  let apiWieder = 0, apiZuletzt = 0;
+  async function holeOffen() {
+    if (Date.now() >= apiWieder) {
+      let a = null; try { a = await hole(API, { headers: { Accept: 'application/vnd.github.raw+json' } }); } catch (e) { /* dann die einfache Adresse */ }
+      if (a && a.ok) { apiZuletzt = Date.now(); return a; }
+      if (a) apiWieder = Date.now() + 15 * 60000;
+    }
+    if (lies('stand') && Date.now() - apiZuletzt < 330000) return { status: 200, ok: true, text: lies('stand') };
+    return hole(ROH);
+  }
+  // Kurze Rückmeldung nach dem Aktualisieren, verschwindet von selbst
+  let standUhr; const uhrzeit = () => new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  function zeigeStand(neues) {
+    $('version').textContent = 'Version ' + VERSION + ', Aufnahmen zuletzt geprüft um ' + uhrzeit() + ' Uhr';
+    if (neues === undefined) return; $('frisch').textContent = (neues ? 'Neues geladen, ' : 'Alles aktuell, ') + uhrzeit() + ' Uhr'; $('frisch').classList.add('da'); clearTimeout(standUhr); standUhr = setTimeout(() => $('frisch').classList.remove('da'), 2500);
+  }
   // Zurück in der App: nur neu zeichnen, wenn sich etwas geändert hat, denn eine lange Liste kostet Zeit
   let gezeichnet = '';
   const lage = () => lies('stand') && [lies('stand'), JSON.stringify(vorschlaege), verwaltet(), lies('code'), sichtbare().filter(v => istLive(v) || (v.wartet && K.wartetNoch(v, jetzt()))).map(v => v.id)].join('|');
   const zeichneNeues = () => { const x = lage(); if (x && x === gezeichnet) return; if (scrollY < 300) zeigen = SEITE; zeichne(); };
-  async function lade() {
-    const code = lies('code');
+  let nochmal; // Uhr für den zweiten Versuch
+  async function lade(zeigeEs, versuch) {
+    clearTimeout(nochmal); const code = lies('code'), vorher = lies('stand');
     if (!code && !verwaltet()) { zeichne(); return; }
     if (code && lies('stand')) try { daten = K.sauberDaten(await K.entschluessle(lies('stand'), code)); zeichneNeues(); } catch (e) { /* alter Stand, wird ersetzt */ }
     try {
       let roh;
       if (verwaltet()) { const s = await holeStand(); daten = s.d; roh = s.roh; }
       else {
-        const a = await hole(ROH);
+        const a = await holeOffen();
         if (a.status === 404) throw fehler('Es sind noch keine Aufnahmen da.');
         if (!a.ok) throw fehler('Die Aufnahmen konnten nicht geladen werden (Fehler ' + a.status + ').');
         roh = a.text; daten = K.sauberDaten(await K.entschluessle(roh, code));
       }
       if (roh) schreib('stand', roh);
-      raeumeVorschlaege(); melde('');
-    } catch (e) { melde(e.art === 'code' && !verwaltet() ? 'Dein Zugang gilt nicht mehr. Bitte um einen neuen Einladungslink.' : e.message + (e.art === 'netz' && daten.videos.length ? ' Du siehst den letzten Stand.' : '')); }
+      raeumeVorschlaege(); melde(''); gesehen = Date.now(); zeigeStand(zeigeEs ? roh !== vorher : undefined);
+    } catch (e) {
+      if (e.art === 'netz' && !versuch) nochmal = setTimeout(() => { if (!document.hidden && !beschaeftigt) lade(zeigeEs, 1); }, 3000); // gleich nach dem Aufwecken ist das Netz oft noch nicht da
+      melde(e.art === 'code' && !verwaltet() ? 'Dein Zugang gilt nicht mehr. Bitte um einen neuen Einladungslink.' : e.message + (e.art === 'netz' && daten.videos.length ? ' Du siehst den letzten Stand.' : '')); }
     zeichneNeues();
   }
 
-  // Offene App hält sich selbst aktuell: während eines Gottesdienstes alle 30 Sekunden, sonst alle 3 Minuten. Nie, während etwas geöffnet ist oder gespeichert wird.
+  // Offene App: nur rund um einen laufenden Gottesdienst alle 3 Minuten nachsehen, sonst genügt das Öffnen (siehe zurueck). Nie, während etwas geöffnet ist oder gespeichert wird.
   let gesehen = Date.now();
   async function frische() {
     const ruht = () => document.hidden || beschaeftigt || !!document.querySelector('dialog[open], .klapp[open]') || /^(input|select|textarea)$/i.test((document.activeElement || {}).tagName || '');
-    const live = [...daten.ohne, ...daten.videos].some(v => v.seit && jetzt() - v.seit < 4 * 3600);
-    if (ruht() || Date.now() - gesehen < (live ? 28000 : 178000) || (!lies('code') && !verwaltet())) return; gesehen = Date.now();
+    const live = [...daten.ohne, ...daten.videos].some(v => v.seit && !v.dauer && (v.datum === K.tagHier(jetzt()) || v.datum === K.tagHier(jetzt() - 4 * 3600)));
+    if (ruht() || (gesehen && !(live && Date.now() - gesehen > 178000)) || (!lies('code') && !verwaltet())) return; gesehen = Date.now();
     try {
-      let roh, d; if (verwaltet()) { const s = await holeStand(); roh = s.roh; d = s.d; } else { const a = await hole(ROH); if (!a.ok) return; roh = a.text; if (roh !== lies('stand')) d = K.sauberDaten(await K.entschluessle(roh, lies('code'))); }
-      if (!roh || !d || roh === lies('stand') || ruht()) return;
+      let roh, d; if (verwaltet()) { const s = await holeStand(); roh = s.roh; d = s.d; } else { const a = await holeOffen(); if (!a.ok) return; roh = a.text; if (roh !== lies('stand')) d = K.sauberDaten(await K.entschluessle(roh, lies('code'))); }
+      if (roh) zeigeStand(); if (!roh || !d || roh === lies('stand') || ruht()) return;
       daten = d; schreib('stand', roh); raeumeVorschlaege(); zeichneNeues();
     } catch (e) { /* still: beim nächsten Mal wieder */ }
   }
@@ -275,7 +296,7 @@
     const klappe = () => { const auf = istAuf(); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
     for (const z of zeilen) z.classList.add('ingruppe'); klappe();
     a.type = 'button'; a.onclick = () => { umgeschaltet.set(id, !istAuf()); klappe(); };
-    d.append(el('strong', art), el('span', anzahl + (ende ? ', ' + dauer(lieder[0].t, ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', vonBis(lieder[0].t, ende)), d);
+    d.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', art), el('span', anzahl + (ende ? ', ' + dauer(lieder[0].t, ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', vonBis(lieder[0].t, ende)), d);
     const p = spielknopf(v.id, '', art + ', ' + anzahl, () => {}); p.gruppe = teil.map(k => k.id);
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
     kn.append(p); li.append(a, kn); return li;
@@ -458,7 +479,7 @@
     const neu = () => { merkeListen(); zeigeListen(); };
     $('lInhalt').replaceChildren(...(listen.length ? listen.map(l => {
       const d = el('section', null, 'pl'), st = l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'plkopf'), ol = el('ol'), n = el('button', null, 'plname'), anzahl = da.every(x => x.musik) ? zahlLieder(l.lieder.length) : l.lieder.length + (l.lieder.length === 1 ? ' Eintrag' : ' Einträge'); n.type = 'button';
-      n.append(el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); };
+      n.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); };
       r.append(n, ...starter(da.length, 'Abspielen: ' + l.name, () => da), punkte(l.name, anzahl, () => [
         ['Umbenennen', () => { const x = prompt('Name der Playlist', l.name); if (x && x.trim()) { l.name = x.trim().slice(0, 60); neu(); } }],
         ['Playlist löschen', () => { if (confirm('Playlist „' + l.name + '“ löschen?')) { listen = listen.filter(y => y !== l); neu(); } }, 'gefahr']]));
@@ -689,12 +710,15 @@
       hoch.classList.toggle('da', !ab && scrollY > 300 && platz > 60); runter.classList.toggle('da', ab && seite.scrollHeight - innerHeight - scrollY > 300 && platz > 60); bleib();
     }; addEventListener('scroll', pruefe, { passive: true });
     hoch.onpointerdown = runter.onpointerdown = bleib; hoch.onclick = () => scrollTo(0, 0); runter.onclick = () => scrollTo(0, document.documentElement.scrollHeight); }
+  for (const s of document.querySelectorAll('details.gruppe > summary, #finden > summary')) s.prepend(symbol('M6 9l6 6 6-6', 'gpfeil')); // überall derselbe Klapp-Pfeil vor dem Text
   // x zum Leeren: Tastatur bleibt, wie sie war (offen oder zu)
   $('qLeer').onpointerdown = $('qLeer').onmousedown = e => e.preventDefault();
   $('qLeer').onclick = e => { $('q').value = ''; $('q').oninput(); if (!e.detail) $('q').focus(); };
   // eine Auswahl oder ein Datum anfassen wählt die passende Zeile gleich mit
   $('zeit').addEventListener('change', e => { const art = e.target.dataset.art; if (art) document.querySelector('[name=zArt][value=' + art + ']').checked = true; gesucht = ''; zeigen = SEITE; zeichne(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !beschaeftigt && !document.querySelector('dialog[open]')) lade(); });
+  // Zurück in der App, auch aus dem Arbeitsspeicher, oder wieder im Netz: sofort nachsehen. Ist gerade etwas geöffnet, holt frische() es danach nach
+  const zurueck = () => { if (document.hidden) return; if (beschaeftigt || document.querySelector('dialog[open]')) gesehen = 0; else lade(true); };
+  document.addEventListener('visibilitychange', zurueck); addEventListener('pageshow', e => { if (e.persisted) zurueck(); }); addEventListener('online', zurueck);
   // Von Hand neu geladen: alles wieder anzeigen. Hat das Handy die App nur aus dem Speicher geworfen, bleiben die Filter. Der Player bleibt immer.
   const neuGeladen = () => { const n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload' && !document.wasDiscarded; };
   if (neuGeladen()) {
@@ -702,5 +726,5 @@
     leere(); aus = []; schreib('filter', '[]'); schreib('filterOhne', '1'); addEventListener('DOMContentLoaded', () => { leere(); if (daten.videos.length) zeichne(); }); // der Browser trägt alte Eingaben sonst wieder ein
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  (async () => { await anker(); await lade(); zeigeEingang(); })();
+  (async () => { await anker(); await lade(neuGeladen()); zeigeEingang(); })();
 })();
