@@ -32,19 +32,20 @@ Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 Neue Gottesdienste und Altbestand laufen durch **dasselbe Skript**. Es überwacht einen Ordner. Beim Kirchenrechner legt OBS die Datei hinein, bei Takeout ein Mensch.
 
 1. Warten, bis die Datei fertig ist: Sie wächst nicht mehr und ist nicht mehr geöffnet.
-2. Den Ton mit `ffmpeg` unverändert herausziehen. Nur wenn er nicht als AAC vorliegt, wird umgewandelt.
-3. Mit `rclone` in den Eingang bei Cloudflare laden und vergleichen, ob er vollständig ankam.
+2. Den Ton mit `ffmpeg` unverändert herausziehen und **immer** im Unterordner `ton` ablegen. Nur wenn er nicht als AAC vorliegt, wird umgewandelt.
+3. Von dort mit `rclone` in den Eingang bei Cloudflare laden und vergleichen, ob er vollständig ankam.
 4. Das Video nach `fertig` verschieben, bei einem Fehler nach `fehler` mit einer kurzen Textdatei dazu. Schlägt nur das Hochladen fehl, später erneut versuchen.
 
 | Einstellung | Kirchenrechner | eigener Rechner (Takeout) |
 |---|---|---|
 | Videos in `fertig` löschen | nach 4 Wochen | **nie** |
+| Ton in `ton` löschen | nach 14 Tagen, nur wenn vollständig hochgeladen | ebenso |
 | Start | Windows-Aufgabe beim Einschalten | von Hand oder ebenso |
 | Dateien unter 20 Minuten | überspringen | überspringen |
 | Zuordnung zum Gottesdienst | Startzeit im Dateinamen | Titel, Datum und Länge |
 
 - Das Skript arbeitet nur in diesem Ordner. Zugeordnet, geprüft und freigegeben wird in beiden Fällen bei GitHub.
-- Probelauf ohne Hochladen: Der Ton landet dann nur in einem Unterordner `ton`. So lässt sich das Skript schon ohne Cloudflare testen.
+- Probelauf: Solange kein Cloudflare-Schlüssel eingerichtet ist, bleibt der Ton nur in `ton` liegen. Ist er eingerichtet, wird das Liegengebliebene nachgeholt.
 - Dateinamen nicht ändern, sie helfen beim Zuordnen.
 
 ### Zeitversatz
