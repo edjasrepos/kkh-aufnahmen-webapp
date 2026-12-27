@@ -15,19 +15,23 @@ Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 
 | Wann | Wo | Was |
 |---|---|---|
-| während der Übertragung | Laptop | teilt live in Kapitel ein wie bisher und merkt sich zusätzlich den Pegelverlauf |
+| während der Übertragung | Laptop | teilt live in Kapitel ein wie bisher und schickt am Ende zusätzlich den Pegelverlauf verschlossen mit |
 | während der Übertragung | Kirchenrechner | OBS nimmt automatisch auf |
 | danach | Kirchenrechner | zieht den Ton ohne Umwandlung aus der Aufnahme und lädt ihn in den Eingang bei Cloudflare |
-| danach | Laptop | ordnet den Ton dem Video zu, bestimmt den Zeitversatz, prüft und gibt frei |
+| danach | GitHub (Action im Daten-Repo) | ordnet den Ton dem Video zu, bestimmt den Zeitversatz, prüft und gibt frei |
 | nach der Freigabe | App | spielt Ton statt YouTube |
 
 - War ein Rechner aus, geht es beim nächsten Start weiter. Bis dahin spielt die App YouTube.
-- Fehlt der Ton am Abend noch, meldet das der Laptop.
+- Fehlt der Ton am Abend noch oder passt etwas nicht, kommt eine Benachrichtigung über die App an die Verwaltung.
+- GitHub sieht sonntags etwa stündlich in den Eingang, sonst einmal täglich. Geplante Läufe können sich etwas verspäten.
+- Der Laptop wird nur noch für die Live-Einteilung gebraucht. Er darf danach aus sein und braucht keinen Schlüssel für Cloudflare.
 - Das Original bleibt 4 Wochen auf dem Kirchenrechner. Ein Test ergab 275 MB je Gottesdienst.
 
 ### Zeitversatz
 
-Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher oder später beginnen. Der Laptop schiebt den live gemessenen Pegelverlauf und den der Tondatei gegeneinander, bis sie am besten passen, und speichert den Unterschied in der Liste der Tondateien. Beispiel: OBS beginnt 12 Sekunden früher, dann liegt 9:30 im Video bei 9:42 im Ton. Das rechnet ein Programm, ohne Tokens. Ziel ist weniger als eine Sekunde Abweichung. Die Kapitel selbst bleiben unverändert. Dafür muss der Pegelverlauf künftig gespeichert werden, heute bleibt er nur im Speicher der Seite.
+Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher oder später beginnen. GitHub schiebt den live gemessenen Pegelverlauf und den der Tondatei gegeneinander, bis sie am besten passen, und speichert den Unterschied in der Liste der Tondateien. Beispiel: OBS beginnt 12 Sekunden früher, dann liegt 9:30 im Video bei 9:42 im Ton. Das rechnet ein Programm, ohne Tokens. Ziel ist weniger als eine Sekunde Abweichung. Die Kapitel selbst bleiben unverändert. Dafür schickt der Laptop den Pegelverlauf künftig mit, heute bleibt er nur im Speicher der Seite. GitHub lädt nichts von YouTube.
+
+**Fehlt der Pegelverlauf,** vergleicht GitHub ersatzweise Beginn und Ende der vorhandenen Kapitel mit den Pausen in der Tondatei. Ist das nicht eindeutig, wird nicht freigegeben, sondern gemeldet.
 
 **Freigegeben wird nur, wenn** die Datei sich abspielen lässt, die Länge passt und der Versatz an einer Stelle vorn und einer hinten übereinstimmt.
 
@@ -81,7 +85,8 @@ Nutzer brauchen **kein Token, kein Cloudflare-Konto und keine neue Eingabe.** De
 | Nutzer | nur den Zugang zur App wie heute |
 | Verwalter in der App | für den Ton nichts zusätzlich |
 | Kirchenrechner | Schlüssel nur für den Eingang |
-| Laptop | Schlüssel für Eingang und Aufnahmen |
+| Laptop | nichts |
+| GitHub | Schlüssel für Eingang und Aufnahmen, als Secret im Daten-Repo |
 
 Wird der Zugangscode geändert, muss der Nachweis bei Cloudflare mit geändert werden.
 
@@ -89,14 +94,15 @@ Wird der Zugangscode geändert, muss der Nachweis bei Cloudflare mit geändert w
 
 - **Eingang:** Nur darauf hat der Kirchenrechner Zugriff. Nach der Freigabe wird die Datei dort gelöscht.
 - **Aufnahmen:** nicht öffentlich. Die App weist sich mit einem aus dem Zugangscode abgeleiteten Nachweis aus und bekommt einen Link, der nach einigen Stunden abläuft. Der Zugangscode selbst geht nie an Cloudflare.
+- **GitHub:** verarbeitet die Tondatei nur während des Laufs und speichert sie nicht. Das Daten-Repo ist öffentlich lesbar: In Protokollen und Commit-Texten stehen nie Kennungen, Titel, Links oder Zeiten.
 - **Liste:** je Tondatei Kennung, Länge und Versatz. Die verschlüsselten Kapiteldaten brauchen keine Änderung.
 - **Größe:** etwa 90 bis 150 MB je Gottesdienst, je nach Bitrate. 10 GB sind frei, danach 0,015 $ je GB und Monat, also Cent-Beträge.
 
 ## Altbestand
 
 1. Takeout mit dem Konto des Kanals bestellen, nur Videos, als ZIP auf eine externe Festplatte.
-2. Der Laptop ordnet die Dateien über Titel, Datum und Länge zu, Unklares wird vorgelegt.
-3. Ton herausziehen, prüfen, hochladen. Der Versatz ist meist 0, wird aber geprüft, falls ein Video nachträglich gekürzt wurde.
+2. Einmalig an einem Rechner mit der Festplatte: Dateien über Titel, Datum und Länge zuordnen, Unklares wird vorgelegt.
+3. Dort nur den Ton herausziehen und in den Eingang laden. Prüfen und freigeben übernimmt GitHub. Der Versatz ist meist 0, wird aber geprüft, falls ein Video nachträglich gekürzt wurde.
 4. Fehlende Videos, etwa nicht gelistete, einzeln über YouTube Studio holen.
 
 ## Stufen
@@ -131,4 +137,4 @@ Der Blindtest (Ton und Folien aus der Datei gegen die vorhandenen Kapitel) ist f
 
 - Auf dem iPhone kann die Wiedergabe nach längerer Pause enden, dann muss man die App kurz öffnen.
 - Android Auto und CarPlay bekommen keine eigene Oberfläche. Ton über Bluetooth geht.
-- Ohne Laptop wird kein neuer Ton freigegeben.
+- Ohne Live-Einteilung fehlt der Pegelverlauf, dann hängt der Zeitabgleich am Ersatzweg.
