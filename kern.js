@@ -339,7 +339,7 @@
 
   // Ähnliche Treffer: Titel mit falsch erkannten Wörtern. Anteil der Suchwörter, die passen (0 bis 1); kleine Wörter zählen wenig,
   // Zahlen müssen stimmen, mindestens ein wichtiges Wort muss im Titel stehen, zusammen oder getrennt geschrieben ist egal
-  const FUELL = new Set('der die das den dem des ein eine einen einem einer und ist in im am an auf zu zum zur von vom mit o so wie ich du er sie es wir ihr mir dir mich dich uns euch bin'.split(' ')), AEHNLICH = 0.6;
+  const FUELL = new Set('der die das den dem des ein eine einen einem einer und ist in im am an auf zu zum zur von vom mit o so wie ich du er sie es wir ihr mir dir mich dich uns euch bin was wer wo wann fur nicht kein keine als hat habe hast haben bei beim bist sind war wird aus nach um dass da doch nur noch auch sich sein seine seinem seinen ihn ihm ja ach oh nun denn'.split(' ')), AEHNLICH = 0.6;
   const buch = new Map(); // Suchwort -> Wort -> passt; dieselben Wörter kommen in vielen Einträgen vor
   const passtSchnell = (q, w) => { let m = buch.get(q); if (!m) { if (buch.size > 40) buch.clear(); buch.set(q, m = new Map()); } let x = m.get(w); if (x === undefined) m.set(w, x = wortPasst(q, w)); return x; };
   const paare = (l, i) => [i > 0 && !/^\d/.test(l[i - 1]) && l[i - 1] + l[i], i < l.length - 1 && !/^\d/.test(l[i + 1]) && l[i] + l[i + 1]].filter(p => p && p.length > 4);
@@ -347,9 +347,9 @@
   function aehnlich(anfrage, video, k) {
     const q = Array.isArray(anfrage) ? anfrage : woerter(anfrage); if (q.length < 2) return 0;
     let t = titelwoerter.get(k); if (!t) { const l = woerter(k.titel + ' ' + (k.notiz || '')); titelwoerter.set(k, t = { l, eng: l.join('') }); }
-    let da = 0, alle = 0, stark = false; const offen = [];
+    let da = 0, alle = 0, stark = false; const offen = [], schon = new Set();
     for (let i = 0; i < q.length; i++) {
-      const x = q[i], g = FUELL.has(x) ? 0.3 : 1, zahl = /^\d+$/.test(x); alle += g;
+      const x = q[i], g = FUELL.has(x) ? 0.3 : 1, zahl = /^\d+$/.test(x); if (schon.has(x)) continue; schon.add(x); alle += g; // doppelte Wörter zählen einmal
       if (t.l.some(w => passtSchnell(x, w)) || (!zahl && paare(q, i).some(p => t.eng.includes(p)))) { da += g; if (g === 1 && !zahl) stark = true; } else offen.push([x, g, zahl]);
     }
     if (!stark) return 0;
