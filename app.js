@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '2.03'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '2.04'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -245,7 +245,7 @@
     }; }
   let gesucht = ''; // dieser Gottesdienst steht vollständig in der Liste, auch wenn Suche oder Filter ihn sonst ausblenden
   function zeigeGottesdienst(s) {
-    gesucht = s.video; if (istZu(s.video) && !anders.delete(s.video)) anders.add(s.video); const i = sichtbare().findIndex(v => v.id === s.video); zeigen = Math.max(zeigen, Math.ceil((i + 1) / SEITE) * SEITE);
+    gesucht = s.video; if (istZu(s.video)) klappe().einzeln.set(s.video, false); const i = sichtbare().findIndex(v => v.id === s.video); zeigen = Math.max(zeigen, Math.ceil((i + 1) / SEITE) * SEITE);
     zeigeTab('liste'); zeichne(); const p = [...document.querySelectorAll('#videos .kapitel > .knoepfe > .spielknopf')], b = document.querySelector('[data-gottesdienst="' + s.video + '"]'); if (!b) return;
     let li = (p.find(x => x.dataset.video === s.video && x.dataset.kid === s.kid) || {}).parentElement; li = li && li.parentElement;
     if (li && li.hidden) { let g = li; while (g && !g.classList.contains('gruppenzeile')) g = g.previousElementSibling; if (g) g.querySelector('.eintrag').click(); }
@@ -308,15 +308,18 @@
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
     kn.append(p); li.append(a, kn); return li;
   }
-  // Gottesdienste ein- und ausklappen: anfangs alle offen; anders merkt sich die einzeln umgeschalteten
-  let alleZu = false; const anders = new Set(), istZu = id => alleZu !== anders.has(id);
+  // Gottesdienste ein- und ausklappen: anfangs alle zu, nur der neueste oder der laufende ist offen. Beim Suchen sind die Treffer offen, dafür gibt es einen eigenen Zustand.
+  // alle: mit dem Knopf gewählt (true = zu), null = Voreinstellung; einzeln: von Hand umgeschaltete
+  let aktuelle = [], suchKlappe; const listenKlappe = { alle: null, einzeln: new Map() }, neueSuche = () => { suchKlappe = { alle: null, einzeln: new Map() }; }; neueSuche();
+  const sucht = () => !!($('q').value.trim() || $('fehlt').checked || (!$('lUnsicher').hidden && $('unsicher').checked)), klappe = () => sucht() ? suchKlappe : listenKlappe;
+  const alleZu = () => klappe().alle ?? !sucht(), istZu = id => { const k = klappe(); return k.einzeln.has(id) ? k.einzeln.get(id) : alleZu() && !(k.alle === null && aktuelle.includes(id)); };
   function zeigeKlappen() {
     for (const b of document.querySelectorAll('#videos .video')) {
       const zu = istZu(b.dataset.gottesdienst), k = b.querySelector('.vpfeil'), u = b.querySelector('.vkopf p'); if (!zu && b.fuelle) { b.fuelle(); b.fuelle = null; } b.classList.toggle('zu', zu); b.querySelector('ul').hidden = zu; k.setAttribute('aria-expanded', !zu); u.textContent = zu ? u.dataset.zu : u.dataset.auf;
     }
-    const a = $('alleKlappen'), was = alleZu ? 'Alle Gottesdienste ausklappen' : 'Alle Gottesdienste einklappen'; a.classList.toggle('zu', alleZu); a.title = was; a.setAttribute('aria-label', was); a.disabled = !document.querySelector('#videos .video');
+    const a = $('alleKlappen'), was = alleZu() ? 'Alle Gottesdienste ausklappen' : 'Alle Gottesdienste einklappen'; a.classList.toggle('zu', alleZu()); a.title = was; a.setAttribute('aria-label', was); a.disabled = !document.querySelector('#videos .video');
   }
-  function klappZeichen() { return [symbol('M7 4l5 5 5-5M7 20l5-5 5 5', 'iEin'), symbol('M7 9l5-5 5 5M7 15l5 5 5-5', 'iAus')]; } $('alleKlappen').append(...klappZeichen()); $('alleKlappen').onclick = () => { alleZu = !alleZu; anders.clear(); zeigen = SEITE; zeichne(); };
+  function klappZeichen() { return [symbol('M7 4l5 5 5-5M7 20l5-5 5 5', 'iEin'), symbol('M7 9l5-5 5 5M7 15l5 5 5-5', 'iAus')]; } $('alleKlappen').append(...klappZeichen()); $('alleKlappen').onclick = () => { const k = klappe(); k.alle = !alleZu(); k.einzeln.clear(); zeigen = SEITE; zeichne(); };
   // Ende der Liste: lädt beim Scrollen von selbst nach und sagt immer, ob noch etwas kommt
   let rest = [], ladeUhr, nachSprung = () => {}; const fuss = el('div', null, 'leise'); fuss.id = 'ende';
   const waechter = new IntersectionObserver(l => {
@@ -365,7 +368,7 @@
       const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise'));
       const pfeil = el('button', null, 'vpfeil'), unter = t.lastChild; pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum)); unter.dataset.auf = v.titel; unter.dataset.zu = l.length ? l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') : v.titel;
-      pfeil.onclick = t.onclick = () => { if (!anders.delete(v.id)) anders.add(v.id); zeigeKlappen(); spielknoepfe(); }; const pk = ganzKnopf(v); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
+      pfeil.onclick = t.onclick = () => { klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); }; const pk = ganzKnopf(v); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
@@ -401,7 +404,8 @@
       n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); treffer++;
       return baue(v, alle, l);
     }).filter(Boolean);
-    rest = alleZu ? [] : bloecke.slice(zeigen); const zeilenAlle = (alleZu ? bloecke : bloecke.slice(0, zeigen)).map(baue => baue());
+    { const l = sichtbare(), live = l.filter(istLive); aktuelle = (live.length ? live : l.slice(0, 1)).map(v => v.id); }
+    rest = alleZu() ? [] : bloecke.slice(zeigen); const zeilenAlle = (alleZu() ? bloecke : bloecke.slice(0, zeigen)).map(baue => baue());
     const nah = zugang ? aehnlicheTreffer(aehnliche, treffer, baue) : null;
     if (treffer) zeilenAlle.push(fuss, ...(nah ? [nah] : [])); else if (nah) zeilenAlle.push(nah); else if (zugang) zeilenAlle.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder ändere oben die Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
     schluss = nah ? 'Keine weiteren genauen Treffer' : filtert || enger ? 'Keine weiteren Treffer' : 'Das ist der älteste Gottesdienst';
@@ -809,7 +813,7 @@
   new ResizeObserver(() => { document.body.style.setProperty('--unten', $('unten').offsetHeight + 'px'); passeFilter(); }).observe($('unten'));
   addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu || gewuenscht) await lade(); zeigeGewuenscht(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
-  $('q').oninput = $('fehlt').onchange = $('unsicher').onchange = () => { gesucht = ''; zeigen = SEITE; zeichne(); };
+  $('q').oninput = $('fehlt').onchange = $('unsicher').onchange = () => { neueSuche(); gesucht = ''; zeigen = SEITE; zeichne(); };
   // Ganz nach oben und unten: nur beim Scrollen und nur der in Scrollrichtung, kurz danach ausgeblendet; nicht dort, wo man schon ist
   { let uhr, zuletzt = scrollY, ab = true; const hoch = $('ganzHoch'), runter = $('ganzRunter'), weg = () => { hoch.classList.remove('da'); runter.classList.remove('da'); }, bleib = () => { clearTimeout(uhr); uhr = setTimeout(weg, 1500); };
     const pruefe = nachSprung = () => {

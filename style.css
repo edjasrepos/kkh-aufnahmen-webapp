@@ -136,3 +136,4 @@ body.auto { overflow: hidden; }
 .klein #sTempo, #spieler.auto #sTempo, #spieler:not(.auto) #sTempoAuto { display: none; } .auto #sZeile { justify-content: center; } .auto #sTempoAuto { grid-area: t; font-size: 30px; font-weight: 700; }
 #dTempo { margin: auto auto calc(12px + env(safe-area-inset-bottom)); } #teListe { display: grid; } #teListe button { justify-content: flex-start; border-color: transparent; font-size: 17px; font-variant-numeric: tabular-nums; } #teListe [aria-pressed=true] { background: var(--akzent); color: #1d1400; font-weight: 700; } body.auto #teListe button { min-height: 54px; font-size: 21px; }
 @media (max-height: 520px) { #teListe { grid-template-columns: repeat(4, 1fr); } #teListe button { justify-content: center; padding: 0 4px; white-space: nowrap; } }
+@media (min-width: 341px) { #sZeit:empty { margin-right: -9px; } } /* ohne Zeit rückt „1x“ nach links */
