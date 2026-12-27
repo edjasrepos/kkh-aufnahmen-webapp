@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.89'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.90'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -13,7 +13,7 @@
   const mitFest = t => { const m = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(t), f = m && K.feiertag(m[3] + '-' + m[2] + '-' + m[1]); return f ? t + ', ' + f : t; };
   const LEER = () => ({ v: 1, videos: [], ohne: [] });
   const verwaltet = () => !!lies('pat');
-  const SEITE = 25; // Gottesdienste auf einmal
+  const SEITE = 25; // so viele ausgeklappte Gottesdienste auf einmal zeichnen; eingeklappt alle, denn teuer sind nur die Inhalte
   let zeigen = SEITE, daten = LEER(), offen = null, eingang = null, beschaeftigt = false;
   let vorschlaege = []; try { vorschlaege = K.sauberVorschlaege(JSON.parse(lies('vorschlaege') || '[]')); } catch (e) { /* leer lassen */ }
   // abgewählte Inhalte; Gemeinsamer Gesang ist anfangs ausgeblendet
@@ -72,10 +72,14 @@
     }
     throw fehler('Es wird gerade auf mehreren Geräten gespeichert. Bitte noch einmal versuchen.');
   }
+  // Zurück in der App: nur neu zeichnen, wenn sich etwas geändert hat, denn eine lange Liste kostet Zeit
+  let gezeichnet = '';
+  const lage = () => lies('stand') && [lies('stand'), JSON.stringify(vorschlaege), verwaltet(), lies('code'), sichtbare().filter(v => istLive(v) || (v.wartet && K.wartetNoch(v, jetzt()))).map(v => v.id)].join('|');
+  const zeichneNeues = () => { const x = lage(); if (x && x === gezeichnet) return; if (scrollY < 300) zeigen = SEITE; zeichne(); };
   async function lade() {
     const code = lies('code');
     if (!code && !verwaltet()) { zeichne(); return; }
-    if (code && lies('stand')) try { daten = K.sauberDaten(await K.entschluessle(lies('stand'), code)); zeichne(); } catch (e) { /* alter Stand, wird ersetzt */ }
+    if (code && lies('stand')) try { daten = K.sauberDaten(await K.entschluessle(lies('stand'), code)); zeichneNeues(); } catch (e) { /* alter Stand, wird ersetzt */ }
     try {
       let roh;
       if (verwaltet()) { const s = await holeStand(); daten = s.d; roh = s.roh; }
@@ -88,7 +92,7 @@
       if (roh) schreib('stand', roh);
       raeumeVorschlaege(); melde('');
     } catch (e) { melde(e.art === 'code' && !verwaltet() ? 'Dein Zugang gilt nicht mehr. Bitte um einen neuen Einladungslink.' : e.message + (e.art === 'netz' && daten.videos.length ? ' Du siehst den letzten Stand.' : '')); }
-    zeichne();
+    zeichneNeues();
   }
 
   // Offene App hält sich selbst aktuell: während eines Gottesdienstes alle 30 Sekunden, sonst alle 3 Minuten. Nie, während etwas geöffnet ist oder gespeichert wird.
@@ -100,7 +104,7 @@
     try {
       let roh, d; if (verwaltet()) { const s = await holeStand(); roh = s.roh; d = s.d; } else { const a = await hole(ROH); if (!a.ok) return; roh = a.text; if (roh !== lies('stand')) d = K.sauberDaten(await K.entschluessle(roh, lies('code'))); }
       if (!roh || !d || roh === lies('stand') || ruht()) return;
-      daten = d; schreib('stand', roh); raeumeVorschlaege(); zeichne();
+      daten = d; schreib('stand', roh); raeumeVorschlaege(); zeichneNeues();
     } catch (e) { /* still: beim nächsten Mal wieder */ }
   }
   setInterval(frische, 10000);
@@ -269,11 +273,21 @@
   let alleZu = false; const anders = new Set(), istZu = id => alleZu !== anders.has(id);
   function zeigeKlappen() {
     for (const b of document.querySelectorAll('#videos .video')) {
-      const zu = istZu(b.dataset.gottesdienst), k = b.querySelector('.vpfeil'), u = b.querySelector('.vkopf p'); b.classList.toggle('zu', zu); b.querySelector('ul').hidden = zu; k.setAttribute('aria-expanded', !zu); u.textContent = zu ? u.dataset.zu : u.dataset.auf;
+      const zu = istZu(b.dataset.gottesdienst), k = b.querySelector('.vpfeil'), u = b.querySelector('.vkopf p'); if (!zu && b.fuelle) { b.fuelle(); b.fuelle = null; } b.classList.toggle('zu', zu); b.querySelector('ul').hidden = zu; k.setAttribute('aria-expanded', !zu); u.textContent = zu ? u.dataset.zu : u.dataset.auf;
     }
     const a = $('alleKlappen'), was = alleZu ? 'Alle Gottesdienste ausklappen' : 'Alle Gottesdienste einklappen'; a.classList.toggle('zu', alleZu); a.title = was; a.setAttribute('aria-label', was); a.disabled = !document.querySelector('#videos .video');
   }
-  $('alleKlappen').append(symbol('M7 4l5 5 5-5M7 20l5-5 5 5', 'iEin'), symbol('M7 9l5-5 5 5M7 15l5 5 5-5', 'iAus')); $('alleKlappen').onclick = () => { alleZu = !alleZu; anders.clear(); zeigeKlappen(); };
+  $('alleKlappen').append(symbol('M7 4l5 5 5-5M7 20l5-5 5 5', 'iEin'), symbol('M7 9l5-5 5 5M7 15l5 5 5-5', 'iAus')); $('alleKlappen').onclick = () => { alleZu = !alleZu; anders.clear(); zeigen = SEITE; zeichne(); };
+  // Ende der Liste: lädt beim Scrollen von selbst nach und sagt immer, ob noch etwas kommt
+  let rest = [], ladeUhr, nachSprung = () => {}; const fuss = el('div', null, 'leise'); fuss.id = 'ende';
+  const waechter = new IntersectionObserver(l => {
+    clearTimeout(ladeUhr); if (!rest.length || !l[l.length - 1].isIntersecting) return;
+    const sieht = fuss.getBoundingClientRect().top < $('unten').getBoundingClientRect().top; // steht man schon davor, bleibt die Zeile kurz lesbar
+    ladeUhr = setTimeout(() => { zeigen += SEITE; fuss.before(...rest.splice(0, SEITE).map(baue => baue())); zeigeKlappen(); spielknoepfe(); zeigeEnde(); if (sieht) nachSprung(); }, sieht ? 300 : 0);
+  }, { rootMargin: '0px 0px 800px' });
+  let schluss = ''; function zeigeEnde() {
+    clearTimeout(ladeUhr); waechter.disconnect(); fuss.classList.toggle('laedt', !!rest.length); fuss.textContent = rest.length ? 'Ältere werden geladen, noch ' + rest.length : schluss; if (rest.length) waechter.observe(fuss);
+  }
   // Klappe beschriften: ohne Auswahl nur der Name, sonst nur die Auswahl; Vorleseprogramme hören beides
   function beschrifte(id, name, wahl) {
     const s = $(id); s.textContent = wahl || name; s.setAttribute('aria-label', name + ': ' + (wahl || 'alle')); s.parentNode.classList.toggle('gewaehlt', !!wahl); s.parentNode.classList.toggle('lang', wahl.length > 12); s.parentNode.classList.toggle('fest', / von \d/.test(wahl));
@@ -293,16 +307,17 @@
     beschrifte('fText', 'Inhalte', an.length < da.length ? auswahl(an, da.length) : '');
     $('lUnsicher').hidden = !daten.videos.some(v => v.kapitel.some(k => k.unsicher)); const nurUnsicher = () => !$('lUnsicher').hidden && $('unsicher').checked;
     const sonst = [$('fehlt').checked && 'Titel fehlt', nurUnsicher() && 'Unsicher'].filter(Boolean); beschrifte('oText', 'Sonstige', sonst.length ? auswahl(sonst, 2) : '');
-    let n = 0, treffer = 0; const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
+    let n = 0, treffer = 0; const enger = !!(ab || bis || an.length < da.length); const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
     const imZeitraum = v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis));
     const bloecke = sichtbare().filter(v => v.id === gesucht || imZeitraum(v)).map(v => {
       const alle = sicht(v), ganz = v.id === gesucht, trifft = k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k) && imZeitraum(v), l = ganz ? alle : alle.filter(trifft);
       if (!ganz && !l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
-      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); if (++treffer > zeigen) return null;
+      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); treffer++;
+      return () => {
       const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise'));
       const pfeil = el('button', null, 'vpfeil'), unter = t.lastChild; pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum)); unter.dataset.auf = v.titel; unter.dataset.zu = l.length ? l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') : v.titel;
-      pfeil.onclick = t.onclick = () => { if (!anders.delete(v.id)) anders.add(v.id); zeigeKlappen(); }; kopfz.append(pfeil, t);
+      pfeil.onclick = t.onclick = () => { if (!anders.delete(v.id)) anders.add(v.id); zeigeKlappen(); spielknoepfe(); }; kopfz.append(pfeil, t);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
@@ -318,6 +333,7 @@
         kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => aktionen(v, k, alle, extern)));
         li.append(a, kn); return li;
       };
+      b.fuelle = () => {
       // Mehrmals Gemeinsamer Gesang oder Gedichte direkt nacheinander: eine Zeile zum Aufklappen, Play spielt alle der Reihe nach
       for (let i = 0; i < l.length;) {
         let j = i + 1; while (j < l.length && GRUPPEN[l[i].kat] && l[j].kat === l[i].kat && alle.indexOf(l[j]) === alle.indexOf(l[j - 1]) + 1) j++;
@@ -327,16 +343,19 @@
         const live = istLive(v), ganz = { id: 'ganz', t: 0, titel: live ? 'Live mithören' : 'Ganzer Gottesdienst' }, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), p = spielknopf(v.id, 'ganz', ganz.titel, () => Spieler.spiele([stueck(v, ganz, [ganz])], 0, melde));
         a.type = 'button'; a.onclick = () => p.click(); d.append(el('strong', ganz.titel), el('span', live ? 'Kapitel kommen nach und nach' : K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel', 'leise')); a.append(el('time', live ? 'Live' : '0:00'), d); kn.append(p); li.append(a, kn); ul.prepend(li);
       }
+      };
       b.append(kopfz, ul); return b;
+      };
     }).filter(Boolean);
-    if (!bloecke.length && zugang) bloecke.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder ändere oben die Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
-    if (treffer > zeigen) { const w = el('button', 'Ältere anzeigen (' + (treffer - zeigen) + ')', 'mehr'); w.type = 'button'; w.id = 'aeltere'; w.onclick = () => { zeigen += SEITE; zeichne(); }; bloecke.push(w); }
-    $('videos').replaceChildren(...bloecke); zeigeKlappen(); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
+    rest = alleZu ? [] : bloecke.slice(zeigen); const zeilenAlle = (alleZu ? bloecke : bloecke.slice(0, zeigen)).map(baue => baue());
+    if (treffer) zeilenAlle.push(fuss); else if (zugang) zeilenAlle.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder ändere oben die Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
+    schluss = filtert || enger ? 'Keine weiteren Treffer' : 'Das ist der älteste Gottesdienst';
+    $('videos').replaceChildren(...zeilenAlle); zeigeKlappen(); zeigeEnde(); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     if (!gefunden.length) gefunden = uebrige;
     $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').dataset.name = zahlLieder(gefunden.length) + ' abspielen'; Spieler.bereit(gefunden);
     { const nach = new Map(daten.videos.map(v => [v.id, v])), sichten = new Map(); Spieler.erneuere(s => { const v = nach.get(s.video); if (!v) return null; if (!sichten.has(v)) sichten.set(v, sicht(v)); const alle = sichten.get(v), k = alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : null; }); } // Änderungen gelten auch für das, was schon im Player steht
     if (!$('dListen').hidden) zeigeListen();
-    sendeleiste(); spielknoepfe();
+    sendeleiste(); spielknoepfe(); gezeichnet = lage();
   }
 
   // ---------- Eintrag ändern oder vorschlagen ----------
@@ -637,11 +656,11 @@
   $('q').oninput = $('fehlt').onchange = $('unsicher').onchange = () => { gesucht = ''; zeigen = SEITE; zeichne(); };
   // Ganz nach oben und unten: nur beim Scrollen und nur der in Scrollrichtung, kurz danach ausgeblendet; nicht dort, wo man schon ist
   { let uhr, zuletzt = scrollY, ab = true; const hoch = $('ganzHoch'), runter = $('ganzRunter'), weg = () => { hoch.classList.remove('da'); runter.classList.remove('da'); }, bleib = () => { clearTimeout(uhr); uhr = setTimeout(weg, 1500); };
-    addEventListener('scroll', () => {
+    const pruefe = nachSprung = () => {
       const platz = $('unten').getBoundingClientRect().top - $('qFeld').getBoundingClientRect().bottom, seite = document.documentElement;
       if (Math.abs(scrollY - zuletzt) > 3) { ab = scrollY > zuletzt; zuletzt = scrollY; } // kleines Zittern des Fingers zählt nicht
       hoch.classList.toggle('da', !ab && scrollY > 300 && platz > 60); runter.classList.toggle('da', ab && seite.scrollHeight - innerHeight - scrollY > 300 && platz > 60); bleib();
-    }, { passive: true });
+    }; addEventListener('scroll', pruefe, { passive: true });
     hoch.onpointerdown = runter.onpointerdown = bleib; hoch.onclick = () => scrollTo(0, 0); runter.onclick = () => scrollTo(0, document.documentElement.scrollHeight); }
   // x zum Leeren: Tastatur bleibt, wie sie war (offen oder zu)
   $('qLeer').onpointerdown = $('qLeer').onmousedown = e => e.preventDefault();
