@@ -258,7 +258,7 @@
       const v = b && d.videos.find(x => x.id === b.video), k = v && v.kapitel.find(x => x.id === b.id);
       if (!k || !b.alt || !b.neu || k.art !== b.alt.art || k.titel !== b.alt.titel) { erg.bleibt++; continue; }
       if (!erg.vorher.some(x => x.id === v.id)) erg.vorher.push(structuredClone(v));
-      if (b.neu.art) k.art = text(b.neu.art, 100); if (KATEGORIEN.includes(b.neu.kat)) k.kat = b.neu.kat; if (b.neu.titel) k.titel = text(b.neu.titel, 200); if (b.neu.unsicher === false) delete k.unsicher; erg.geaendert++;
+      if (b.neu.art) k.art = text(b.neu.art, 100); if (KATEGORIEN.includes(b.neu.kat)) k.kat = b.neu.kat; if (b.neu.titel) k.titel = text(b.neu.titel, 200); if (b.neu.unsicher === false) delete k.unsicher; else if (b.neu.unsicher === true) k.unsicher = true; erg.geaendert++;
     }
     return erg;
   }
