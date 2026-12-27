@@ -235,3 +235,9 @@ test('Einklappen: Einleitung, Predigten, Abschluss; Vortragslieder und Neuigkeit
   for (const x of [k('Gebet/Abschluss', '', 'Vermeldung'), k('Gebet/Abschluss', '', 'Bekanntmachungen'), k('Begrüßung/Einleitung', 'Grußwort'), k('Orchester'), k('Kinderchor'), k('Gruppenlied'), k('Weitere Lieder'), k('Berichte/Beiträge', 'Missionsbericht')]) { const l = [P('Lukas 1'), G('GL 1: A'), B(), x, B('Schlussgebet'), G('GL 2: B')]; a.deepEqual(kurz(l), [['Predigt', 0, 2], ['Abschluss', 4, 5]], x.art); }
   a.deepEqual(kurz([]), []); a.deepEqual(kurz([G('')]), []);
 });
+test('Ähnliche Treffer: falsch erkannte Wörter, Zahlen genau, kleine Wörter zählen wenig', () => {
+  const v = { titel: 'Klosterkirche Hennef Gottesdienst', datum: '2023-04-02' }, w = (q, titel) => K.aehnlich(q, v, { art: 'Chorlied', kat: 'Chorlied', titel, notiz: '' });
+  for (const [q, t] of [['Still das Morgenrot glüht', 'Schlaf das Morgenrot glüht'], ['Mir ist Erbarmung widerfahren', 'Wir ist Erbarmung widerfahren'], ['Bis hierher hat mich Gott gebracht', 'Bis hier her hat mich Gott gebracht'], ['Herr, wie lieblich sind deine Wohnungen', 'Er weiß, wie lieblich sind deine Wohnungen'], ['GB 108 Still das Morgenrot', 'GB 108: Schlaf das Morgenrot']]) { a.ok(!K.passt(q, v, { art: '', kat: '', titel: t, notiz: '' }), t); a.ok(w(q, t) >= 0.6, q); }
+  for (const [q, t] of [['Der Herr ist mein Hirte', 'Gerade mein Hirte'], ['GB 108 Still das Morgenrot', 'GB 109: Still das Morgenrot'], ['das ist die', 'Das ist der Tag'], ['Morgenrot', 'Morgenrat'], ['Stille Nacht', 'Tochter Zion'], ['Chorlied Morgenrot', 'Tochter Zion']]) a.equal(w(q, t), 0, q);
+  a.deepEqual(K.abweichend('Still das Morgenrot glüht', 'GB 5: Schlaf das Morgenrot glüht überall').filter(x => x[1]).map(x => x[0]), ['Schlaf']); a.equal(K.abweichend('a b', 'Ö, x (1)').map(x => x[0]).join(''), 'Ö, x (1)');
+});

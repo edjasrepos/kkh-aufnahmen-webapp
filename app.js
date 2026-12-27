@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.92'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.93'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -297,7 +297,20 @@
     ladeUhr = setTimeout(() => { zeigen += SEITE; fuss.before(...rest.splice(0, SEITE).map(baue => baue())); zeigeKlappen(); spielknoepfe(); zeigeEnde(); if (sieht) nachSprung(); }, sieht ? 300 : 0);
   }, { rootMargin: '0px 0px 800px' });
   let schluss = ''; function zeigeEnde() {
-    clearTimeout(ladeUhr); waechter.disconnect(); fuss.classList.toggle('laedt', !!rest.length); fuss.textContent = rest.length ? 'Ältere werden geladen, noch ' + rest.length : schluss; if (rest.length) waechter.observe(fuss);
+    clearTimeout(ladeUhr); waechter.disconnect(); fuss.classList.toggle('laedt', !!rest.length); fuss.textContent = rest.length ? 'Ältere werden geladen, noch ' + rest.length : schluss; if (rest.length) waechter.observe(fuss); if (nahBox) nahBox.hidden = !!rest.length; // erst ganz am Ende
+  }
+  // Ähnliche Treffer: höchstens 20, die besten zuerst. Zugeklappt, wenn es genaue gibt, sonst offen; von Hand umgeschaltet gilt es für diese Suche
+  let nahBox = null, nahWahl = { q: '', auf: false };
+  function aehnlicheTreffer(l, treffer, baue) {
+    nahBox = null; if (!l.length) return null; const suche = $('q').value, jeVideo = new Map(); l = l.sort((a, b) => b.wert - a.wert).slice(0, 20);
+    for (const x of l) jeVideo.set(x.v, (jeVideo.get(x.v) || []).concat(x));
+    const box = nahBox = el('div'), k = el('button', null, 'nahkopf'), text = el('span'), hinweis = el('p', treffer ? 'Hier passt nicht jedes Wort.' : 'Genau so steht es nirgends. Hier passt das meiste.', 'leise'), inhalt = el('div'); box.id = 'aehnlich'; k.type = 'button'; k.append(symbol('M6 9l6 6 6-6'), text);
+    const zeige = auf => {
+      k.setAttribute('aria-expanded', auf); text.textContent = auf ? 'Ähnliche Treffer' : l.length === 1 ? '1 ähnlichen Treffer anzeigen' : l.length + ' ähnliche Treffer anzeigen'; hinweis.hidden = inhalt.hidden = !auf;
+      if (auf && !inhalt.children.length) inhalt.append(...[...jeVideo].map(([v, m]) => baue(v, m[0].alle, m[0].alle.filter(x => m.some(y => y.k === x)), suche)()));
+    };
+    k.onclick = () => { nahWahl = { q: suche, auf: k.getAttribute('aria-expanded') !== 'true' }; zeige(nahWahl.auf); zeigeKlappen(); spielknoepfe(); };
+    box.append(k, hinweis, inhalt); zeige(nahWahl.q === suche ? nahWahl.auf : !treffer); return box;
   }
   // Klappe beschriften: ohne Auswahl nur der Name, sonst nur die Auswahl; Vorleseprogramme hören beides
   function beschrifte(id, name, wahl) {
@@ -320,11 +333,7 @@
     const sonst = [$('fehlt').checked && 'Titel fehlt', nurUnsicher() && 'Unsicher'].filter(Boolean); beschrifte('oText', 'Sonstige', sonst.length ? auswahl(sonst, 2) : '');
     let n = 0, treffer = 0; const enger = !!(ab || bis || an.length < da.length); const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
     const imZeitraum = v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis));
-    const bloecke = sichtbare().filter(v => v.id === gesucht || imZeitraum(v)).map(v => {
-      const alle = sicht(v), ganz = v.id === gesucht, trifft = k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k) && imZeitraum(v), l = ganz ? alle : alle.filter(trifft);
-      if (!ganz && !l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
-      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); treffer++;
-      return () => {
+    const baue = (v, alle, l, suche) => () => {
       const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise'));
       const pfeil = el('button', null, 'vpfeil'), unter = t.lastChild; pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum)); unter.dataset.auf = v.titel; unter.dataset.zu = l.length ? l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') : v.titel;
@@ -333,7 +342,8 @@
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
-        d.append(el('strong', k.titel || k.art || 'Ohne Bezeichnung'));
+        const kopf = el('strong', k.titel || k.art || 'Ohne Bezeichnung'); d.append(kopf);
+        if (suche && k.titel) kopf.replaceChildren(...K.abweichend(suche, k.titel).map(([t, ab]) => ab ? el('span', t, 'anders') : t));
         const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > start ? dauer(start, ende) : '', k.notiz].filter(Boolean).join(', ');
         if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu')); if (k.unsicher) d.append(el('span', 'unsicher', 'unsicher'));
         a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe');
@@ -355,10 +365,18 @@
       };
       b.append(kopfz, ul); return b;
       };
+    const worte = K.woerter($('q').value), aehnliche = [];
+    const bloecke = sichtbare().filter(v => v.id === gesucht || imZeitraum(v)).map(v => {
+      const alle = sicht(v), ganz = v.id === gesucht, trifft = k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k) && imZeitraum(v), l = ganz ? alle : alle.filter(trifft);
+      if (!ganz && worte.length > 1) for (const k of alle) if (!aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && !l.includes(k)) { const wert = K.aehnlich(worte, v, k); if (wert) aehnliche.push({ v, alle, k, wert }); }
+      if (!ganz && !l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
+      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); treffer++;
+      return baue(v, alle, l);
     }).filter(Boolean);
     rest = alleZu ? [] : bloecke.slice(zeigen); const zeilenAlle = (alleZu ? bloecke : bloecke.slice(0, zeigen)).map(baue => baue());
-    if (treffer) zeilenAlle.push(fuss); else if (zugang) zeilenAlle.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder ändere oben die Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
-    schluss = filtert || enger ? 'Keine weiteren Treffer' : 'Das ist der älteste Gottesdienst';
+    const nah = zugang ? aehnlicheTreffer(aehnliche, treffer, baue) : null;
+    if (treffer) zeilenAlle.push(fuss, ...(nah ? [nah] : [])); else if (nah) zeilenAlle.push(nah); else if (zugang) zeilenAlle.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder ändere oben die Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
+    schluss = nah ? 'Keine weiteren genauen Treffer' : filtert || enger ? 'Keine weiteren Treffer' : 'Das ist der älteste Gottesdienst';
     $('videos').replaceChildren(...zeilenAlle); zeigeKlappen(); zeigeEnde(); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
     if (!gefunden.length) gefunden = uebrige;
     $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').dataset.name = zahlLieder(gefunden.length) + ' abspielen'; Spieler.bereit(gefunden);
