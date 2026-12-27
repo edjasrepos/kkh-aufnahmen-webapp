@@ -312,8 +312,8 @@
   const tagePlus = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   const pushTag = (wahl, iso) => wahl === 'alle' || new Date(iso + 'T12:00:00Z').getUTCDay() !== 4 || !!feiertag(iso) || iso.slice(5) === '11-01' || feiertag(tagePlus(iso, -10)) === 'Pfingstmontag';
   const pushText = v => { const n = v.kapitel ? v.kapitel.length : 0; return { titel: 'Gottesdienst ist fertig', text: (feiertag(v.datum) || new Date(v.datum + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'UTC' })) + ', ' + v.datum.split('-').reverse().join('.') + (n ? ' · ' + n + (n === 1 ? ' Eintrag' : ' Kapitel') : ''), id: v.id }; };
-  // Nur von heute und gestern (ein Gottesdienst kann nach Mitternacht fertig werden); die Dauer steht erst nach dem Ende fest
-  const frisch = (v, jetzt) => v.datum === tagHier(jetzt) || v.datum === tagePlus(tagHier(jetzt), -1);
+  // Nur vom selben Tag; bis 6 Uhr zählt noch der Vortag, falls ein Gottesdienst erst nach Mitternacht fertig wird (Silvester). Die Dauer steht erst nach dem Ende fest
+  const frisch = (v, jetzt) => v.datum === tagHier(jetzt) || v.datum === tagHier(jetzt - 6 * 3600);
   const pushFertig = (d, jetzt) => d.videos.filter(v => v.dauer && v.kapitel.length && frisch(v, jetzt));
   // Noch nicht fertig: abends bei YouTube nachfragen. Dem Laptop bleiben 4 Stunden
   const pushOffen = (d, jetzt) => [...d.ohne, ...d.videos].filter(v => frisch(v, jetzt) && !(v.dauer && v.kapitel.length) && !(v.chat && v.seit && jetzt - v.seit < 4 * 3600));

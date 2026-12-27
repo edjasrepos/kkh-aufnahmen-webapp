@@ -23,8 +23,10 @@ test('Nur bekannte Push-Dienste', () => {
 test('Donnerstagsregel und Text', () => {
   for (const [d, ja] of [['2026-12-27', 1], ['2026-12-23', 1], ['2026-12-17', 0], ['2026-12-24', 1], ['2026-12-31', 1], ['2027-03-25', 1], ['2027-05-06', 1], ['2027-05-27', 1], ['2027-05-20', 0], ['2029-11-01', 1]]) { a.equal(K.pushTag('tage', d), !!ja, d); a.ok(K.pushTag('alle', d)); }
   a.deepEqual(K.pushText({ id: 'AAAAAAAAAAA', datum: '2027-03-26', kapitel: [1, 2] }), { titel: 'Gottesdienst ist fertig', text: 'Karfreitag, 26.03.2027 · 2 Kapitel', id: 'AAAAAAAAAAA' }); a.equal(K.pushText({ id: 'x', datum: '2026-12-23' }).text, 'Mittwoch, 23.12.2026');
-  const d = { ohne: [{ id: 'o', datum: heute }, { id: 'c', datum: heute, chat: true, seit: jetzt - 60 }], videos: [{ id: 'f', datum: heute, dauer: 9, kapitel: [1] }, { id: 'g', datum: vor(1), dauer: 9, kapitel: [1] }, { id: 'l', datum: heute, dauer: 0, kapitel: [1], chat: true, seit: jetzt - 5 * 3600 }, { id: 'alt', datum: vor(3), dauer: 9, kapitel: [1] }] };
-  a.deepEqual(K.pushFertig(d, jetzt).map(v => v.id), ['f', 'g']); a.deepEqual(K.pushOffen(d, jetzt).map(v => v.id), ['o', 'l']);
+  const d = { ohne: [{ id: 'o', datum: heute }, { id: 'c', datum: heute, chat: true, seit: jetzt - 60 }], videos: [{ id: 'f', datum: heute, dauer: 9, kapitel: [1] }, { id: 'l', datum: heute, dauer: 0, kapitel: [1], chat: true, seit: jetzt - 5 * 3600 }, { id: 'alt', datum: vor(3), dauer: 9, kapitel: [1] }] };
+  a.deepEqual(K.pushOffen(d, jetzt).map(v => v.id), ['o', 'l']);
+  const um = t => K.pushFertig({ videos: ['2026-12-30', '2026-12-31', '2027-01-01'].map(datum => ({ id: datum, datum, dauer: 9, kapitel: [1] })) }, Date.parse(t) / 1000).map(v => v.id); // Zeiten in deutscher Winterzeit
+  a.deepEqual(um('2026-12-31T21:07:00+01:00'), ['2026-12-31'], 'abends nur der Tag selbst'); a.deepEqual(um('2027-01-01T00:40:00+01:00'), ['2026-12-31', '2027-01-01'], 'kurz nach Mitternacht'); a.deepEqual(um('2027-01-01T10:00:00+01:00'), ['2027-01-01']);
 });
 async function haus() {
   const code = K.neuerCode(), f = new Map(), post = [], vapid = c.createECDH('prime256v1'); vapid.generateKeys(); let nr = 0, laeuft = 'none'; const lege = (n, t) => f.set(n, { t, sha: 's' + ++nr }), D = 'x/y/', G = 'edjasrepos/kkh-aufnahmen-geraete/', status = {};
