@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.95'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.96'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -471,26 +471,40 @@
     let dazu = 0;
     for (const c of $('mListen').querySelectorAll('input')) { const l = listen.find(x => x.id === c.value); if (c.checked) for (const s of merkt) { if (!drin(l, s)) { l.lieder.push({ ...s }); dazu++; } } else if (!merkt.alle) l.lieder = l.lieder.filter(x => x.v !== merkt[0].v || x.k !== merkt[0].k); }
     if (name) listen.push({ id: 'p' + Date.now().toString(36), name, lieder: merkt.map(s => ({ ...s })) }); if (name) dazu += merkt.length;
-    merkeListen(); $('dMerken').close(); if (merkt.alle) melde(dazu ? zahlLieder(dazu) + ' hinzugefügt.' : 'Alle Lieder waren schon in der Playlist.'); };
+    merkeListen(); $('dMerken').close(); if (!$('dListen').hidden) zeigeListen(); if (merkt.alle) melde(dazu ? zahlLieder(dazu) + ' hinzugefügt.' : 'Alle Lieder waren schon in der Playlist.'); };
   const aufloesen = s => { const v = daten.videos.find(x => x.id === s.v), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.k); return k ? stueck(v, k, alle) : null; };
-  const offene = new Set();
+  // Voreingestellte Playlists: stehen unter den eigenen, entstehen bei jedem Zeigen neu aus den Kategorien und enthalten Neues damit von selbst. Neueste Gottesdienste zuerst
+  const FESTE = [['Gruppenlieder', 'Gruppenlied'], ['Chorlieder', 'Chorlied'], ['Kinderchor', 'Kinderchor'], ['Orchester', 'Orchester'], ['Gedichte/Anspiele', 'Gedichte/Anspiele'], ['Predigten', 'Predigt']];
+  function festeListen() {
+    const je = new Map(FESTE.map(([name, kat]) => [kat, { id: 'fest ' + kat, name, fest: true, lieder: [], st: [] }]));
+    for (const v of daten.videos) { const alle = sicht(v); for (const k of alle) { const l = je.get(k.kat); if (l) { l.lieder.push({ v: v.id, k: k.id }); l.st.push(stueck(v, k, alle)); } } }
+    return [...je.values()].filter(l => l.lieder.length);
+  }
+  // Lange Playlists stückweise aufbauen: PL Zeilen, weitere beim Scrollen
+  const offene = new Set(), PL = 60, gezeigt = new Map(), mehrPl = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting && x.target.mehr) x.target.mehr(); }, { rootMargin: '0px 0px 800px' });
   function zeigeListen(auf) {
     if (auf) offene.add(auf);
     const neu = () => { merkeListen(); zeigeListen(); };
-    $('lInhalt').replaceChildren(...(listen.length ? listen.map(l => {
-      const d = el('section', null, 'pl'), st = l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'plkopf'), ol = el('ol'), n = el('button', null, 'plname'), anzahl = da.every(x => x.musik) ? zahlLieder(l.lieder.length) : l.lieder.length + (l.lieder.length === 1 ? ' Eintrag' : ' Einträge'); n.type = 'button';
-      n.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); };
-      r.append(n, ...starter(da.length, 'Abspielen: ' + l.name, () => da), punkte(l.name, anzahl, () => [
+    mehrPl.disconnect(); const beide = [...listen, ...festeListen()];
+    $('lInhalt').replaceChildren(...(beide.length ? beide.map(l => {
+      const d = el('section', null, 'pl'), st = l.st || l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'plkopf'), ol = el('ol'), n = el('button', null, 'plname'), anzahl = da.every(x => x.musik) ? zahlLieder(l.lieder.length) : l.lieder.length + (l.lieder.length === 1 ? ' Eintrag' : ' Einträge'); n.type = 'button';
+      n.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); if (!ol.hidden && !ol.children.length) fuelle(gezeigt.get(l.id) || PL); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); spielknoepfe(); };
+      r.append(n, ...starter(da.length, 'Abspielen: ' + l.name, () => da), punkte(l.name, anzahl, () => l.fest ? [['In eigene Playlist übernehmen', () => zeigeMerken(l.lieder, anzahl + ' hinzufügen', true)]] : [
         ['Umbenennen', () => { const x = prompt('Name der Playlist', l.name); if (x && x.trim()) { l.name = x.trim().slice(0, 60); neu(); } }],
         ['Playlist löschen', () => { if (confirm('Playlist „' + l.name + '“ löschen?')) { listen = listen.filter(y => y !== l); neu(); } }, 'gefahr']]));
-      l.lieder.forEach((s, i) => {
+      const zeile = (s, i) => {
         const li = el('li'), k = st[i], name = k ? k.titel : 'Nicht mehr vorhanden', t = el('button', null, 'lied'), kn = el('div', null, 'knoepfe'), schiebe = j => { l.lieder.splice(j, 0, ...l.lieder.splice(i, 1)); neu(); };
         t.append(el('strong', name), el('span', k ? k.info : '', 'leise')); t.type = 'button'; t.disabled = !k;
         if (k) { const p = spielknopf(k.video, k.kid, name, () => Spieler.spiele(da, da.indexOf(k), melde)); t.onclick = () => p.click(); kn.append(p); }
         kn.append(punkte(name, l.name, () => { const extern = el('a', 'In YouTube oder Brave öffnen'); if (k) setzeLink(extern, k.video, k.t);
+          if (l.fest) return [['Zu Playlist hinzufügen', () => zeigeMerken([{ ...s }], name)], [extern], ['Teilen', () => teileStueck(k)]];
           return [i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)], k && [extern], k && ['Teilen', () => teileStueck(k)], ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']]; }));
-        li.append(t, kn); ol.append(li);
-      });
+        li.append(t, kn); return li;
+      };
+      const fuelle = bis => {
+        const von = ol.querySelectorAll('li').length; mehrPl.unobserve(ol.lastChild || ol); ol.append(...l.lieder.slice(von, bis).map((s, j) => zeile(s, von + j))); gezeigt.set(l.id, bis);
+        if (bis < l.lieder.length) { const e = ol.lastChild; e.mehr = () => { e.mehr = null; fuelle(bis + PL); spielknoepfe(); }; mehrPl.observe(e); }
+      };
       zu(); d.append(r, ol); return d;
     }) : [el('p', 'Noch keine Playlist. Tippe bei einem Eintrag auf das Plus.')]));
     spielknoepfe();
@@ -563,10 +577,11 @@
     $('gTabelle').hidden = $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
     $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt');
   }
+  const zeigeHinweis = an => { $('lHinweis').hidden = !an; $('lInfo').setAttribute('aria-expanded', an); }; $('lInfo').onclick = () => zeigeHinweis($('lHinweis').hidden);
   function zeigeTab(id) {
     for (const x of ['liste', 'dListen', 'dEinst']) $(x).hidden = x !== id;
     document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    if (id === 'dListen') zeigeListen(listen.length === 1 ? listen[0].id : ''); if (id === 'dEinst') { zeigeEinst(); $('sMeldung').textContent = ''; document.querySelectorAll('#dEinst details').forEach(d => { d.open = false; }); } scrollTo(0, 0);
+    if (id === 'dListen') { gezeigt.clear(); zeigeListen(); } zeigeHinweis(false); if (id === 'dEinst') { zeigeEinst(); $('sMeldung').textContent = ''; document.querySelectorAll('#dEinst details').forEach(d => { d.open = false; }); } scrollTo(0, 0);
   }
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => zeigeTab(b.dataset.tab)); zeigeTab('liste');
   $('fEinst').onsubmit = e => { e.preventDefault(); mach('eSpeichern', 'eFehler', async () => {
