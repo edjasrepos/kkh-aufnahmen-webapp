@@ -1,7 +1,7 @@
 // Läuft bei GitHub im Daten-Repo: sucht bei neuen Livestreams nach Kapiteln. node pruefe.js schnell | taeglich
 // Die Ausgaben können öffentlich sein: nie Titel, Links, Video-IDs oder Schlüssel ausgeben.
 'use strict';
-const K = require('../kern.js');
+const K = require('../kern.js'), N = require('./nachricht.js');
 const { REPO, GITHUB_TOKEN, YT_KEY, ZUGANGSCODE, ZEITPLAN } = process.env, art = process.argv[2];
 const PAUSE = +process.env.PAUSE_MS || 600000, ENDE = Date.now() + 5.5 * 3600000;
 const API = 'https://api.github.com/repos/' + REPO + '/contents/daten.txt';
@@ -27,15 +27,16 @@ async function youtube(ids) {
   }
   return l;
 }
+let letzter = null; // Stand nach der letzten Runde, für die Benachrichtigungen
 // eine Runde; liefert die Zahl der Videos, die in der nächsten Runde fällig sind
 async function runde(faellig) {
   let gelesen = null, gefragt = [];
   for (let n = 0; n < 5; n++) {
-    const s = await stand(), vorher = JSON.stringify(s.d), ids = faellig(s.d, jetzt()); if (!ids.length) { console.log('Nichts zu prüfen.'); return 0; }
+    const s = await stand(), vorher = JSON.stringify(s.d), ids = faellig(s.d, jetzt()); letzter = s.d; if (!ids.length) { console.log('Nichts zu prüfen.'); return 0; }
     if (!gelesen || ids.some(i => !gefragt.includes(i))) { gelesen = await youtube(ids); gefragt = ids; }
     const kontrolle = s.d.videos.filter(v => ids.includes(v.id)), erg = K.wendeAn(s.d, gelesen.filter(x => ids.includes(x.id)), jetzt());
     if (art === 'taeglich') for (const v of kontrolle) { delete v.fund; delete v.seit; } // nur diese eine Kontrolle
-    const d = K.sauberDaten(s.d); console.log('Geprüft: ' + ids.length + ', Kapitel gefunden: ' + erg.gefunden + ', geändert: ' + erg.geaendert);
+    const d = letzter = K.sauberDaten(s.d); console.log('Geprüft: ' + ids.length + ', Kapitel gefunden: ' + erg.gefunden + ', geändert: ' + erg.geaendert);
     if (JSON.stringify(d) !== vorher) {
       const a = await hole('GitHub', API, { method: 'PUT', headers: kopf, body: JSON.stringify({ message: 'Aktualisiert', sha: s.sha, content: Buffer.from(await K.verschluessle(d, ZUGANGSCODE)).toString('base64') }) });
       if (a.status === 409 || a.status === 422) { await warte(Math.min(PAUSE, 1000 * (n + 1))); continue; } // die App hat gleichzeitig gespeichert
@@ -56,10 +57,10 @@ async function runde(faellig) {
     // GitHub kennt nur Weltzeit: zwei Termine, der zur Jahreszeit passende zählt (21 Uhr deutscher Zeit)
     const sommer = /\+0?2/.test(new Intl.DateTimeFormat('en', { timeZone: 'Europe/Berlin', timeZoneName: 'shortOffset' }).format(new Date(+process.env.JETZT_MS || Date.now())));
     const h = ZEITPLAN && ZEITPLAN.split(' ')[1]; if (h && h !== (sommer ? '19' : '20')) { console.log('Nicht der Termin dieser Jahreszeit.'); return; }
-    for (let n = 0; ; n++) try { await runde(K.taeglichFaellig); return; } catch (e) { if (e.endgueltig || n >= 2) throw e; console.log(e.eigen ? e.message : 'Unerwarteter Fehler.'); await warte(Math.min(PAUSE, 60000)); }
+    for (let n = 0; ; n++) try { await runde(K.taeglichFaellig); await N.meldeSicher(letzter, true); return; } catch (e) { if (e.endgueltig || n >= 2) throw e; console.log(e.eigen ? e.message : 'Unerwarteter Fehler.'); await warte(Math.min(PAUSE, 60000)); }
   }
   for (let pannen = 0; ;) {
-    let rest = 1; try { rest = await runde(K.schnellFaellig); pannen = 0; } catch (e) { if (e.endgueltig || ++pannen > 5) throw e; console.log(e.eigen ? e.message : 'Unerwarteter Fehler.'); }
+    let rest = 1; try { rest = await runde(K.schnellFaellig); pannen = 0; await N.meldeSicher(letzter); } catch (e) { if (e.endgueltig || ++pannen > 5) throw e; console.log(e.eigen ? e.message : 'Unerwarteter Fehler.'); }
     if (!rest || Date.now() + PAUSE > ENDE) return;
     await warte(PAUSE);
   }
