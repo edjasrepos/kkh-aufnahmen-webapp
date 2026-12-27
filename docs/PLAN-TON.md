@@ -59,6 +59,8 @@ Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher
 
 **Freigegeben wird nur, wenn** die Datei sich abspielen lässt, die Länge passt und der Versatz an einer Stelle vorn und einer hinten übereinstimmt.
 
+**Länge** heißt: verglichen mit der Länge genau dieses Gottesdienstes bei YouTube, nie mit einer üblichen Dauer. 45 Minuten sind genauso in Ordnung wie 2 Stunden. Einige Minuten Unterschied sind erlaubt, solange alle Kapitel im Ton enthalten sind. Entscheidend ist der Versatz vorn und hinten.
+
 ## Player
 
 - An der Stelle des YouTube-Bildes steht bei Ton das Kirchenlogo, in der App quadratisch.
