@@ -38,7 +38,7 @@ const Spieler = (() => {
     if (neu !== undefined) {
       if (zeit !== undefined && neu > zeit && neu - zeit < 5) l = true; // Zeit läuft weiter, also läuft das Lied
       zeit = neu; gemeldet = Date.now();
-      if (!dran && zeit >= s.t - 10 && (!s.ende || zeit < s.ende - 1)) { dran = true; pannen = 0; } // Nachzügler des vorigen Liedes ignorieren
+      if (!dran && zeit >= s.t - 10 && (!s.ende || zeit < s.ende - 1)) { dran = true; pannen = 0; tempoSeit = Date.now(); if (tempo !== 1) sendeTempo(); } // Nachzügler des vorigen Liedes ignorieren
       uhrzeit();
     }
     if (zustand !== undefined) { l = zustand === 1 || zustand === 3; spielt = zustand === 1; }
@@ -58,8 +58,14 @@ const Spieler = (() => {
   $('sBalken').oninput = () => { zieht = true; const x = +$('sBalken').value; text(x); balken(x); }; // beim Ziehen nur zeigen, erst beim Loslassen springen
   $('sBalken').onchange = () => { const x = +$('sBalken').value; zieht = false; geheZu(liste[nr].t + x); };
   // Bleiben Zeitangaben aus, obwohl das Lied spielt, zählt die eigene Uhr weiter
-  setInterval(() => { const s = liste[nr]; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && zeit + (Date.now() - gemeldet) / 1000 >= s.ende) weiter(); }, 500);
+  setInterval(() => { const s = liste[nr]; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && zeit + (Date.now() - gemeldet) / 1000 * tempo >= s.ende) weiter(); }, 500);
   let zeit;
+  // Geschwindigkeit: bleibt beim nächsten Lied, nach dem Neustart der App wieder 1. YouTube setzt sie bei jedem neuen Video zurück, deshalb wird sie neu gesetzt, sobald das Lied läuft.
+  // Meldet YouTube später etwas anderes (im Player selbst umgestellt oder live am aktuellen Punkt), gilt das.
+  let tempo = 1, tempoSeit = 0, tempoZuletzt = 0; const sendeTempo = () => { tempoZuletzt = Date.now(); befehl('setPlaybackRate', tempo); };
+  const zeigeTempo = () => document.querySelectorAll('.tempo').forEach(b => { const x = String(Math.round(tempo * 100) / 100).replace('.', ',') + 'x'; b.textContent = x; b.classList.toggle('an', tempo !== 1); b.setAttribute('aria-label', 'Geschwindigkeit: ' + x); });
+  function setzeTempo(x) { tempo = x; tempoSeit = Date.now(); sendeTempo(); zeigeTempo(); }
+  function pruefeTempo(x) { if (!dran || x === tempo) return; if (Date.now() - tempoSeit > 6000) { tempo = x; zeigeTempo(); } else if (Date.now() - tempoZuletzt > 800) sendeTempo(); }
   addEventListener('message', e => {
     if (!rahmen || e.origin !== YT || e.source !== rahmen.contentWindow) return;
     let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
@@ -70,7 +76,7 @@ const Spieler = (() => {
       if (++pannen < Math.min(3, liste.length)) weiter(); return; // bei mehreren Fehlern nicht endlos springen
     }
     if (d.event === 'onStateChange') return stand(typeof d.info === 'number' ? d.info : undefined);
-    if (d.info && typeof d.info === 'object') { if (dran && d.info.duration > 0) gesamt = d.info.duration; stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
+    if (d.info && typeof d.info === 'object') { if (dran && d.info.duration > 0) gesamt = d.info.duration; if (typeof d.info.playbackRate === 'number') pruefeTempo(d.info.playbackRate); stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
   });
   const umschalten = () => !rahmen && halt !== null ? starte(nr, halt) : !rahmen ? spiele(basis, basis.indexOf(liste[nr]), melde) : fertig ? starte(nr) : befehl(laeuft ? 'pauseVideo' : 'playVideo'); // nach dem Ende: Lied von vorn
   const aktuell = () => rahmen || halt !== null ? { video: liste[nr].video, kid: liste[nr].kid, laeuft, fertig, liste: basis } : null;
@@ -98,7 +104,7 @@ const Spieler = (() => {
   const gehe = n => { if (n < 0 || n >= liste.length) return; if (!rahmen && halt !== null) halt = liste[n].t; (rahmen ? starte : zeigeBereit)(n); };
   $('sVor').onclick = () => gehe(nr - 1); $('sNach').onclick = () => gehe(nr + 1);
   function springe(um) { // bleibt innerhalb des Liedes
-    geheZu(zeit + (spielt ? Math.min(3, (Date.now() - gemeldet) / 1000) : 0) + um);
+    geheZu(zeit + (spielt ? Math.min(3, (Date.now() - gemeldet) / 1000) * tempo : 0) + um);
   }
   function geheZu(ziel) {
     if (!rahmen || !dran) return; const s = liste[nr], e = s.ende || gesamt;
@@ -107,5 +113,5 @@ const Spieler = (() => {
   $('sMinus').onclick = () => springe(-10); $('sPlus').onclick = () => springe(10);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
   function erneuere(neu) { let anders = false; for (const s of new Set([...basis, ...liste])) { const n = neu(s); if (!n || JSON.stringify(n) === JSON.stringify(s)) continue; if (s === liste[nr]) { anders = true; if (dran && !s.ende && n.ende && zeit >= n.ende - 1) n.ende = 0; } /* live mitgehört, das Ende kam erst danach: nicht mitten drin abbrechen */ Object.assign(s, n); } if (anders) zeige(); }
-  return { erneuere, gezeigt: () => liste[nr], zustand, stelleHer, spiele, bereit, umschalten, aktuell, setzeZufall };
+  return { erneuere, gezeigt: () => liste[nr], zustand, stelleHer, spiele, bereit, umschalten, aktuell, setzeZufall, setzeTempo, tempo: () => tempo };
 })();

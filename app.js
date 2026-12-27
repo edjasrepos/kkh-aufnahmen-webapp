@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '2.02'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '2.03'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -282,6 +282,12 @@
     b.onclick = () => { const s = Spieler.gezeigt(); if (s) teileStueck(s); }; $('sSeite').append(b); }
   function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', spielknoepfe);
+  // Geschwindigkeit wählen, Stufen wie bei YouTube, 1x in der Mitte
+  for (const b of document.querySelectorAll('.tempo')) b.onclick = () => {
+    $('teListe').replaceChildren(...[2, 1.75, 1.5, 1.25, 1, 0.75, 0.5, 0.25].map(x => { const k = el('button', String(x).replace('.', ',') + 'x' + (x === 1 ? ' (normal)' : '')); k.type = 'button'; k.setAttribute('aria-pressed', x === Spieler.tempo()); k.onclick = () => { $('dTempo').close(); Spieler.setzeTempo(x); }; return k; }));
+    $('dTempo').showModal(); const an = $('teListe').querySelector('[aria-pressed=true]'); if (an) an.focus();
+  };
+  $('dTempo').onclick = e => { if (e.target === $('dTempo')) $('dTempo').close(); };
   $('dMenue').onclick = e => { if (e.target === $('dMenue')) $('dMenue').close(); }; // Tippen daneben schließt
   // Gruppen zum Aufklappen (Regeln: K.gruppen). Neu geordnet wird ein Gottesdienst nur, wenn sich seine Einträge geändert haben.
   const umgeschaltet = new Map(), geordnet = new Map(), MEHRERE = { [K.GESANG]: 'Lieder', 'Gedichte/Anspiele': 'Beiträge' };
