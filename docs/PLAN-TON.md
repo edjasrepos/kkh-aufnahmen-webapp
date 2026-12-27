@@ -27,7 +27,7 @@ Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 
 ### Zeitversatz
 
-Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher oder später beginnen. Der Laptop vergleicht den live gemessenen Pegelverlauf mit der Tondatei und speichert den Unterschied in der Liste der Tondateien. Die Kapitel selbst bleiben unverändert. Dafür muss der Pegelverlauf künftig gespeichert werden, heute bleibt er nur im Speicher der Seite.
+Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher oder später beginnen. Der Laptop schiebt den live gemessenen Pegelverlauf und den der Tondatei gegeneinander, bis sie am besten passen, und speichert den Unterschied in der Liste der Tondateien. Beispiel: OBS beginnt 12 Sekunden früher, dann liegt 9:30 im Video bei 9:42 im Ton. Das rechnet ein Programm, ohne Tokens. Ziel ist weniger als eine Sekunde Abweichung. Die Kapitel selbst bleiben unverändert. Dafür muss der Pegelverlauf künftig gespeichert werden, heute bleibt er nur im Speicher der Seite.
 
 **Freigegeben wird nur, wenn** die Datei sich abspielen lässt, die Länge passt und der Versatz an einer Stelle vorn und einer hinten übereinstimmt.
 
@@ -51,7 +51,7 @@ Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
 - Wird der Ton freigegeben, während jemand über YouTube hört, läuft der Eintrag dort zu Ende. Ab dem nächsten kommt der Ton.
 - „Video“ gilt, bis man zurückschaltet oder die App neu öffnet. Danach ist wieder Ton eingestellt.
 - Lässt sich eine Tondatei nicht laden, spielt die App YouTube und zeigt einen kurzen Hinweis.
-- Bei gesperrtem Bildschirm und gemischter Playlist hält die Wiedergabe an, wenn ein Eintrag noch keinen Ton hat. Zu entscheiden: überspringen oder anhalten. Vorschlag: überspringen und danach anzeigen.
+- **Einträge ohne Ton bei gesperrtem Bildschirm** werden übersprungen, damit die Playlist weiterläuft. Beim nächsten Öffnen zeigt die App: „2 Lieder übersprungen, weil sie noch keinen Ton haben“ mit dem Knopf „Jetzt abspielen“. Nichts startet von selbst. Der Knopf spielt sie über YouTube, danach geht die Playlist an der alten Stelle weiter. Bei eingeschaltetem Bildschirm wird nichts übersprungen.
 
 ## Cloudflare
 
