@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '1.98'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '1.99'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -309,7 +309,7 @@
     }
     const a = $('alleKlappen'), was = alleZu ? 'Alle Gottesdienste ausklappen' : 'Alle Gottesdienste einklappen'; a.classList.toggle('zu', alleZu); a.title = was; a.setAttribute('aria-label', was); a.disabled = !document.querySelector('#videos .video');
   }
-  $('alleKlappen').append(symbol('M7 4l5 5 5-5M7 20l5-5 5 5', 'iEin'), symbol('M7 9l5-5 5 5M7 15l5 5 5-5', 'iAus')); $('alleKlappen').onclick = () => { alleZu = !alleZu; anders.clear(); zeigen = SEITE; zeichne(); };
+  function klappZeichen() { return [symbol('M7 4l5 5 5-5M7 20l5-5 5 5', 'iEin'), symbol('M7 9l5-5 5 5M7 15l5 5 5-5', 'iAus')]; } $('alleKlappen').append(...klappZeichen()); $('alleKlappen').onclick = () => { alleZu = !alleZu; anders.clear(); zeigen = SEITE; zeichne(); };
   // Ende der Liste: lädt beim Scrollen von selbst nach und sagt immer, ob noch etwas kommt
   let rest = [], ladeUhr, nachSprung = () => {}; const fuss = el('div', null, 'leise'); fuss.id = 'ende';
   const waechter = new IntersectionObserver(l => {
@@ -482,13 +482,16 @@
   }
   // Lange Playlists stückweise aufbauen: PL Zeilen, weitere beim Scrollen
   const offene = new Set(), PL = 60, gezeigt = new Map(), mehrPl = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting && x.target.mehr) x.target.mehr(); }, { rootMargin: '0px 0px 800px' });
+  // Alle ein- oder ausklappen wie unter Aufnahmen; anfangs ist alles zu. Ist etwas offen, klappt der Knopf erst alles ein
+  let plIds = []; function zeigeAllePl() { const zu = !plIds.some(x => offene.has(x)), was = zu ? 'Alle Playlists ausklappen' : 'Alle Playlists einklappen', b = $('allePl'); b.classList.toggle('zu', zu); b.title = was; b.setAttribute('aria-label', was); b.disabled = !plIds.length; }
+  $('allePl').append(...klappZeichen()); $('allePl').onclick = () => { const auf = !plIds.some(x => offene.has(x)); offene.clear(); gezeigt.clear(); if (auf) for (const x of plIds) offene.add(x); zeigeListen(); };
   function zeigeListen(auf) {
     if (auf) offene.add(auf);
     const neu = () => { merkeListen(); zeigeListen(); };
-    mehrPl.disconnect(); const beide = [...listen, ...festeListen()];
+    mehrPl.disconnect(); const beide = [...listen, ...festeListen()]; plIds = beide.map(l => l.id);
     $('lInhalt').replaceChildren(...(beide.length ? beide.map(l => {
       const d = el('section', null, 'pl'), st = l.st || l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'plkopf'), ol = el('ol'), n = el('button', null, 'plname'), anzahl = da.every(x => x.musik) ? zahlLieder(l.lieder.length) : l.lieder.length + (l.lieder.length === 1 ? ' Eintrag' : ' Einträge'); n.type = 'button';
-      n.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); if (!ol.hidden && !ol.children.length) fuelle(gezeigt.get(l.id) || PL); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); spielknoepfe(); };
+      n.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); if (!ol.hidden && !ol.children.length) fuelle(gezeigt.get(l.id) || PL); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); zeigeAllePl(); spielknoepfe(); };
       r.append(n, ...starter(da.length, 'Abspielen: ' + l.name, () => da), punkte(l.name, anzahl, () => l.fest ? [['In eigene Playlist übernehmen', () => zeigeMerken(l.lieder, anzahl + ' hinzufügen', true)]] : [
         ['Umbenennen', () => { const x = prompt('Name der Playlist', l.name); if (x && x.trim()) { l.name = x.trim().slice(0, 60); neu(); } }],
         ['Playlist löschen', () => { if (confirm('Playlist „' + l.name + '“ löschen?')) { listen = listen.filter(y => y !== l); neu(); } }, 'gefahr']]));
@@ -507,7 +510,7 @@
       };
       zu(); d.append(r, ol); return d;
     }) : [el('p', 'Noch keine Playlist. Tippe bei einem Eintrag auf das Plus.')]));
-    spielknoepfe();
+    zeigeAllePl(); spielknoepfe();
   }
 
 
@@ -816,7 +819,7 @@
       hoch.classList.toggle('da', !ab && scrollY > 300 && platz > 60); runter.classList.toggle('da', ab && seite.scrollHeight - innerHeight - scrollY > 300 && platz > 60); bleib();
     }; addEventListener('scroll', pruefe, { passive: true });
     hoch.onpointerdown = runter.onpointerdown = bleib; hoch.onclick = () => scrollTo(0, 0); runter.onclick = () => scrollTo(0, document.documentElement.scrollHeight); }
-  for (const s of document.querySelectorAll('details.gruppe > summary, #finden > summary')) s.prepend(symbol('M6 9l6 6 6-6', 'gpfeil')); // überall derselbe Klapp-Pfeil vor dem Text
+  for (const s of document.querySelectorAll('details:not(.klapp) > summary')) s.prepend(symbol('M6 9l6 6 6-6', 'gpfeil')); // überall derselbe Klapp-Pfeil vor dem Text
   // x zum Leeren: Tastatur bleibt, wie sie war (offen oder zu)
   $('qLeer').onpointerdown = $('qLeer').onmousedown = e => e.preventDefault();
   $('qLeer').onclick = e => { $('q').value = ''; $('q').oninput(); if (!e.detail) $('q').focus(); };
