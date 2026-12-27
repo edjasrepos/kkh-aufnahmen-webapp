@@ -23,8 +23,10 @@ Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 
 - War ein Rechner aus, geht es beim nächsten Start weiter. Bis dahin spielt die App YouTube.
 - Fehlt der Ton am Abend noch oder passt etwas nicht, kommt eine Benachrichtigung über die App an die Verwaltung.
-- **Auslöser bei GitHub:** nach Zeitplan jeden Tag stündlich von etwa 11 bis 22 Uhr, damit auch Feiertage unter der Woche dabei sind. Dazu nach jeder eingetragenen Tabelle vom Laptop und von Hand per Knopf. Ist der Eingang leer, endet der Lauf sofort. Nie zwei Läufe zugleich.
-- Geplante Läufe können sich verspäten oder ausfallen, der nächste holt es nach. Ein sofortiger Auslöser durch Cloudflare ginge auch, bräuchte dort aber einen GitHub-Schlüssel und lohnt sich nicht.
+- **Auslöser bei GitHub:** die letzte Tabelle vom Laptop (mit `dauer`). Sie heißt: Übertragung zu Ende, Kapitel fertig. Ab dann sieht GitHub **alle 5 Minuten** in den Eingang, höchstens 90 Minuten lang, und hört auf, sobald der Ton freigegeben ist.
+- **Reserve:** täglich gegen 14, 18 und 21 Uhr sowie von Hand per Knopf. Das fängt ausgefallene Live-Einteilung, spätes Hochladen und den Altbestand auf. Geplante Läufe können sich verspäten.
+- Das Warten läuft getrennt vom Eintragen der Tabellen und hält es nie auf. Nie zwei Tonläufe zugleich.
+- **Die App stößt nichts an,** dafür bräuchte jedes Handy einen GitHub-Schlüssel. Sie sieht nur nach, ob neuer Ton freigegeben ist: beim Öffnen und, solange sie offen ist, nach dem Ende einer Übertragung alle 5 Minuten, höchstens 2 Stunden lang.
 - Der Laptop wird nur noch für die Live-Einteilung gebraucht. Er darf danach aus sein und braucht keinen Schlüssel für Cloudflare.
 - Das Original bleibt 4 Wochen auf dem Kirchenrechner. Ein Test ergab 275 MB je Gottesdienst.
 
