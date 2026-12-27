@@ -128,3 +128,5 @@ body.auto { overflow: hidden; }
 .anders { font-weight: 400; opacity: .7; text-decoration: underline dotted; text-underline-offset: 4px; }
 /* Rückmeldung nach dem Aktualisieren */
 #frisch { position: fixed; z-index: 3; left: 50%; bottom: calc(var(--unten, 0px) + 12px); transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: 20px; background: light-dark(#3a1a1f, #f7ecee); color: light-dark(#fff, #2b1418); font-size: 15px; white-space: nowrap; box-shadow: 0 3px 12px #0005; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; } #frisch.da { opacity: 1; visibility: visible; } .auto #frisch { display: none; }
+/* Playlists: Hinweis zur Sicherung hinter dem i */
+#lKopf { display: flex; align-items: center; } #lKopf h2 { margin: 0; } #lInfo { width: 44px; height: 44px; padding: 0; border: 0; color: var(--leise); } #lInfo span { width: 24px; height: 24px; border: 2px solid currentColor; border-radius: 50%; font: italic 700 15px/20px Georgia, serif; text-align: center; } #lHinweis[hidden] { display: none; }

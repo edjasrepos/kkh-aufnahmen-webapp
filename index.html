@@ -45,8 +45,8 @@
   <div id="videos"></div>
   <button type="button" id="ganzHoch" class="sprung" title="Ganz nach oben" aria-label="Ganz nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M12 20V9M7 13.500l5-5 5 5"/></svg></button><button type="button" id="ganzRunter" class="sprung" title="Ganz nach unten" aria-label="Ganz nach unten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14M12 4v11M7 10.500l5 5 5-5"/></svg></button>
 </main>
-<section id="dListen" class="tab" aria-labelledby="lTitel" hidden><h2 id="lTitel">Playlists</h2>
-  <div class="hinweis"><p>Deine Playlists liegen nur auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Die App sichert sie nicht von selbst, das musst du ab und zu selbst machen.</p><p class="gesichert"></p><div class="reihe"><button type="button" id="zuSichern">Zur Sicherung</button></div></div><div id="lInhalt"></div></section>
+<section id="dListen" class="tab" aria-labelledby="lTitel" hidden><div id="lKopf"><h2 id="lTitel">Playlists</h2><button type="button" id="lInfo" aria-label="Hinweis zur Sicherung" aria-expanded="false" aria-controls="lHinweis"><span>i</span></button></div>
+  <div class="hinweis" id="lHinweis" hidden><p>Deine eigenen Playlists liegen nur auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Die App sichert sie nicht von selbst, das musst du ab und zu selbst machen.</p><p class="gesichert"></p><div class="reihe"><button type="button" id="zuSichern">Zur Sicherung</button></div></div><div id="lInhalt"></div></section>
 <section id="dEinst" class="tab" aria-labelledby="eTitel" hidden><form id="fEinst">
   <h2 id="eTitel">Einstellungen</h2>
   <details class="gruppe" id="gInstall"><summary>App installieren</summary>
