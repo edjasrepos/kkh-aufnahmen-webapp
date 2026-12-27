@@ -285,6 +285,7 @@
   const wartetNoch = (v, jetzt) => !!v.seit && jetzt - v.seit < LANGE;
 
   // ---------- Feiertage ----------
+  // Nur evangelische und allgemeine, keine rein katholischen; dazu Muttertag (zweiter Sonntag im Mai, Pfingsten geht vor)
   const festtage = new Map(); // je Jahr: Datum -> Name
   function feiertag(iso) {
     if (!/^\d{4}-\d\d-\d\d$/.test(iso)) return ''; const j = +iso.slice(0, 4);
@@ -294,10 +295,10 @@
       const ostern = d(Math.floor(x / 31), x % 31 + 1), ab = (ms, tag) => ms + (tag - new Date(ms).getUTCDay() + 7) % 7 * T; // erster Wochentag ab einem Datum
       const advent = ab(d(11, 27), 0); // 1. Advent
       // Spätere Einträge gewinnen, wenn zwei auf denselben Tag fallen
-      for (const [ms, n] of [[d(1, 6), 'Heilige Drei Könige'], [d(5, 1), 'Tag der Arbeit'], [d(10, 3), 'Tag der Deutschen Einheit'], [d(10, 31), 'Reformationstag'], [d(11, 1), 'Allerheiligen'], [ab(d(10, 1), 0) - T, 'Erntedank'], [ab(d(10, 1), 0), 'Erntedank'], // in der Gemeinde auch am Samstag davor
+      for (const [ms, n] of [[d(1, 6), 'Epiphanias'], [ab(d(5, 8), 0), 'Muttertag'], [d(5, 1), 'Tag der Arbeit'], [d(10, 3), 'Tag der Deutschen Einheit'], [d(10, 31), 'Reformationstag'], [ab(d(10, 1), 0) - T, 'Erntedank'], [ab(d(10, 1), 0), 'Erntedank'], // in der Gemeinde auch am Samstag davor
        
         [advent - 11 * T, 'Buß- und Bettag'], [advent - 7 * T, 'Totensonntag'], ...[0, 1, 2, 3].map(i => [advent + i * 7 * T, (i + 1) + '. Advent']),
-        [ostern - 7 * T, 'Palmsonntag'], [ostern - 3 * T, 'Gründonnerstag'], [ostern - 2 * T, 'Karfreitag'], [ostern - T, 'Karsamstag'], [ostern, 'Ostersonntag'], [ostern + T, 'Ostermontag'], [ostern + 39 * T, 'Christi Himmelfahrt'], [ostern + 49 * T, 'Pfingstsonntag'], [ostern + 50 * T, 'Pfingstmontag'], [ostern + 60 * T, 'Fronleichnam'],
+        [ostern - 7 * T, 'Palmsonntag'], [ostern - 3 * T, 'Gründonnerstag'], [ostern - 2 * T, 'Karfreitag'], [ostern - T, 'Karsamstag'], [ostern, 'Ostersonntag'], [ostern + T, 'Ostermontag'], [ostern + 39 * T, 'Christi Himmelfahrt'], [ostern + 49 * T, 'Pfingstsonntag'], [ostern + 50 * T, 'Pfingstmontag'],
         [d(1, 1), 'Neujahr'], [d(12, 24), 'Heiligabend'], [d(12, 25), '1. Weihnachtstag'], [d(12, 26), '2. Weihnachtstag'], [d(12, 31), 'Silvester']]) setze(ms, n);
       festtage.set(j, f);
     }
