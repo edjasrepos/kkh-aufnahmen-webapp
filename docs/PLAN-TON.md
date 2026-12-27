@@ -1,0 +1,94 @@
+# Plan: Tondateien in der Web-App
+
+Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
+
+## Entschieden
+
+- **Ein Weg für alle:** die Web-App, auf Android und iPhone. Keine eigene App, auch nicht mit Tondateien.
+- **Ton hat Vorrang.** Gibt es eine geprüfte Tondatei, spielt die App sie. Sonst läuft YouTube wie heute.
+- **Video bleibt wählbar** und kommt immer von YouTube.
+- **Die Live-Einteilung läuft weiter.** Die Kapitel stehen schon während der Übertragung in der App, der Ton kommt später dazu.
+- **Bei Cloudflare liegt nur Ton,** dazu eine kleine Liste. Kein Video, auch nicht vorübergehend.
+- Neue Gottesdienste kommen aus der OBS-Aufnahme, der Altbestand aus Google Takeout.
+
+## Ablauf für neue Gottesdienste
+
+| Wann | Wo | Was |
+|---|---|---|
+| während der Übertragung | Laptop | teilt live in Kapitel ein wie bisher und merkt sich zusätzlich den Pegelverlauf |
+| während der Übertragung | Kirchenrechner | OBS nimmt automatisch auf |
+| danach | Kirchenrechner | zieht den Ton ohne Umwandlung aus der Aufnahme und lädt ihn in den Eingang bei Cloudflare |
+| danach | Laptop | ordnet den Ton dem Video zu, bestimmt den Zeitversatz, prüft und gibt frei |
+| nach der Freigabe | App | spielt Ton statt YouTube |
+
+- War ein Rechner aus, geht es beim nächsten Start weiter. Bis dahin spielt die App YouTube.
+- Fehlt der Ton am Abend noch, meldet das der Laptop.
+- Das Original bleibt 4 Wochen auf dem Kirchenrechner. Ein Test ergab 275 MB je Gottesdienst.
+
+### Zeitversatz
+
+Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher oder später beginnen. Der Laptop vergleicht den live gemessenen Pegelverlauf mit der Tondatei und speichert den Unterschied in der Liste der Tondateien. Die Kapitel selbst bleiben unverändert. Dafür muss der Pegelverlauf künftig gespeichert werden, heute bleibt er nur im Speicher der Seite.
+
+**Freigegeben wird nur, wenn** die Datei sich abspielen lässt, die Länge passt und der Versatz an einer Stelle vorn und einer hinten übereinstimmt.
+
+## Player
+
+- An der Stelle des YouTube-Bildes steht bei Ton das Kirchenlogo, in der App quadratisch.
+- Der Ton läuft bei gesperrtem Bildschirm weiter, mit Titel und Tasten auf dem Sperrbildschirm.
+- Alle anderen Knöpfe, Balken, Geschwindigkeit, Teilen und Kleinziehen bleiben.
+
+**Der Video-Knopf ersetzt den Tippschutz:**
+
+| Zustand | Bild | Knopf rechts unten |
+|---|---|---|
+| Ton | Logo | **Video:** wechselt an derselben Stelle zu YouTube |
+| Video, Ton vorhanden | YouTube | **Ton:** wechselt an derselben Stelle zurück |
+| noch kein Ton, auch live | YouTube | Tippschutz wie heute |
+
+Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
+
+**Umschalten**
+- Wird der Ton freigegeben, während jemand über YouTube hört, läuft der Eintrag dort zu Ende. Ab dem nächsten kommt der Ton.
+- „Video“ gilt, bis man zurückschaltet oder die App neu öffnet. Danach ist wieder Ton eingestellt.
+- Lässt sich eine Tondatei nicht laden, spielt die App YouTube und zeigt einen kurzen Hinweis.
+- Bei gesperrtem Bildschirm und gemischter Playlist hält die Wiedergabe an, wenn ein Eintrag noch keinen Ton hat. Zu entscheiden: überspringen oder anhalten. Vorschlag: überspringen und danach anzeigen.
+
+## Cloudflare
+
+- **Eingang:** Nur darauf hat der Kirchenrechner Zugriff. Nach der Freigabe wird die Datei dort gelöscht.
+- **Aufnahmen:** nicht öffentlich. Die App weist sich mit einem aus dem Zugangscode abgeleiteten Nachweis aus und bekommt einen Link, der nach einigen Stunden abläuft. Der Zugangscode selbst geht nie an Cloudflare.
+- **Liste:** je Tondatei Kennung, Länge und Versatz. Die verschlüsselten Kapiteldaten brauchen keine Änderung.
+- **Größe:** etwa 90 bis 150 MB je Gottesdienst, je nach Bitrate. 10 GB sind frei, danach 0,015 $ je GB und Monat, also Cent-Beträge.
+
+## Altbestand
+
+1. Takeout mit dem Konto des Kanals bestellen, nur Videos, als ZIP auf eine externe Festplatte.
+2. Der Laptop ordnet die Dateien über Titel, Datum und Länge zu, Unklares wird vorgelegt.
+3. Ton herausziehen, prüfen, hochladen. Der Versatz ist meist 0, wird aber geprüft, falls ein Video nachträglich gekürzt wurde.
+4. Fehlende Videos, etwa nicht gelistete, einzeln über YouTube Studio holen.
+
+## Stufen
+
+| Stufe | Inhalt | Weiter, wenn |
+|---|---|---|
+| 1 | Probe: wenige Tondateien, einfache Testseite, Android, iPhone und Bluetooth im Auto | eine Stunde gesperrt läuft, der nächste Eintrag von selbst startet und es nach Anruf und Pause weitergeht |
+| 2 | Cloudflare und Player in der Web-App | alle bisherigen Tests und neue für das Umschalten bestehen |
+| 3 | OBS und Kirchenrechner: Probe unter der Woche, ein Sonntag nur Aufnahme, ein Sonntag mit Hochladen | Ton und Versatz zweimal stimmen |
+| 4 | Altbestand | |
+
+## Getrennt davon: Kapitel aus der Datei
+
+Der Blindtest (Ton und Folien aus der Datei gegen die vorhandenen Kapitel) ist für diesen Plan nicht nötig. Er klärt, ob die Einteilung aus der Datei die Live-Einteilung später ersetzen oder nachbessern kann. Nur dann müsste das Video vorübergehend über Cloudflare zum Laptop.
+
+## Noch zu klären
+
+1. Kirchenrechner: Einverständnis des Verantwortlichen, Windows, freier Platz, Tonbitrate in OBS. Ist „Automatisch aufnehmen, wenn gestreamt wird“ eingeschaltet?
+2. Wer schaltet den Kirchenrechner aus, und bleibt er nach dem Stream etwa 10 Minuten an?
+3. iPhone zum Testen.
+4. Cloudflare-Konto: Auf wen läuft es?
+
+## Risiken
+
+- Auf dem iPhone kann die Wiedergabe nach längerer Pause enden, dann muss man die App kurz öffnen.
+- Android Auto und CarPlay bekommen keine eigene Oberfläche. Ton über Bluetooth geht.
+- Ohne Laptop wird kein neuer Ton freigegeben.
