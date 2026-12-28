@@ -1,6 +1,6 @@
 # Plan: Tondateien in der Web-App
 
-Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
+Stand: 28.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 
 > ## ⚠️ Warnung: Nur Ton, ganz ohne YouTube, geht mit diesem Plan nicht
 >
@@ -21,6 +21,7 @@ Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 - **Ein Weg für alle:** die Web-App, auf Android und iPhone. Keine eigene App, auch nicht mit Tondateien.
 - **Ton hat Vorrang.** Gibt es eine geprüfte Tondatei, spielt die App sie. Sonst läuft YouTube wie heute.
 - **Video bleibt wählbar** und kommt immer von YouTube.
+- **In den Einstellungen wählbar:** Gemischt, nur Audio oder nur YouTube.
 - **Die Live-Einteilung läuft weiter.** Die Kapitel stehen schon während der Übertragung in der App, der Ton kommt später dazu.
 - **Bei Cloudflare liegt nur Ton,** dazu eine kleine Liste. Kein Video, auch nicht vorübergehend.
 - Neue Gottesdienste kommen aus der OBS-Aufnahme, der Altbestand aus Google Takeout.
@@ -99,6 +100,32 @@ Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
 - „Video“ gilt, bis man zurückschaltet oder die App neu öffnet. Danach ist wieder Ton eingestellt.
 - Lässt sich eine Tondatei nicht laden, spielt die App YouTube und zeigt einen kurzen Hinweis.
 - **Einträge ohne Ton bei gesperrtem Bildschirm** werden übersprungen, damit die Playlist weiterläuft. Beim nächsten Öffnen zeigt die App: „2 Lieder übersprungen, weil sie noch keinen Ton haben“ mit dem Knopf „Jetzt abspielen“. Nichts startet von selbst. Der Knopf spielt sie über YouTube, danach geht die Playlist an der alten Stelle weiter. Bei eingeschaltetem Bildschirm wird nichts übersprungen.
+
+## Einstellung: Wiedergabe
+
+In den Einstellungen wählt jeder für sein Gerät. Voreinstellung ist **Gemischt**.
+
+| | Gemischt | Nur Audio | Nur YouTube |
+|---|---|---|---|
+| Wiedergabe | Ton zuerst, sonst YouTube | nur Tondateien | nur YouTube wie heute |
+| Live-Gottesdienst | ja | **nein** | ja |
+| Neuer Gottesdienst erscheint | sofort, auch während der Übertragung | **erst nach dem Ende, wenn der Ton freigegeben ist** | sofort |
+| Gottesdienste ohne Ton | über YouTube | ausgeblendet | sichtbar |
+| Gesperrter Bildschirm | bei Ton | immer | nein |
+| Knopf rechts unten | Video oder Ton, ohne Ton Tippschutz | Tippschutz, kein Video-Knopf | Tippschutz |
+| Lied teilen | Datei, ohne Ton YouTube-Link | Datei | YouTube-Link |
+| Predigt teilen | YouTube-Link | YouTube-Link | YouTube-Link |
+
+**Bei „Nur Audio“**
+- Es wird nichts von YouTube geladen, auch nicht bei einem Fehler. Lässt sich eine Tondatei nicht laden, zeigt die App das an.
+- Unter der Liste steht, wie viele Gottesdienste noch ohne Ton ausgeblendet sind. Das betrifft anfangs den Altbestand.
+- Playlists bleiben vollständig. Einträge ohne Ton sind grau und werden übersprungen, nie gelöscht.
+- Die Benachrichtigung über einen neuen Gottesdienst kommt erst, wenn der Ton da ist. Dafür wird die Einstellung beim Gerät mit gespeichert.
+- In der Einstellung steht ein kurzer Hinweis: „Kein Live-Gottesdienst. Neue Gottesdienste erscheinen erst, wenn der Ton fertig ist.“
+
+Umschalten wirkt sofort auf die Liste. Was gerade läuft, spielt zu Ende.
+
+Die Einstellung ändert nur die Anzeige und die Wiedergabe. Ein Betrieb ganz ohne YouTube wird damit **nicht** möglich, siehe Warnung am Anfang.
 
 ## Angaben bleiben auch ohne YouTube
 
@@ -179,7 +206,7 @@ Wird der Zugangscode geändert, muss der Nachweis bei Cloudflare mit geändert w
 |---|---|---|
 | 0 | Ordner-Skript am eigenen Windows-Rechner mit einem Video aus Takeout oder YouTube Studio: erst ohne, dann mit Cloudflare | der Ton vollständig im Eingang liegt und gut klingt |
 | 1 | Probe: wenige Tondateien, einfache Testseite, Android, iPhone und Bluetooth im Auto | eine Stunde gesperrt läuft, der nächste Eintrag von selbst startet und es nach Anruf und Pause weitergeht |
-| 2 | Cloudflare und Player in der Web-App | alle bisherigen Tests und neue für das Umschalten bestehen |
+| 2 | Cloudflare, Player und Einstellung „Wiedergabe“ in der Web-App | alle bisherigen Tests und neue für das Umschalten bestehen |
 | 2b | Lieder als Audiodatei teilen und herunterladen | die Datei auf Android und iPhone in WhatsApp ankommt und dort abspielt |
 | 3 | Dasselbe Skript auf dem Kirchenrechner: Probe unter der Woche, ein Sonntag nur Aufnahme, ein Sonntag mit Hochladen | Ton und Versatz zweimal stimmen |
 | 4 | Altbestand | |
