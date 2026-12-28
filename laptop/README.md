@@ -8,6 +8,7 @@ Ein YouTube-Link im angepinnten Laptop-Chat genügt. Der Skill `kkh-kapitel` öf
 - `youtube.js`: macht aus der fertigen Tabelle den Kapiteltext für die YouTube-Beschreibung.
 - `youtube-kurz.js`: derselbe Text kurz, mit den eingeklappten Gruppen der App (`K.gruppen`), nach Vortragsliedern mit der Endzeit als leerem Kapitel.
 - `berichtige.js`: einzelne Einträge in der App ansehen oder ändern, gleicher Weg wie `senden.js`.
+- `gesamt.js`: holt den ganzen Stand aus der App und schreibt ihn lesbar ins private Repo `kkh-aufnahmen` (`gesamt/gottesdienste.json` und `gesamt/eintraege.csv`).
 - `alt-sichern.js`: einmalige Reserve der früheren Seitenfunktionen.
 
 Hier stehen nie Videolinks, Titel von Videos oder Tabellen.

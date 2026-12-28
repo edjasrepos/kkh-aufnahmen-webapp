@@ -34,7 +34,7 @@ test('Tabelle wird eingetragen, weggeräumt und lässt sich zurücknehmen; gleic
     // offene Gottesdienste verschlossen zurückgeben, auch zusammen mit einer Tabelle
     const mein = K.neuerCode(), frage = async x => { h.lege('tabellen/eingang.txt', U.verschliesse({ ...x, offenAn: U.adresse(mein) }, an)); const r = await h.lauf(); a.equal(r.ende, 0, r.aus); return [r.aus.trim(), U.oeffne(h.f.get('tabellen/offen.txt').t, mein)]; };
     const stand = h.f.get('daten.txt').t; a.deepEqual(await frage({}), ['Offene Gottesdienste: 2.', d.ohne.map(v => [v.id, v.datum])]); a.equal(h.f.get('daten.txt').t, stand); a.deepEqual((await frage(tab()))[1], [['BBBBBBBBBBB', '2026-12-13']]);
-    a.deepEqual(await frage({ mitKapiteln: true }), ['Gottesdienste mit Kapiteln: 1.', [['AAAAAAAAAAA', '2026-12-20', 1, 1]]]); { const [aus, [v]] = await frage({ zeige: ['AAAAAAAAAAA'] }); a.equal(aus, 'Nachgesehen: 1.'); a.equal(v[2][0].titel, 'GEHEIM'); }
+    a.deepEqual(await frage({ mitKapiteln: true }), ['Gottesdienste mit Kapiteln: 1.', [['AAAAAAAAAAA', '2026-12-20', 1, 1]]]); { const [aus, [v]] = await frage({ zeige: ['AAAAAAAAAAA'] }); a.equal(aus, 'Nachgesehen: 1.'); a.equal(v[2][0].titel, 'GEHEIM'); } { const vorher = h.f.get('daten.txt').sha, [aus, x] = await frage({ alles: true }); a.equal(aus, 'Ganzer Stand: 1.'); a.equal(x.videos[0].id, 'AAAAAAAAAAA'); a.equal(x.videos[0].kapitel[0].titel, 'GEHEIM'); a.ok(Array.isArray(x.ohne)); a.equal(h.f.get('daten.txt').sha, vorher, 'nur gelesen'); }
   } finally { h.zu(); }
 });
 test('GitHub antwortet kurz mit Fehler 500: neu versuchen, auch wenn es doch schon gespeichert war', async () => {

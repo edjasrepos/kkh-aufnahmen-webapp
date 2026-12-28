@@ -64,7 +64,8 @@ Nach jedem Kapitel eine Zeile in `ID.md`: bis wohin geprüft, was noch offen ist
 2. Lücken über 60 Sekunden ohne Eintrag nachhören. Jedes Lied, Gebet, Gedicht und jede Lesung drin?
 3. `dauer` in Sekunden eintragen, mit `--nachsehen` senden und die Antwort mit der eigenen Tabelle vergleichen.
 4. `node C:/dev/ai/KKH-Live/kkh-aufnahmen-webapp/laptop/youtube-kurz.js C:/dev/ai/KKH-Live/stand/ID.json` macht daraus den kurzen Kapiteltext für die YouTube-Beschreibung (Gruppen eingeklappt wie in der App, nach Vortragsliedern die Endzeit als Zeile ohne Text) und legt ihn als `stand\ID-youtube.txt` ab. Bei YouTube selbst nichts eintragen.
-5. Eigene Tabs schließen. Kurz melden: Zahl der Einträge, was nicht geklappt hat. Dann den YouTube-Text **vollständig und unverändert in einem Codeblock** ausgeben, damit er am Handy kopiert werden kann, und darunter die Hinweise des Programms (unsicher, Titel fehlt, ausgelassen).
+5. `node C:/dev/ai/KKH-Live/kkh-aufnahmen-webapp/laptop/gesamt.js` holt den ganzen Stand aus der App und schreibt ihn in die Gesamtdatei im privaten Archiv (`C:\dev\ai\KKH-Live\kkh-aufnahmen\gesamt`). Nur „GESAMTDATEI“ heißt geschafft; sonst einmal wiederholen und den Grund melden. Die Datei nie von Hand ergänzen, außer `audio`.
+6. Eigene Tabs schließen. Kurz melden: Zahl der Einträge, was nicht geklappt hat. Dann den YouTube-Text **vollständig und unverändert in einem Codeblock** ausgeben, damit er am Handy kopiert werden kann, und darunter die Hinweise des Programms (unsicher, Titel fehlt, ausgelassen).
 
 ## 5. Tabelle senden
 `stand\ID.json`, immer der **ganze** bisherige Gottesdienst in zeitlicher Reihenfolge:
