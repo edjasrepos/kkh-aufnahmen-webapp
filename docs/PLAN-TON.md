@@ -188,6 +188,9 @@ Wird der Zugangscode geändert, muss der Nachweis bei Cloudflare mit geändert w
 
 ## Cloudflare
 
+- **Einrichtung:** Konto der Gemeinde, zwei Buckets `kkh-eingang` und `kkh-aufnahmen`, beide mit Gerichtsbarkeit EU (später nicht änderbar, Adresse endet auf `.eu.r2.cloudflarestorage.com`), kein öffentlicher Zugriff.
+- **Schlüssel:** je Gerät ein eigener, jeweils „Object Read & Write“: Kirchenrechner und eigener Rechner nur für `kkh-eingang`, GitHub für beide Buckets. So lässt sich einer sperren, ohne die anderen zu ändern.
+- **Secrets im Daten-Repo:** `R2_KONTO`, `R2_SCHLUESSEL_ID`, `R2_SCHLUESSEL`.
 - **Eingang:** Nur darauf hat der Kirchenrechner Zugriff. Nach der Freigabe wird die Datei dort gelöscht.
 - **Aufnahmen:** nicht öffentlich. Die App weist sich mit einem aus dem Zugangscode abgeleiteten Nachweis aus und bekommt einen Link, der nach einigen Stunden abläuft. Der Zugangscode selbst geht nie an Cloudflare.
 - **GitHub:** verarbeitet die Tondatei nur während des Laufs und speichert sie nicht. Das Daten-Repo ist öffentlich lesbar: In Protokollen und Commit-Texten stehen nie Kennungen, Titel, Links oder Zeiten.
