@@ -1,6 +1,6 @@
 # Plan: Tondateien in der Web-App
 
-Stand: 28.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
+Stand: 28.12.2026. Umgesetzt ist bisher nur das Ordner-Skript für Stufe 0 (`ton/`), noch nicht auf einem Windows-Rechner erprobt. An der App ist nichts geändert.
 
 > ## ⚠️ Warnung: Nur Ton, ganz ohne YouTube, geht mit diesem Plan nicht
 >
