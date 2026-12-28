@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '2.05'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '2.06'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -246,7 +246,7 @@
     }; }
   let gesucht = ''; // dieser Gottesdienst steht vollständig in der Liste, auch wenn Suche oder Filter ihn sonst ausblenden
   function zeigeGottesdienst(s) {
-    gesucht = s.video; if (istZu(s.video)) klappe().einzeln.set(s.video, false); const i = sichtbare().findIndex(v => v.id === s.video); zeigen = Math.max(zeigen, Math.ceil((i + 1) / SEITE) * SEITE);
+    gesucht = s.video; klappe().einzeln.set(s.video, false); const i = sichtbare().findIndex(v => v.id === s.video); zeigen = Math.max(zeigen, Math.ceil((i + 1) / SEITE) * SEITE);
     zeigeTab('liste'); zeichne(); const p = [...document.querySelectorAll('#videos .kapitel > .knoepfe > .spielknopf')], b = document.querySelector('[data-gottesdienst="' + s.video + '"]'); if (!b) return;
     let li = (p.find(x => x.dataset.video === s.video && x.dataset.kid === s.kid) || {}).parentElement; li = li && li.parentElement;
     if (li && li.hidden) { let g = li; while (g && !g.classList.contains('gruppenzeile')) g = g.previousElementSibling; if (g) g.querySelector('.eintrag').click(); }
@@ -309,11 +309,11 @@
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
     kn.append(p); li.append(a, kn); return li;
   }
-  // Gottesdienste ein- und ausklappen: anfangs alle zu, nur der neueste oder der laufende ist offen. Beim Suchen sind die Treffer offen, dafür gibt es einen eigenen Zustand.
+  // Gottesdienste ein- und ausklappen: anfangs alle zu, nur der neueste oder der laufende ist offen. Beim Suchen sind die Treffer offen, mit Filter nur bis WENIGE Einträge. Suche und Filter haben je einen eigenen Zustand.
   // alle: mit dem Knopf gewählt (true = zu), null = Voreinstellung; einzeln: von Hand umgeschaltete
-  let aktuelle = [], suchKlappe; const listenKlappe = { alle: null, einzeln: new Map() }, neueSuche = () => { suchKlappe = { alle: null, einzeln: new Map() }; }; neueSuche();
-  const sucht = () => !!($('q').value.trim() || $('fehlt').checked || (!$('lUnsicher').hidden && $('unsicher').checked)), klappe = () => sucht() ? suchKlappe : listenKlappe;
-  const alleZu = () => klappe().alle ?? !sucht(), istZu = id => { const k = klappe(); return k.einzeln.has(id) ? k.einzeln.get(id) : alleZu() && !(k.alle === null && aktuelle.includes(id)); };
+  const WENIGE = 30, frisch = () => ({ alle: null, einzeln: new Map() }); let aktuelle = [], gefiltert = false, wenige = false, suchKlappe = frisch(), filterKlappe = frisch(); const listenKlappe = frisch(), neueSuche = () => { suchKlappe = frisch(); }, neuerFilter = () => { filterKlappe = frisch(); };
+  const sucht = () => !!($('q').value.trim() || $('fehlt').checked || (!$('lUnsicher').hidden && $('unsicher').checked)), klappe = () => sucht() ? suchKlappe : gefiltert ? filterKlappe : listenKlappe;
+  const alleZu = () => klappe().alle ?? !(sucht() || (gefiltert && wenige)), istZu = id => { const k = klappe(); return k.einzeln.has(id) ? k.einzeln.get(id) : alleZu() && !(k.alle === null && aktuelle.includes(id)); };
   function zeigeKlappen() {
     for (const b of document.querySelectorAll('#videos .video')) {
       const zu = istZu(b.dataset.gottesdienst), k = b.querySelector('.vpfeil'), u = b.querySelector('.vkopf p'); if (!zu && b.fuelle) { b.fuelle(); b.fuelle = null; } b.classList.toggle('zu', zu); b.querySelector('ul').hidden = zu; k.setAttribute('aria-expanded', !zu); u.textContent = zu ? u.dataset.zu : u.dataset.auf;
@@ -397,15 +397,15 @@
       };
       b.append(kopfz, ul); return b;
       };
-    const worte = K.woerter($('q').value), aehnliche = [];
+    const worte = K.woerter($('q').value), aehnliche = [], gezeigte = [];
     const bloecke = sichtbare().filter(v => v.id === gesucht || imZeitraum(v)).map(v => {
       const alle = sicht(v), ganz = v.id === gesucht, trifft = k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k) && imZeitraum(v), l = ganz ? alle : alle.filter(trifft);
       if (!ganz && worte.length > 1) for (const k of alle) if (!aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && !l.includes(k)) { const wert = K.aehnlich(worte, v, k); if (wert) aehnliche.push({ v, alle, k, wert }); }
       if (!ganz && !l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
-      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); treffer++;
+      n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); treffer++; gezeigte.push(v);
       return baue(v, alle, l);
     }).filter(Boolean);
-    { const l = sichtbare(), live = l.filter(istLive); aktuelle = (live.length ? live : l.slice(0, 1)).map(v => v.id); }
+    { const live = gezeigte.filter(istLive); aktuelle = (live.length ? live : gezeigte.slice(0, 1)).map(v => v.id); gefiltert = enger; wenige = n <= WENIGE; }
     rest = alleZu() ? [] : bloecke.slice(zeigen); const zeilenAlle = (alleZu() ? bloecke : bloecke.slice(0, zeigen)).map(baue => baue());
     const nah = zugang ? aehnlicheTreffer(aehnliche, treffer, baue) : null;
     if (treffer) zeilenAlle.push(fuss, ...(nah ? [nah] : [])); else if (nah) zeilenAlle.push(nah); else if (zugang) zeilenAlle.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder ändere oben die Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
@@ -764,7 +764,7 @@
     if (g) gewuenscht = g[1]; // aus einer Benachrichtigung
     if (o) waehle(o[1], +o[2], 'Brave wurde nicht gefunden.');
   }
-  const setzeAus = l => { aus = l; schreib('filter', JSON.stringify(aus)); schreib('filterOhne', '1'); gesucht = ''; zeigen = SEITE; zeichne(); };
+  const setzeAus = l => { aus = l; neuerFilter(); schreib('filter', JSON.stringify(aus)); schreib('filterOhne', '1'); gesucht = ''; zeigen = SEITE; zeichne(); };
   $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...INHALTE]); $('fLieder').onclick = () => setzeAus(INHALTE.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
   document.addEventListener('click', e => { for (const d of document.querySelectorAll('.klapp[open]')) if (!d.contains(e.target)) d.open = false; });
   // Griff am Player: runterziehen verkleinert auf eine Zeile, hochziehen vergrößert, Tippen wechselt. Das Video bleibt sichtbar, YouTube verlangt das.
@@ -828,7 +828,7 @@
   $('qLeer').onpointerdown = $('qLeer').onmousedown = e => e.preventDefault();
   $('qLeer').onclick = e => { $('q').value = ''; $('q').oninput(); if (!e.detail) $('q').focus(); };
   // eine Auswahl oder ein Datum anfassen wählt die passende Zeile gleich mit
-  $('zeit').addEventListener('change', e => { const art = e.target.dataset.art; if (art) document.querySelector('[name=zArt][value=' + art + ']').checked = true; gesucht = ''; zeigen = SEITE; zeichne(); });
+  $('zeit').addEventListener('change', e => { const art = e.target.dataset.art; if (art) document.querySelector('[name=zArt][value=' + art + ']').checked = true; neuerFilter(); gesucht = ''; zeigen = SEITE; zeichne(); });
   // Zurück in der App, auch aus dem Arbeitsspeicher, oder wieder im Netz: sofort nachsehen. Ist gerade etwas geöffnet, holt frische() es danach nach
   const zurueck = () => { if (document.hidden) return; if (beschaeftigt || document.querySelector('dialog[open]')) gesehen = 0; else lade(true); };
   document.addEventListener('visibilitychange', zurueck); addEventListener('pageshow', e => { if (e.persisted) zurueck(); }); addEventListener('online', zurueck);

@@ -223,6 +223,14 @@ const bilder = process.env.BILDER;
     await e.fill('#q', 'Lied 300'); a.equal((await auf()).length, 4, 'Treffer offen'); await e.click('#qLeer'); a.deepEqual(await auf(), ['ALTALTALT03']);
     await e.locator('.vpfeil').nth(2).click(); a.deepEqual(await auf(), ['ALTALTALT03', 'ALTALTALT01'], 'von Hand dazu'); await e.locator('.vpfeil').nth(2).click();
     await e.click('#alleKlappen'); a.equal((await auf()).length, 4); await e.click('#alleKlappen'); a.deepEqual(await auf(), [], 'alle zu'); await e.reload(); await e.waitForSelector('.kapitel'); a.deepEqual(await auf(), ['ALTALTALT03'], 'nach dem Neustart wieder Voreinstellung');
+    // Filter: wenige Treffer alle offen, viele nur der neueste Treffer
+    const viele = Array.from({ length: 40 }, (_, i) => ({ id: 'VIELEVIEL' + String(i).padStart(2, '0'), titel: 'Viele ' + i, datum: vor(50 + i), dauer: 5000, kapitel: [kap(10), ...(i % 10 === 3 ? [{ id: 'o', t: 200, art: 'Orchester', titel: 'Stück ' + i, kat: 'Orchester', notiz: '' }] : [])] }));
+    await lege([...alt, ...viele]); await neu(); await e.waitForFunction(() => document.querySelectorAll('.video').length === 44); a.deepEqual(await auf(), ['ALTALTALT03']);
+    const nur = async x => { await e.click('#fText'); await e.click('#fNichts'); if (x) await e.click('#kats >> text=' + x); else await e.click('#fAlle'); await e.click('h1'); };
+    await nur('Orchester'); a.equal(await e.locator('.video').count(), 4); a.equal((await auf()).length, 4, 'wenige: alle offen'); a.match(await e.getAttribute('#alleKlappen', 'aria-label'), /einklappen/); if (bilder) await e.screenshot({ path: bilder + '/filterwenige.png' });
+    await e.click('#alleKlappen'); a.equal((await auf()).length, 0); await nur('Chorlied'); a.deepEqual(await auf(), ['ALTALTALT03'], 'viele: nur der neueste'); if (bilder) await e.screenshot({ path: bilder + '/filterviele.png' });
+    await e.click('#zText'); await e.fill('#zBis', vor(52)); await e.click('h1'); await e.waitForFunction(() => document.querySelectorAll('.video').length === 38); a.deepEqual(await auf(), ['VIELEVIEL02'], 'neuester Treffer, nicht neuester überhaupt');
+    await e.reload(); await e.waitForSelector('.video'); await nur(''); a.deepEqual(await auf(), ['ALTALTALT03']);
     await lege([...alt, live(0)]); await neu(); await e.waitForSelector('.live'); a.deepEqual(await auf(), ['LIVELIVE001'], 'nur der laufende'); if (bilder) await e.screenshot({ path: bilder + '/startlive.png' });
     await e.locator('.video').nth(3).locator('.vkopf .spielknopf').click(); await e.click('#sMehr'); await e.click('#mePunkte >> text=/Gottesdienst/'); a.equal((await auf()).length, 2, 'Sprung klappt auf'); await e.close(); datei = merk; }
   // Angabe hinter dem Datum im Player: aus dem Videotitel, höchstens zwei Zeilen
