@@ -63,7 +63,7 @@ Nach jedem Kapitel eine Zeile in `ID.md`: bis wohin geprüft, was noch offen ist
 1. Ist nach dem Ende die Aufnahme abrufbar, zwei klare Übergänge (vorn und hinten) mit `KKH.pegel` nachmessen. Sind alle um denselben Betrag verschoben, alle Zeiten anpassen.
 2. Lücken über 60 Sekunden ohne Eintrag nachhören. Jedes Lied, Gebet, Gedicht und jede Lesung drin?
 3. `dauer` in Sekunden eintragen, mit `--nachsehen` senden und die Antwort mit der eigenen Tabelle vergleichen.
-4. `node C:/dev/ai/KKH-Live/kkh-aufnahmen-webapp/laptop/youtube.js C:/dev/ai/KKH-Live/stand/ID.json` macht daraus den Kapiteltext für die YouTube-Beschreibung und legt ihn als `stand\ID-youtube.txt` ab. Bei YouTube selbst nichts eintragen.
+4. `node C:/dev/ai/KKH-Live/kkh-aufnahmen-webapp/laptop/youtube-kurz.js C:/dev/ai/KKH-Live/stand/ID.json` macht daraus den kurzen Kapiteltext für die YouTube-Beschreibung (Gruppen eingeklappt wie in der App, nach Vortragsliedern die Endzeit als Zeile ohne Text) und legt ihn als `stand\ID-youtube.txt` ab. Bei YouTube selbst nichts eintragen.
 5. Eigene Tabs schließen. Kurz melden: Zahl der Einträge, was nicht geklappt hat. Dann den YouTube-Text **vollständig und unverändert in einem Codeblock** ausgeben, damit er am Handy kopiert werden kann, und darunter die Hinweise des Programms (unsicher, Titel fehlt, ausgelassen).
 
 ## 5. Tabelle senden
@@ -84,14 +84,15 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 - 65–80 ist Stille oder stilles Gebet, darüber ist das Mikrofon aus, `x` heißt nicht gemessen.
 
 **Lieder**
+- **Die Folie im Video gilt zuerst:** Einen eingeblendeten Titel oder eine Nummer übernehmen, ohne `unsicher`. Passt das Gehörte oder der Ablauf klar nicht dazu, die Folie trotzdem stehen lassen, nicht markieren und nur kurz im Chat melden („53:14 Folie: Titel A, Ablauf: Titel B“). Ändern erst, wenn der Nutzer es sagt. Ohne Folie gelten der Reihe nach: Ansage, Ablauf, gehörte Anfangsworte. Nur ganz am Anfang der Übertragung gilt eine Folie erst, wenn sie umgestellt ist (Abschnitt 2, „Der Anfang“).
 - Gemeinsame Lieder nur trennen, wenn dazwischen eine neue Nummer angesagt oder eingeblendet wird.
 - Titel: „GL 12: Titel“ oder „GB 34: Titel (Str. 1-3)“. GL und GB sind zwei Bücher, nie vertauschen. Titel zur Nummer im Verzeichnis nachschlagen: Ist die Nummer gut erkannt (eingeblendet oder klar angesagt), gilt der Titel von dort, auch wenn der gehörte Text nicht dazu passt; das ist dann meist Refrain oder letzter Vers. Ist die Nummer nur undeutlich gehört und passt der Text nicht, die gehörten Worte im Verzeichnis suchen: Zahlen werden verwechselt (682 statt 622). Russische Lieder stehen nicht darin. Nur gehört oder ohne Nummer: `unsicher`.
 - Russische Lieder sind fast immer Gemeinsamer Gesang: „Песнь возрождения 12: Titel“.
 - Chor- und Gruppenlieder: nur der Titel, ohne „Chorlied:“ davor. Orchester ohne bekannten Titel bleibt leer. Lied von Jungschar oder Kindern: Kinderchor.
 - Gruppenlied, Chorlied oder Kinderchor **ohne angesagten oder eingeblendeten Titel**: die Anfangsworte der ersten Strophe nehmen, höchstens eine Zeile. Sind sie nicht zu verstehen, Titel oder Anfangsworte aus dem Refrain, bei den Wiederholungen noch einmal hinhören. Beides immer `unsicher`. Die Spracherkennung versteht Gesang schlecht: Nur nehmen, was sinnvoll klingt oder zweimal gleich gehört wurde, sonst leer lassen und den Grund in `ID.md` und in der Schlussmeldung nennen.
   **Live:** Das Kapitel sofort mit leerem Titel senden und den Titel nachreichen. B hört diese Lieder ganz mit, der nächste Übergang geht aber vor. Fehlt der Titel am Ende noch, in Abschnitt 4 nachhören.
-- **Mit Ablauf** (Abschnitt 1): Er ist ein Plan, kein Beweis. Beginn, Ende und Art kommen immer aus Ton und Bild; Zeilen können ausfallen, dazukommen oder die Plätze tauschen, und Gemeinsamer Gesang fehlt oft darin. Nie einen Eintrag nur wegen des Ablaufs anlegen. Bei jedem Chor-, Gruppen-, Kinder- oder Orchesterstück die noch offenen Zeilen derselben Art ansehen:
-  - Gehörtes, Ansage oder Einblendung passt zum Titel: Schreibweise aus dem Ablauf nehmen, nicht `unsicher`.
+- **Mit Ablauf** (Abschnitt 1): Er ist ein Plan, kein Beweis. Beginn, Ende und Art kommen immer aus Ton und Bild; Zeilen können ausfallen, dazukommen oder die Plätze tauschen, und Gemeinsamer Gesang fehlt oft darin. Nie einen Eintrag nur wegen des Ablaufs anlegen. Mit Folie dient er nur zum Vergleichen. Bei jedem Chor-, Gruppen-, Kinder- oder Orchesterstück **ohne Folie** die noch offenen Zeilen derselben Art ansehen:
+  - Gehörtes oder Ansage passt zum Titel: Schreibweise aus dem Ablauf nehmen, nicht `unsicher`.
   - Nichts verstanden, aber Art und Platz zwischen den Nachbarn (zum Beispiel nach der 1. Predigt) lassen nur eine Zeile zu: Titel nehmen, `unsicher`.
   - Mehrere Zeilen möglich, oder das Gehörte widerspricht: nicht raten, es gilt die Regel ohne Ablauf.
   - Nennt die Zeile keinen Titel, hilft nur die Art. Zeilen wie „Kinder, Jungschar“ können mehrere Einträge sein. „1. Predigt“ ist kein Titel, dort gilt die Bibelstelle.
