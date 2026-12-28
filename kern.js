@@ -94,6 +94,8 @@
     return liste;
   }
   const istMusik = k => MUSIK.includes(k.kat);
+  // Gottesdienste nur mit Ton: Teilen nur bei Musik, Psalm/Lesung und Gedichten, nie bei Predigt, Gebet und Ähnlichem oder dem ganzen Gottesdienst (k fehlt). Bei YouTube wird nur ein Link geteilt, dort ist alles erlaubt.
+  const TEILBAR = [...MUSIK, 'Psalm/Lesung', 'Gedichte/Anspiele'], darfTeilen = (id, k) => !nurTon(id) || !!k && TEILBAR.includes(k.kat);
   const titelFehlt = k => !k.titel && istMusik(k) && k.kat !== GESANG && !/gedicht|vortrag|aufführung|anspiel/i.test(k.art);
 
   // Übersicht aller Schreibweisen zum Durchsehen, bewusst ohne Video-IDs, Links und Notizen
@@ -456,6 +458,6 @@
     return erg.sort((x, y) => x.von - y.von);
   }
 
-  const K = { nurTon, tonId, tonDatei, signiere, pushTag, pushText, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { nurTon, tonId, tonDatei, signiere, pushTag, pushText, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);
