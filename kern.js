@@ -304,6 +304,15 @@
     }
     return festtage.get(j)[iso] || '';
   }
+  // Kurze Angabe hinter dem Datum: Feiertag, sonst was der Videotitel außer Gemeinde, Datum und „Gottesdienst“ noch sagt („Rainer Wagner“, „Jugendgottesdienst“), sonst der Wochentag
+  const MONATE = 'Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember', TAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+  const FLOSKEL = new RegExp('^((live|gottesdienst|livestream|stream|aufnahme|übertragung|uhr|hennef|klosterkirche|kkh|der|vom|am|um|in|im|aus|' + TAGE.join('|') + ')([\\s-]+|$))*$', 'i');
+  function anlass(v) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(v.datum || '')) return ''; const fest = feiertag(v.datum); if (fest) return fest;
+    const teile = (v.titel || '').normalize('NFC').replace(/klosterkirche(\s+in)?\s+hennef/gi, '|').replace(new RegExp('\\d{1,2}\\.\\s?(\\d{1,2}\\.|(' + MONATE + ')(?![a-zäöü]))\\s?(\\d{4}|\\d\\d(?!\\d))?|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}[:.]\\d\\d\\s*Uhr', 'gi'), '|')
+      .split(/[|,;•·()]|\s[-–—:]+\s|\s*:\s+/).map(x => x.trim().replace(/^[-–—:\s]+|[-–—:\s]+$/g, '').replace(/(\s+(vom|am|um|in|im|aus|der|den|dem))+$/i, '').replace(/\s+/g, ' ')).filter(x => !FLOSKEL.test(x));
+    return [...new Set(teile)].join(', ') || TAGE[new Date(v.datum + 'T12:00:00Z').getUTCDay()];
+  }
   // auch unter dem Namen des ganzen Festes zu finden; ohne Zahl, sonst träfe „Mt 3“ den 3. Advent
   const festworte = n => n.replace(/^\d\. /, '') + (/^Oster/.test(n) ? ' Ostern' : /^Pfingst/.test(n) ? ' Pfingsten' : /Weihnacht|Heiligabend/.test(n) ? ' Weihnachten' : '');
 
@@ -432,6 +441,6 @@
     return erg.sort((x, y) => x.von - y.von);
   }
 
-  const K = { pushTag, pushText, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { pushTag, pushText, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);
