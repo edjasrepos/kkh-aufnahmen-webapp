@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.05'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '3.06'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -288,15 +288,20 @@
     b.onclick = () => { const s = Spieler.gezeigt(); if (s) teileStueck(s); }; $('sSeite').append(b); }
   function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', () => { spielknoepfe(); folge(); });
-  // Playlist der Reihe nach: Der laufende Titel rückt an den oberen Rand und bleibt dort beim Weiterscrollen stehen (.oben). Gescrollt wird nur, wenn ein anderer Titel drankommt oder die Playlist neu aufgeht
+  // Playlist der Reihe nach: Kommt ein anderer Titel dran oder geht die Playlist neu auf, springt die Liste zu ihm; darüber steht der Kopf der Playlist (.oben).
+  // Scrollt man selbst, läuft alles normal mit, bis der nächste Titel kommt. Wird gerade gescrollt, wartet der Sprung, bis eine Sekunde Ruhe ist
+  let selbst = 0, sprungZu = -1, warteUhr = 0; // selbst: wann zuletzt von Hand gescrollt wurde; sprungZu: Stelle des letzten eigenen Sprungs
+  const gescrollt = () => { if (Math.abs(scrollY - sprungZu) < 3) return; sprungZu = -1; selbst = Date.now(); for (const x of document.querySelectorAll('#lInhalt .oben')) x.classList.remove('oben'); }; addEventListener('scroll', gescrollt, { passive: true });
+  addEventListener('click', () => { selbst = 0; }, true); // wer tippt, scrollt nicht mehr
   let folgt = '', quelle = {}; // quelle: aus welcher Playlist gespielt wird; gilt weiter, wenn sie sich währenddessen ändert
   function folge() {
     const s = Spieler.aktuell(), alle = [...document.querySelectorAll('#lInhalt .pl')]; if (s && s.liste !== quelle.liste) quelle = { liste: s.liste };
     const gleich = s && !s.fertig ? alle.filter(d => spieltListe(d.querySelector('.pille').liste())) : [], d = gleich.find(x => x.offen()) || gleich[0] || alle.find(x => x.dataset.id === quelle.id); if (gleich.length) quelle.id = d.dataset.id;
-    if ($('dListen').hidden) { folgt = ''; return; }
+    if ($('dListen').hidden) { folgt = ''; return; } if (sprungZu >= 0 && folgt) gescrollt(); // der Player kann sich melden, bevor das Scrollen gemeldet ist
     const li = s && !s.fertig && !zufall && d && d.offen() ? d.zeileVon(s) : null, was = li ? [d.dataset.id, s.video, s.kid].join(' ') : '';
-    for (const x of document.querySelectorAll('#lInhalt .oben')) if (x !== li || was !== folgt) x.classList.remove('oben'); // erst lösen, dann messen
-    if (li && was !== folgt) scrollBy(0, li.getBoundingClientRect().top); if (li) li.classList.add('oben'); folgt = was;
+    const neu = was !== folgt, kopf = li && d.querySelector('.plkopf'); for (const x of document.querySelectorAll('#lInhalt .oben')) if (neu || x !== kopf) x.classList.remove('oben');
+    clearTimeout(warteUhr); const ruhe = 1000 - (Date.now() - selbst); if (li && neu && ruhe > 0) { warteUhr = setTimeout(folge, ruhe); return; }
+    if (li && (neu || sprungZu >= 0)) { scrollBy(0, li.getBoundingClientRect().top - kopf.getBoundingClientRect().height); sprungZu = scrollY; kopf.classList.add('oben'); } folgt = was;
   }
   // Geschwindigkeit wählen, Stufen wie bei YouTube, 1x in der Mitte
   for (const b of document.querySelectorAll('.tempo')) b.onclick = () => {
