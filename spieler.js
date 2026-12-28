@@ -15,7 +15,7 @@ const Spieler = (() => {
     ton = new Audio(); ton.preload = 'auto'; const bei = (was, f) => ton.addEventListener(was, () => { if (rahmen === ton) f(); });
     const laenge = () => { if (Number.isFinite(ton.duration) && ton.duration > 0) gesamt = ton.duration; };
     bei('loadedmetadata', () => { laenge(); if (Math.abs(ton.currentTime - beginn) > 1) ton.currentTime = beginn; ton.playbackRate = tempo; }); bei('durationchange', laenge);
-    bei('playing', () => { tonNeu = false; stand(1, ton.currentTime); melde(''); sperrbild(); }); bei('waiting', () => stand(3)); bei('pause', () => { if (!ton.ended) stand(2); }); bei('ended', () => stand(0));
+    bei('playing', () => { tonNeu = false; stand(1, ton.currentTime); melde(''); sperrbild(); }); bei('waiting', () => stand(3)); bei('pause', () => { if (!ton.ended) stand(2); stelle(); }); bei('ended', () => stand(0));
     bei('timeupdate', () => { if (ton.readyState && !ton.seeking) { stand(undefined, ton.currentTime); stelle(); } }); bei('seeked', () => stelle()); bei('ratechange', () => stelle());
     bei('error', async () => { // Adresse abgelaufen oder Netz weg: einmal mit neuer Adresse an derselben Stelle weiter
       const n = nr, ab = dran && zeit !== undefined ? zeit : beginn; if (!tonNeu) { tonNeu = true; tonVideo = ''; if (await quelle.neu() && rahmen === ton && nr === n && !fertig) return starte(n, ab, true); }
@@ -31,7 +31,7 @@ const Spieler = (() => {
     const reihe = liste.length > 1; tu('previoustrack', reihe && (() => gehe(nr - 1))); tu('nexttrack', reihe && (() => gehe(nr + 1))); tu('seekbackward', !reihe && (() => springe(-10))); tu('seekforward', !reihe && (() => springe(10))); if (an) stelle();
   }
   function stelle() {
-    const m = navigator.mediaSession, l = laenge(); if (!m || !m.setPositionState || rahmen !== ton || !dran || !l) return; m.playbackState = laeuft ? 'playing' : 'paused';
+    const m = navigator.mediaSession, l = laenge(); if (!m || !ton || rahmen !== ton) return; m.playbackState = ton.paused || fertig ? 'paused' : 'playing'; if (!m.setPositionState || !dran || !l) return; // ohne „paused“ zählt das Handy die Zeit weiter
     try { m.setPositionState({ duration: l, playbackRate: tempo, position: Math.min(l, Math.max(0, ton.currentTime - liste[nr].t)) }); } catch (e) { /* nicht unterstützt */ }
   }
   async function wachbleiben(an) { // Bildschirm anlassen, sonst hält YouTube an; Ton läuft auch ohne
@@ -87,7 +87,7 @@ const Spieler = (() => {
     // Eine laufende Übertragung öffnet YouTube oft am aktuellen Punkt statt am gewünschten Beginn: dann dorthin springen
     if (neu !== undefined && s.live && !sprung && geholt < 3 && Date.now() - seit < 15000 && neu - beginn > 30) { if (Date.now() - seit > 1200 * (geholt + 1)) { geholt++; befehl('seekTo', beginn, true); } return; }
     if (neu !== undefined) {
-      if (zeit !== undefined && neu > zeit && neu - zeit < 5) l = true; // Zeit läuft weiter, also läuft das Lied
+      if (zeit !== undefined && neu > zeit && neu - zeit < 5 && !(rahmen === ton && ton.paused)) l = true; // Zeit läuft weiter, also läuft das Lied
       zeit = neu; gemeldet = Date.now();
       if (!dran && zeit >= s.t - 10 && (!s.ende || zeit < s.ende - 1)) { dran = true; pannen = 0; tempoSeit = Date.now(); if (tempo !== 1) sendeTempo(); } // Nachzügler des vorigen Liedes ignorieren
       uhrzeit();

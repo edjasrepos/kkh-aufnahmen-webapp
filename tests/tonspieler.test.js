@@ -47,6 +47,12 @@ test('Tonplayer', async t => {
     await p.click('#sNach'); await p.click('#sNach'); await bis(p, 'Lied bei YouTube'); await p.waitForSelector('#sBild iframe'); a.ok(await p.isVisible('#sSperre')); a.equal(await p.evaluate(() => navigator.mediaSession.metadata), null);
     await p.click('#sVor'); await bis(p, 'Zweites Lied'); await an(p); a.equal(await p.locator('iframe').count(), 0); await p.waitForFunction(() => /^0:0[1-9]/.test(document.querySelector('#sZeit').textContent)); a.deepEqual(s.fehler, []); await p.context().close();
   });
+  await t.test('Sperrbildschirm: Pause, Weiter und Ende kommen an, die Zeit bleibt stehen', async () => {
+    const { p, s } = await geraet(); await p.evaluate(() => { const m = navigator.mediaSession, alt = m.setActionHandler.bind(m), lage = m.setPositionState.bind(m); window.tasten = {}; m.setActionHandler = (w, f) => { tasten[w] = f; alt(w, f); }; m.setPositionState = x => { window.lage = x; lage(x); }; });
+    const ist = () => p.evaluate(() => navigator.mediaSession.playbackState), wird = x => p.waitForFunction(x => navigator.mediaSession.playbackState === x, x), druck = w => p.evaluate(w => tasten[w](), w); await p.waitForFunction(() => localStorage['kkh:ton']); await start(p, 'Johannes 3, 16'); await an(p); await wird('playing'); await p.waitForFunction(() => /^0:0[1-9]/.test(document.querySelector('#sZeit').textContent));
+    await druck('pause'); await wird('paused'); const halt = await sek(p); a.ok(Math.abs(await p.evaluate(() => lage.position) - halt) < 1.5); await p.waitForTimeout(1200); a.equal(await ist(), 'paused'); a.equal(await sek(p), halt); await druck('play'); await wird('playing'); await p.click('#sPause'); await wird('paused'); await p.click('#sPause'); await wird('playing');
+    await p.evaluate(() => { const x = document.querySelector('#sBalken'); x.value = 202; x.oninput(); x.onchange(); }); await p.waitForFunction(() => /zu Ende/.test(document.querySelector('#sInfo').textContent)); await wird('paused'); a.deepEqual(s.fehler, []); await p.context().close();
+  });
   await t.test('ohne Kapitel: ganzer Gottesdienst mit Länge aus der Tondatei', async () => {
     const { p, s } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); await p.locator('[data-gottesdienst=ton20230316] .kapitel .eintrag').click(); await an(p); await p.waitForFunction(() => /\/ 10:00$/.test(document.querySelector('#sZeit').textContent)); a.equal(s.youtube, 0); a.deepEqual(s.fehler, []); await p.context().close();
   });

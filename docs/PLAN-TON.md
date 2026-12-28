@@ -210,6 +210,7 @@ Geht vor allen anderen Stufen und ersetzt dort, wo es abweicht, die übrigen Abs
 - **Weg:** `laptop/gottesdienst.js "Video"` holt den Ton heraus (Original bleibt liegen), lädt ihn nach `kkh-eingang/ton/` und schickt die Tabelle. GitHub (`pruefer/ton.js`) schiebt den Ton nach `kkh-aufnahmen` und trägt erst dann ein.
 - **Kein Worker:** Die App unterschreibt die Adressen selbst, mit einem Schlüssel, der nur `kkh-aufnahmen` lesen darf (Secrets `R2_LESEN_ID`, `R2_LESEN`). Er liegt mit dem Zugangscode verschlossen in `ton/zugang.txt` im Daten-Repo. Nach einem Wechsel des Zugangscodes diesen Schlüssel erneuern.
 - **Kapitel** sind nur Sprungmarken, der Ton wird nie zerschnitten.
+- **KKH Offline** (`laptop/offline.js`, Skill `laptop/kkh-offline`): Pegel, Folien und Spracherkennung laufen auf dem Laptop, Claude bekommt nur Übersichten und entscheidet. Regeln der Einteilung wie bei KKH Live. Beim 19.03.2023 Verbrauch und Genauigkeit prüfen, erst danach der Automatismus. Alle 61 kommen hinein, auch der 14.02.2022.
 - **Reihenfolge:** ein Gottesdienst ganz, dann KKH Offline (Kapitel direkt aus der Datei, ohne Chrome), dann drei weitere, dann der Rest von neu nach alt. KKH Live hat Vorrang.
 
 **Merken für später**
