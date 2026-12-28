@@ -1,5 +1,6 @@
 // Reinhören (laptop/live.js) an einem erzeugten Video mit bekannten Übergängen. Aufruf: node tests/live.test.js video.webm (Erzeugen siehe laptop/README.md)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), a = require('node:assert/strict');
+if (!process.argv[2] || !fs.existsSync(process.argv[2])) { console.error('Testvideo fehlt, siehe laptop/README.md. Aufruf: node tests/live.test.js test.webm'); process.exit(1); }
 (async () => {
   const film = fs.readFileSync(process.argv[2]), js = fs.readFileSync(path.join(__dirname, '../laptop/live.js'), 'utf8');
   const antwort = { videoDetails: { videoId: 'NNNNNNNNNNN', title: 'Gottesdienst {"27.12.2026"}', isLive: true, lengthSeconds: '0' }, microformat: { playerMicroformatRenderer: { liveBroadcastDetails: { isLiveNow: true, startTimestamp: '2026-12-27T08:55:00+00:00' } } }, playabilityStatus: { status: 'OK' } };
