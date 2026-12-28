@@ -163,7 +163,7 @@ Entschieden: **Lieder werden als Audiodatei geteilt, alles andere als YouTube-Li
 | Lied, noch kein Ton | YouTube-Link | nicht angeboten |
 | Predigt, Gebet, Lesung, ganzer Gottesdienst und alles Übrige | YouTube-Link wie heute | nicht angeboten |
 
-- **Festgelegt am 28.12.2026, eingebaut in 3.09:** Als Ton geteilt werden dürfen nur Gemeinsamer Gesang, Gruppenlied, Chorlied, Psalm/Lesung, Gedichte/Anspiele, Kinderchor, Orchester und Weitere Lieder (`darfTeilen` in `kern.js`). Das geht dem Rest dieses Abschnitts vor. Bei Gottesdiensten nur mit Ton fehlt „Teilen“ sonst ganz, auch beim ganzen Gottesdienst.
+- **Festgelegt am 28.12.2026, eingebaut in 3.10:** Als Ton geteilt werden dürfen nur Gemeinsamer Gesang, Gruppenlied, Chorlied, Psalm/Lesung, Gedichte/Anspiele, Kinderchor, Orchester und Weitere Lieder (`darfTeilen` in `kern.js`). Das geht dem Rest dieses Abschnitts vor. Bei Gottesdiensten nur mit Ton fehlt „Teilen“ sonst ganz, auch beim ganzen Gottesdienst.
 - Beim Bauen der Dateien die Kategorie aus den freigegebenen Daten nehmen, nicht aus einem eigenen, noch nicht bestätigten Vorschlag.
 - Die App lädt nur den Abschnitt des Liedes, schneidet auf dem Handy und wandelt nichts um. Bei Cloudflare wird nichts zusätzlich gespeichert.
 - Geschnitten wird wie beim Abspielen, mit 2 Sekunden Ruhe davor und danach.
@@ -211,6 +211,7 @@ Geht vor allen anderen Stufen und ersetzt dort, wo es abweicht, die übrigen Abs
 - **Weg:** `laptop/gottesdienst.js "Video"` holt den Ton heraus (Original bleibt liegen), lädt ihn nach `kkh-eingang/ton/` und schickt die Tabelle. GitHub (`pruefer/ton.js`) schiebt den Ton nach `kkh-aufnahmen` und trägt erst dann ein.
 - **Kein Worker:** Die App unterschreibt die Adressen selbst, mit einem Schlüssel, der nur `kkh-aufnahmen` lesen darf (Secrets `R2_LESEN_ID`, `R2_LESEN`). Er liegt mit dem Zugangscode verschlossen in `ton/zugang.txt` im Daten-Repo. Nach einem Wechsel des Zugangscodes diesen Schlüssel erneuern.
 - **Kapitel** sind nur Sprungmarken, der Ton wird nie zerschnitten.
+- **KKH Offline** (`laptop/offline.js`, Skill `laptop/kkh-offline`): Pegel, Folien und Spracherkennung laufen auf dem Laptop, Claude bekommt nur Übersichten und entscheidet. Regeln der Einteilung wie bei KKH Live. Beim 19.03.2023 Verbrauch und Genauigkeit prüfen, erst danach der Automatismus. Alle 61 kommen hinein, auch der 14.02.2022.
 - **Reihenfolge:** ein Gottesdienst ganz, dann KKH Offline (Kapitel direkt aus der Datei, ohne Chrome), dann drei weitere, dann der Rest von neu nach alt. KKH Live hat Vorrang.
 
 **Merken für später**

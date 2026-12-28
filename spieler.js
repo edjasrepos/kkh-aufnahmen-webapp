@@ -11,12 +11,12 @@ const Spieler = (() => {
   let ton = null, tonVideo = '', tonNeu = false, quelle = { adresse: () => '', neu: async () => false };
   const spieleTon = () => { const p = ton.play(); if (p) p.catch(e => { if (e.name === 'NotAllowedError' && rahmen === ton) stand(2); }); }; // Browser verlangt ein Tippen: Knopf zeigt „Weiter“
   const TONBEFEHL = { playVideo: () => spieleTon(), pauseVideo: () => ton.pause(), seekTo: x => { ton.currentTime = x; }, setPlaybackRate: x => { ton.playbackRate = x; } };
+  const tonLaenge = () => { if (Number.isFinite(ton.duration) && ton.duration > 0) gesamt = ton.duration; };
   function baueTon() {
     ton = new Audio(); ton.preload = 'auto'; const bei = (was, f) => ton.addEventListener(was, () => { if (rahmen === ton) f(); });
-    const laenge = () => { if (Number.isFinite(ton.duration) && ton.duration > 0) gesamt = ton.duration; };
-    bei('loadedmetadata', () => { laenge(); if (Math.abs(ton.currentTime - beginn) > 1) ton.currentTime = beginn; ton.playbackRate = tempo; }); bei('durationchange', laenge);
-    bei('playing', () => { tonNeu = false; stand(1, ton.currentTime); melde(''); sperrbild(); }); bei('waiting', () => stand(3)); bei('pause', () => { if (!ton.ended) stand(2); }); bei('ended', () => stand(0));
-    bei('timeupdate', () => { if (ton.readyState && !ton.seeking) { stand(undefined, ton.currentTime); stelle(); } }); bei('seeked', () => stelle()); bei('ratechange', () => stelle());
+    bei('loadedmetadata', () => { tonLaenge(); if (Math.abs(ton.currentTime - beginn) > 1) ton.currentTime = beginn; ton.playbackRate = tempo; }); bei('durationchange', tonLaenge);
+    bei('playing', () => { tonNeu = false; stand(1, ton.currentTime); melde(''); sperrbild(); }); bei('waiting', () => { stand(3); stelle(); }); bei('pause', () => { if (!ton.ended) stand(2); stelle(); }); bei('ended', () => stand(0));
+    bei('timeupdate', () => { if (ton.readyState && !ton.seeking) { stand(undefined, ton.currentTime); stelle(); } }); bei('seeking', () => stelle()); bei('seeked', () => stelle()); bei('ratechange', () => stelle());
     bei('error', async () => { // Adresse abgelaufen oder Netz weg: einmal mit neuer Adresse an derselben Stelle weiter
       const n = nr, ab = dran && zeit !== undefined ? zeit : beginn; if (!tonNeu) { tonNeu = true; tonVideo = ''; if (await quelle.neu() && rahmen === ton && nr === n && !fertig) return starte(n, ab, true); }
       if (rahmen === ton && nr === n) tonPanne(ab);
@@ -26,13 +26,15 @@ const Spieler = (() => {
   // Sperrbildschirm, Kopfhörer und Auto: Titel, Tasten und Stelle im Eintrag
   function sperrbild() {
     const m = navigator.mediaSession; if (!m) return; const an = rahmen && rahmen === ton, s = liste[nr], tu = (was, f) => { try { m.setActionHandler(was, an && f ? f : null); } catch (e) { /* kennt der Browser nicht */ } };
-    m.metadata = an && window.MediaMetadata ? new MediaMetadata({ title: s.titel, artist: [s.art, s.info].filter(Boolean).join(', '), album: 'Klosterkirche Hennef', artwork: [192, 512].map(g => ({ src: new URL('kirche-' + g + '.png', location.href).href, sizes: g + 'x' + g, type: 'image/png' })) }) : null;
+    gemerkt = null; m.metadata = an && window.MediaMetadata ? new MediaMetadata({ title: s.titel, artist: [s.art, s.info].filter(Boolean).join(', '), album: 'Klosterkirche Hennef', artwork: [192, 512].map(g => ({ src: new URL('kirche-' + g + '.png', location.href).href, sizes: g + 'x' + g, type: 'image/png' })) }) : null;
     tu('play', () => { if (!laeuft) umschalten(); }); tu('pause', () => { if (laeuft) umschalten(); }); tu('seekto', e => geheZu(s.t + e.seekTime));
     const reihe = liste.length > 1; tu('previoustrack', reihe && (() => gehe(nr - 1))); tu('nexttrack', reihe && (() => gehe(nr + 1))); tu('seekbackward', !reihe && (() => springe(-10))); tu('seekforward', !reihe && (() => springe(10))); if (an) stelle();
   }
+  let gemerkt = null; // zuletzt gemeldete Stelle: Nur Abweichungen melden, sonst springt der Punkt am Sperrbildschirm beim Ziehen
   function stelle() {
-    const m = navigator.mediaSession, l = laenge(); if (!m || !m.setPositionState || rahmen !== ton || !dran || !l) return; m.playbackState = laeuft ? 'playing' : 'paused';
-    try { m.setPositionState({ duration: l, playbackRate: tempo, position: Math.min(l, Math.max(0, ton.currentTime - liste[nr].t)) }); } catch (e) { /* nicht unterstützt */ }
+    const m = navigator.mediaSession, l = laenge(); if (!m || !ton || rahmen !== ton) return; m.playbackState = ton.paused || fertig ? 'paused' : 'playing'; if (!m.setPositionState || !dran || !l) return; // ohne „paused“ zählt das Handy die Zeit weiter
+    const pos = Math.min(l, Math.max(0, ton.currentTime - liste[nr].t)), art = [nr, liste[nr].video, liste[nr].t, l, tempo, ton.paused].join(), g = gemerkt; if (g && g.art === art && Math.abs(g.pos + (ton.paused ? 0 : (Date.now() - g.um) / 1000 * tempo) - pos) < 1) return; gemerkt = { art, pos, um: Date.now() };
+    try { m.setPositionState({ duration: l, playbackRate: tempo, position: pos }); } catch (e) { /* nicht unterstützt */ }
   }
   async function wachbleiben(an) { // Bildschirm anlassen, sonst hält YouTube an; Ton läuft auch ohne
     if (rahmen && rahmen === ton) an = false;
@@ -63,7 +65,7 @@ const Spieler = (() => {
     if (rahmen && !steht) { rahmen.remove(); rahmen = null; } // lädt noch und hört noch nicht zu
     if (mitTon) {
       if (!ton) baueTon(); const erst = !rahmen; rahmen = ton; steht = true; if (erst || !$('sBild').querySelector('img')) $('sBild').replaceChildren(logo());
-      if (tonVideo === s.video && ton.readyState && !ton.error) { ton.currentTime = beginn; spieleTon(); }
+      if (tonVideo === s.video && ton.readyState && !ton.error) { tonLaenge(); ton.currentTime = beginn; ton.playbackRate = tempo; spieleTon(); } // schon geladen: Die Länge meldet der Browser nicht noch einmal
       else { const u = quelle.adresse(s.video); if (!u) { nr = n; ladeTonNach(n, beginn, nochmal); } else { tonVideo = s.video; ton.src = u + '#t=' + beginn; ton.playbackRate = tempo; spieleTon(); } }
       sperrbild();
     } else if (!rahmen) {
@@ -87,7 +89,7 @@ const Spieler = (() => {
     // Eine laufende Übertragung öffnet YouTube oft am aktuellen Punkt statt am gewünschten Beginn: dann dorthin springen
     if (neu !== undefined && s.live && !sprung && geholt < 3 && Date.now() - seit < 15000 && neu - beginn > 30) { if (Date.now() - seit > 1200 * (geholt + 1)) { geholt++; befehl('seekTo', beginn, true); } return; }
     if (neu !== undefined) {
-      if (zeit !== undefined && neu > zeit && neu - zeit < 5) l = true; // Zeit läuft weiter, also läuft das Lied
+      if (zeit !== undefined && neu > zeit && neu - zeit < 5 && !(rahmen === ton && ton.paused)) l = true; // Zeit läuft weiter, also läuft das Lied
       zeit = neu; gemeldet = Date.now();
       if (!dran && zeit >= s.t - 10 && (!s.ende || zeit < s.ende - 1)) { dran = true; pannen = 0; tempoSeit = Date.now(); if (tempo !== 1) sendeTempo(); } // Nachzügler des vorigen Liedes ignorieren
       uhrzeit();
