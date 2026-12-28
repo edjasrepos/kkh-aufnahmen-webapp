@@ -2,7 +2,7 @@
 
 Ein YouTube-Link im angepinnten Laptop-Chat genügt. Der Skill `kkh-kapitel` öffnet das Video in Chrome, hört rein und schickt die Kapitel nacheinander in die App.
 
-- `kkh-kapitel/SKILL.md`: Ablauf und Regeln der Einteilung. Auf dem Laptop nach `%USERPROFILE%\.claude\skills\kkh-kapitel` kopieren.
+- `kkh-kapitel/SKILL.md`: Ablauf und Regeln der Einteilung. Liegt als Plugin im Claude-Konto und liest beim Start die Fassung von hier.
 - `live.js`: Tonpegel, Bilder und Spracherkennung im YouTube-Tab. Es wird nichts gespeichert.
 - `senden.js`: prüft die Tabelle, verschließt sie (`pruefer/umschlag.js`) und schickt sie als `tabellen/eingang.txt` ins Daten-Repo. GitHub trägt sie ein.
 - `youtube.js`: macht aus der fertigen Tabelle den Kapiteltext für die YouTube-Beschreibung.

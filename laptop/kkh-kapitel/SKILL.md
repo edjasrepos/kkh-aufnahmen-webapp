@@ -16,10 +16,10 @@ Der Link ist der Startschuss. Nicht nachfragen, sofort beginnen und bis zum Ende
 - Nichts erfinden: Unklares ist `unsicher`, ein unbekannter Titel bleibt leer.
 
 ## Ordner
-`C:\dev\ai\KKH-Live\kkh-aufnahmen-webapp` (Programme, Unterordner `laptop`), `C:\dev\ai\KKH-Live\kkh-aufnahmen-daten` (nur für `senden.js`), `C:\dev\ai\KKH-Live\stand` (je Video `ID.json` = Tabelle und `ID.md` = Notizen). Liedtitel stehen vollständig in `C:\dev\ai\KKH-Live\VERZEICHNIS.md` (eine Zeile je Lied, „GB 20: Titel“; nie ganz lesen, immer nach der Nummer oder den Worten suchen). Fehlt die Datei, gilt `C:\dev\ai\KKH\LIEDER.md`, nur lesen. Reserve, falls `live.js` versagt: `C:\dev\ai\KKH-Live\altes-werkzeug.js`.
+`C:\dev\ai\KKH-Live\kkh-aufnahmen-webapp` (Programme, Unterordner `laptop`), `C:\dev\ai\KKH-Live\kkh-aufnahmen-daten` (nur für `senden.js`), `C:\dev\ai\KKH-Live\stand` (je Video `ID.json` = Tabelle und `ID.md` = Notizen). Liedtitel stehen vollständig in `C:\dev\ai\KKH-Live\kkh-aufnahmen\VERZEICHNIS.md` (eine Zeile je Lied, „GB 20: Titel“; nie ganz lesen, immer nach der Nummer oder den Worten suchen). Fehlt die Datei, gilt `C:\dev\ai\KKH-Live\kkh-aufnahmen\LIEDER.md`, nur lesen. Reserve, falls `live.js` versagt: `C:\dev\ai\KKH-Live\altes-werkzeug.js`.
 
 ## 1. Start
-0. `git -C C:/dev/ai/KKH-Live/kkh-aufnahmen-webapp pull -q`. Ist `laptop\kkh-kapitel\SKILL.md` neuer als diese Fassung, die neue nach `.claude\skills\kkh-kapitel` kopieren und danach arbeiten.
+0. `git -C C:/dev/ai/KKH-Live/kkh-aufnahmen-webapp pull -q`, dann `laptop\kkh-kapitel\SKILL.md` von dort lesen: Weicht sie von dieser Fassung ab, gilt die aus dem Repo. Fehlt ein Ordner unter `C:\dev\ai\KKH-Live`, ihn anlegen: `kkh-aufnahmen-webapp`, `kkh-aufnahmen-daten` und `kkh-aufnahmen` (privat) mit `git clone https://github.com/edjasrepos/NAME.git`, dazu den leeren Ordner `stand`.
 1. Video-ID aus dem Link nehmen (youtu.be/…, watch?v=…, /live/…). Gibt es `stand\ID.md` schon, dort weitermachen.
 2. Ist Chrome nicht verbunden: `cmd //c start chrome`, 10 Sekunden warten, noch einmal versuchen. Bleibt es dabei, Bescheid geben.
 3. Neuen Tab **A** mit `https://www.youtube.com/watch?v=ID` öffnen und **einmal in den Player klicken** (sonst bleibt der Ton gesperrt). Dann das Werkzeug laden. Erst dieser kurze Weg:
