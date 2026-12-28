@@ -103,7 +103,7 @@ Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
 
 ## Einstellung: Wiedergabe
 
-In den Einstellungen wählt jeder für sein Gerät. Voreinstellung ist **Gemischt**.
+Bestätigt am 28.12.2026: In den Einstellungen wählt jeder für sein Gerät. Voreinstellung ist **Gemischt**.
 
 | | Gemischt | Nur Audio | Nur YouTube |
 |---|---|---|---|
@@ -112,11 +112,12 @@ In den Einstellungen wählt jeder für sein Gerät. Voreinstellung ist **Gemisch
 | Neuer Gottesdienst erscheint | sofort, auch während der Übertragung | **erst nach dem Ende, wenn der Ton freigegeben ist** | sofort |
 | Gottesdienste ohne Ton | über YouTube | ausgeblendet | sichtbar |
 | Gesperrter Bildschirm | bei Ton | immer | nein |
-| Knopf rechts unten | Video oder Ton, ohne Ton Tippschutz | Tippschutz, kein Video-Knopf | Tippschutz |
+| Knopf rechts unten | Video oder Ton, ohne Ton Tippschutz | **entfällt**, weder Video noch Tippschutz | Tippschutz |
 | Lied teilen | Datei, ohne Ton YouTube-Link | Datei | YouTube-Link |
 | Predigt teilen | YouTube-Link | YouTube-Link | YouTube-Link |
 
 **Bei „Nur Audio“**
+- Der Knopf rechts unten entfällt ganz: Der Ton läuft im Hintergrund weiter, der Bildschirm kann aus sein. Die übrigen Knöpfe verteilen sich auf die Breite, auch in der Auto-Ansicht. Auch im Menü ⋮ steht kein Tippschutz.
 - Es wird nichts von YouTube geladen, auch nicht bei einem Fehler. Lässt sich eine Tondatei nicht laden, zeigt die App das an.
 - Unter der Liste steht, wie viele Gottesdienste noch ohne Ton ausgeblendet sind. Das betrifft anfangs den Altbestand.
 - Playlists bleiben vollständig. Einträge ohne Ton sind grau und werden übersprungen, nie gelöscht.
