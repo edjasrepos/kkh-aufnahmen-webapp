@@ -173,15 +173,20 @@
 
   // ---------- Zeitfilter ----------
   const kurz = d => d.split('-').reverse().join('.');
-  let zStand = '';
-  function fuelleZeit() { // nur Tage, Monate und Jahre anbieten, zu denen es Aufnahmen gibt
-    const tage = [...new Set(sichtbare().map(v => v.datum).filter(Boolean))].sort().reverse(); if (zStand === tage.join()) return; zStand = tage.join();
-    const am = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', o), setze = (id, n, name) => { const alt = $(id).value, l = [...new Set(tage.map(d => d.slice(0, n)))]; $(id).replaceChildren(...l.map(x => new Option(name(x), x))); if (l.includes(alt)) $(id).value = alt; };
+  let zStand = ''; const zNamen = new Map(), zFeld = { jahr: 'zJahr', monat: 'zMonat', tag: 'zTag' };
+  // Nur Jahre, Monate und Tage anbieten, zu denen nach Suche, Inhalten und Sonstige etwas bleibt, mit Zahl. jeTag: Datum -> Einträge. Das gerade Gewählte bleibt immer stehen, sonst spränge der Filter von selbst um.
+  function fuelleZeit(jeTag) {
+    const gewaehlt = zFeld[document.querySelector('[name=zArt]:checked').value], stand = JSON.stringify([gewaehlt, gewaehlt && $(gewaehlt).value, [...jeTag]]); if (zStand === stand) return; zStand = stand;
+    const am = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', o), setze = (id, n, name) => {
+      const alt = $(id).value, summe = new Map(); for (const [d, z] of jeTag) summe.set(d.slice(0, n), (summe.get(d.slice(0, n)) || 0) + z); if (id === gewaehlt && alt && !summe.has(alt)) summe.set(alt, 0);
+      $(id).replaceChildren(...[...summe].sort((a, b) => a[0] < b[0] ? 1 : -1).map(([x, z]) => { if (!zNamen.has(x)) zNamen.set(x, name(x)); const o = new Option(zNamen.get(x) + ' (' + z + ')', x); o.dataset.name = zNamen.get(x); return o; }));
+      if (summe.has(alt)) $(id).value = alt; $(id).disabled = !summe.size;
+    };
     setze('zJahr', 4, x => x); setze('zMonat', 7, x => am(x + '-01', { month: 'long', year: 'numeric' })); setze('zTag', 10, x => (K.feiertag(x) ? K.feiertag(x) + ', ' : '') + am(x, { weekday: 'short' }) + ' ' + kurz(x));
   }
   function zeitraum() { // [ab, bis, Text]; Vergleich als ISO-Text, ~ steht hinter allen Ziffern
-    const art = document.querySelector('[name=zArt]:checked').value, feld = { jahr: 'zJahr', monat: 'zMonat', tag: 'zTag' }[art];
-    if (feld) { const x = $(feld).value; return x ? [x, x + '~', $(feld).selectedOptions[0].text] : ['', '', 'alle']; }
+    const art = document.querySelector('[name=zArt]:checked').value, feld = zFeld[art];
+    if (feld) { const x = $(feld).value; return x ? [x, x + '~', $(feld).selectedOptions[0].dataset.name] : ['', '', 'alle']; }
     let a = $('zVon').value, b = $('zBis').value; if (art !== 'raum' || (!a && !b)) return ['', '', 'alle']; if (a && b && a > b) [a, b] = [b, a];
     return [a, b, a && b ? (a === b ? kurz(a) : kurz(a) + ' bis ' + kurz(b)) : a ? 'ab ' + kurz(a) : 'bis ' + kurz(b)];
   }
@@ -353,7 +358,11 @@
     gefunden = []; uebrige = [];
     const zugang = !!lies('code') || verwaltet();
     $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
-    fuelleZeit(); const [ab, bis, ztext] = zeitraum(); beschrifte('zText', 'Zeit', ab || bis ? ztext : '');
+    $('lUnsicher').hidden = !daten.videos.some(v => v.kapitel.some(k => k.unsicher)); const nurUnsicher = () => !$('lUnsicher').hidden && $('unsicher').checked;
+    // Was nach Suche und Sonstige übrig bleibt, noch ohne Zeit und Inhalte: daraus kommen die Zahlen in beiden Klappen
+    const vorab = new Map(sichtbare().map(v => { const alle = sicht(v), ohne = !!v.wartet && !$('fehlt').checked && !nurUnsicher() && K.passt($('q').value, v, v.such); return [v.id, { alle, ohne, passend: alle.filter(k => (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k)) }]; })), jeTag = new Map();
+    for (const v of sichtbare()) { const { alle, ohne, passend } = vorab.get(v.id), z = passend.filter(k => !aus.includes(k.kat)).length + (ohne && !aus.includes(OHNE) ? 1 : 0); if (v.datum && (z || (!v.wartet && !alle.length && !sucht()))) jeTag.set(v.datum, (jeTag.get(v.datum) || 0) + z); }
+    fuelleZeit(jeTag); const [ab, bis, ztext] = zeitraum(); beschrifte('zText', 'Zeit', ab || bis ? ztext : '');
     if (!$('kats').children.length) $('kats').append(...INHALTE.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'f' + i; c.value = x; c.onchange = () => setzeAus(c.checked ? aus.filter(y => y !== x) : [...aus, x]); l.append(c, el('span'), el('small', '', 'leise')); return l; }));
     const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1; if (daten.ohne.length) zahl[OHNE] = daten.ohne.length;
     const reihe = [...$('kats').children].sort((a, b) => (zahl[b.children[0].value] || 0) - (zahl[a.children[0].value] || 0)); // häufigste zuerst
@@ -361,7 +370,6 @@
     for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = anzeige(x); l.hidden = !zahl[x]; }
     const da = INHALTE.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)); // leere Gruppen nicht zeigen
     beschrifte('fText', 'Inhalte', an.length < da.length ? auswahl(an.map(anzeige), da.length) : '');
-    $('lUnsicher').hidden = !daten.videos.some(v => v.kapitel.some(k => k.unsicher)); const nurUnsicher = () => !$('lUnsicher').hidden && $('unsicher').checked;
     const sonst = [$('fehlt').checked && 'Titel fehlt', nurUnsicher() && 'Unsicher'].filter(Boolean); beschrifte('oText', 'Sonstige', sonst.length ? auswahl(sonst, 2) : '');
     let n = 0, treffer = 0; const enger = !!(ab || bis || an.length < da.length); const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
     const imZeitraum = v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis));
@@ -399,8 +407,8 @@
       };
     const worte = K.woerter($('q').value), aehnliche = [], gezeigte = [], bleibt = {}; // bleibt: Zahl je Inhalt nach Suche, Zeit und Sonstige, ohne die Auswahl der Inhalte selbst
     const bloecke = sichtbare().filter(v => v.id === gesucht || imZeitraum(v)).map(v => {
-      const alle = sicht(v), ganz = v.id === gesucht, passend = imZeitraum(v) ? alle.filter(k => (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k)) : [], trifft = k => !aus.includes(k.kat) && passend.includes(k), l = ganz ? alle : alle.filter(trifft);
-      for (const k of passend) bleibt[k.kat] = (bleibt[k.kat] || 0) + 1; if (v.wartet && imZeitraum(v) && !$('fehlt').checked && !nurUnsicher() && K.passt($('q').value, v, v.such)) bleibt[OHNE] = (bleibt[OHNE] || 0) + 1;
+      const { alle, ohne, passend: vor } = vorab.get(v.id), ganz = v.id === gesucht, passend = imZeitraum(v) ? vor : [], trifft = k => !aus.includes(k.kat) && passend.includes(k), l = ganz ? alle : alle.filter(trifft);
+      for (const k of passend) bleibt[k.kat] = (bleibt[k.kat] || 0) + 1; if (ohne && imZeitraum(v)) bleibt[OHNE] = (bleibt[OHNE] || 0) + 1;
       if (!ganz && worte.length > 1) for (const k of alle) if (!aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && !l.includes(k)) { const wert = K.aehnlich(worte, v, k); if (wert) aehnliche.push({ v, alle, k, wert }); }
       if (!ganz && !l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
       n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); treffer++; gezeigte.push(v);
