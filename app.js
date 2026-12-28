@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.03'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '3.04'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -357,7 +357,8 @@
   function zeichne() {
     gefunden = []; uebrige = [];
     const zugang = !!lies('code') || verwaltet();
-    $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = !verwaltet();
+    $('willkommen').hidden = zugang; $('suchTeil').hidden = !zugang; $('zuNeu').hidden = $('sonst').hidden = !verwaltet();
+    if (!verwaltet()) $('fehlt').checked = $('unsicher').checked = false; // „Sonstige“ nur für den Creator: unsichtbar darf der Filter nichts ausblenden
     $('lUnsicher').hidden = !daten.videos.some(v => v.kapitel.some(k => k.unsicher)); const nurUnsicher = () => !$('lUnsicher').hidden && $('unsicher').checked;
     // Was nach Suche und Sonstige übrig bleibt, noch ohne Zeit und Inhalte: daraus kommen die Zahlen in beiden Klappen
     const vorab = new Map(sichtbare().map(v => { const alle = sicht(v), ohne = !!v.wartet && !$('fehlt').checked && !nurUnsicher() && K.passt($('q').value, v, v.such); return [v.id, { alle, ohne, passend: alle.filter(k => (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k)) }]; })), jeTag = new Map();
