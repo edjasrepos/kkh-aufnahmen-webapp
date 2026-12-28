@@ -67,7 +67,7 @@ Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher
 ## Player
 
 - An der Stelle des YouTube-Bildes steht bei Ton das Kirchenlogo, in der App quadratisch.
-- Der Ton läuft bei gesperrtem Bildschirm weiter, mit Titel und Tasten auf dem Sperrbildschirm.
+- Der Ton läuft bei gesperrtem Bildschirm weiter, mit Titel, Datum, Anlass und Tasten auf dem Sperrbildschirm.
 - Alle anderen Knöpfe, Balken, Geschwindigkeit und Kleinziehen bleiben. Teilen wird erweitert, siehe unten.
 
 **Der Video-Knopf ersetzt den Tippschutz:**
@@ -86,6 +86,31 @@ Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
 - Lässt sich eine Tondatei nicht laden, spielt die App YouTube und zeigt einen kurzen Hinweis.
 - **Einträge ohne Ton bei gesperrtem Bildschirm** werden übersprungen, damit die Playlist weiterläuft. Beim nächsten Öffnen zeigt die App: „2 Lieder übersprungen, weil sie noch keinen Ton haben“ mit dem Knopf „Jetzt abspielen“. Nichts startet von selbst. Der Knopf spielt sie über YouTube, danach geht die Playlist an der alten Stelle weiter. Bei eingeschaltetem Bildschirm wird nichts übersprungen.
 
+## Angaben bleiben auch ohne YouTube
+
+**Grundsatz:** Die Tondatei liefert nur den Ton. Alle Angaben kommen aus der App-Datenbank, bei Ton und Video dieselben. Fehlende oder gelöschte YouTube-Videos löschen dort nichts.
+
+Geprüft am 28.12.2026 an Version 2.05 mit Beispieldaten und gesperrtem YouTube:
+
+| Angabe | Quelle | ohne YouTube |
+|---|---|---|
+| Datum, Feiertag, Angabe aus dem Videotitel, Wochentag (2.05) | Datenbank, `K.anlass` | ja |
+| Titel, Art, Kapitelzeiten, Suche | Datenbank | ja |
+| Text beim Teilen | Datenbank | ja, bei Liedern als Datei siehe Punkt 1 |
+| Vorschaubild | `i.ytimg.com` | nein, dafür Kirchenlogo |
+| Länge, wenn sie in der Datenbank fehlt | YouTube-Player | nein, siehe Punkt 2 |
+
+**Beim Bauen zu beachten:**
+1. **Geteiltes Lied:** Heute stehen Datum und Anlass im Text. Sie müssen in Dateiname und Dateiangaben (Titel, Album), der Begleittext bleibt zusätzlich, weil manche Apps ihn bei Dateien weglassen.
+2. **Länge:** Beim letzten Eintrag und bei „Ganzer Gottesdienst“ ohne Kapitel fehlt oft das Ende. Dann gilt die Länge aus der Liste der Tondateien, umgerechnet mit dem Versatz.
+3. **Sperrbildschirm:** Titel, darunter Art und die Angabe aus 2.05, zum Beispiel „Chorlied, 25.12.2026, 1. Weihnachtstag“.
+4. **Beginn:** Startete OBS später als YouTube, fehlt der Anfang im Ton. Die App beginnt dann am Anfang der Tondatei. Fehlt dadurch ein ganzer Eintrag, wird nicht freigegeben.
+5. **Video gelöscht:** Der Ton läuft weiter. „Video“ zeigt einen Hinweis und kehrt zum Ton zurück. Geteilte YouTube-Links alter Predigten gehen dann nicht mehr.
+6. **Gemerkte Stelle, Playlists und Geschwindigkeit** rechnen weiter in Videozeit und funktionieren beim Umschalten unverändert.
+7. **Tests:** jede dieser Angaben einmal mit Ton und gesperrtem YouTube prüfen. Neue Anzeigen im Player immer aus der Datenbank, nie vom YouTube-Player.
+
+**Grenze:** Angelegt wird ein Gottesdienst weiter mit einem YouTube-Link, denn die Video-Kennung ist sein Schlüssel in der Datenbank. Ein Gottesdienst, der nie übertragen wurde, lässt sich so nicht aufnehmen.
+
 ## Teilen und Herunterladen
 
 Entschieden: **Lieder werden als Audiodatei geteilt, alles andere als YouTube-Link.** Es gibt keine Auswahl dazwischen.
@@ -99,7 +124,7 @@ Entschieden: **Lieder werden als Audiodatei geteilt, alles andere als YouTube-Li
 - „Lied“ sind die Gruppen, die in der App schon als Musik gelten (`MUSIK` in `kern.js`).
 - Die App lädt nur den Abschnitt des Liedes, schneidet auf dem Handy und wandelt nichts um. Bei Cloudflare wird nichts zusätzlich gespeichert.
 - Geschnitten wird wie beim Abspielen, mit 2 Sekunden Ruhe davor und danach.
-- Dateiname: `2026-12-20 Das ist der Tag.m4a`. Ohne Titel steht dort die Art, zum Beispiel „Orchester“.
+- Dateiname mit Anlass: `2026-12-25 1. Weihnachtstag - Das ist der Tag.m4a`. Ohne Titel steht dort die Art, zum Beispiel „Orchester“.
 - Größe bei 128 kbit/s: ein Lied von 4:35 Minuten etwa 4,5 MB.
 - Weil das Laden dauern kann, zeigt die App erst „Wird vorbereitet“ und danach den Knopf „Senden“. Manche Browser öffnen das Teilen-Fenster nur direkt nach einem Tippen.
 - Kann ein Gerät keine Dateien teilen, wird die Datei stattdessen heruntergeladen.
