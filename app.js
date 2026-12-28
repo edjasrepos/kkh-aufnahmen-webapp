@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.02'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '3.03'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -179,14 +179,14 @@
     const gewaehlt = zFeld[document.querySelector('[name=zArt]:checked').value], stand = JSON.stringify([gewaehlt, gewaehlt && $(gewaehlt).value, [...jeTag]]); if (zStand === stand) return; zStand = stand;
     const am = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', o), setze = (id, n, name) => {
       const alt = $(id).value, summe = new Map(); for (const [d, z] of jeTag) summe.set(d.slice(0, n), (summe.get(d.slice(0, n)) || 0) + z); if (id === gewaehlt && alt && !summe.has(alt)) summe.set(alt, 0);
-      $(id).replaceChildren(...[...summe].sort((a, b) => a[0] < b[0] ? 1 : -1).map(([x, z]) => { if (!zNamen.has(x)) zNamen.set(x, name(x)); const o = new Option(zNamen.get(x) + ' (' + z + ')', x); o.dataset.name = zNamen.get(x); return o; }));
+      $(id).replaceChildren(...[...summe].sort((a, b) => a[0] < b[0] ? 1 : -1).map(([x, z]) => { if (!zNamen.has(x)) zNamen.set(x, name(x)); const o = new Option(zNamen.get(x) + ' (' + z + ')', x); o.dataset.name = zNamen.get(x); if (n === 7) o.dataset.kurz = am(x + '-01', { month: 'short', year: 'numeric' }); return o; }));
       if (summe.has(alt)) $(id).value = alt; $(id).disabled = !summe.size;
     };
     setze('zJahr', 4, x => x); setze('zMonat', 7, x => am(x + '-01', { month: 'long', year: 'numeric' })); setze('zTag', 10, x => (K.feiertag(x) ? K.feiertag(x) + ', ' : '') + am(x, { weekday: 'short' }) + ' ' + kurz(x));
   }
-  function zeitraum() { // [ab, bis, Text]; Vergleich als ISO-Text, ~ steht hinter allen Ziffern
+  function zeitraum() { // [ab, bis, Text, kurzer Text für den Knopf]; Vergleich als ISO-Text, ~ steht hinter allen Ziffern
     const art = document.querySelector('[name=zArt]:checked').value, feld = zFeld[art];
-    if (feld) { const x = $(feld).value; return x ? [x, x + '~', $(feld).selectedOptions[0].dataset.name] : ['', '', 'alle']; }
+    if (feld) { const x = $(feld).value, o = $(feld).selectedOptions[0]; return x ? [x, x + '~', o.dataset.name, o.dataset.kurz] : ['', '', 'alle']; }
     let a = $('zVon').value, b = $('zBis').value; if (art !== 'raum' || (!a && !b)) return ['', '', 'alle']; if (a && b && a > b) [a, b] = [b, a];
     return [a, b, a && b ? (a === b ? kurz(a) : kurz(a) + ' bis ' + kurz(b)) : a ? 'ab ' + kurz(a) : 'bis ' + kurz(b)];
   }
@@ -350,8 +350,8 @@
     box.append(k, hinweis, inhalt); zeige(nahWahl.q === suche ? nahWahl.auf : !treffer); return box;
   }
   // Klappe beschriften: ohne Auswahl nur der Name, sonst nur die Auswahl; Vorleseprogramme hören beides
-  function beschrifte(id, name, wahl) {
-    const s = $(id); s.textContent = wahl || name; s.setAttribute('aria-label', name + ': ' + (wahl || 'alle')); s.parentNode.classList.toggle('gewaehlt', !!wahl); s.parentNode.classList.toggle('lang', wahl.length > 12); s.parentNode.classList.toggle('fest', / von \d/.test(wahl));
+  function beschrifte(id, name, wahl, knapp = wahl) {
+    const s = $(id); s.textContent = knapp || name; s.setAttribute('aria-label', name + ': ' + (wahl || 'alle')); s.parentNode.classList.toggle('gewaehlt', !!wahl); s.parentNode.classList.toggle('lang', knapp.length > 12); s.parentNode.classList.toggle('fest', / von \d/.test(wahl));
   }
   const auswahl = (an, von) => an.length === 1 ? an[0] : an.length + ' von ' + von; // eine Auswahl beim Namen nennen
   function zeichne() {
@@ -362,7 +362,7 @@
     // Was nach Suche und Sonstige übrig bleibt, noch ohne Zeit und Inhalte: daraus kommen die Zahlen in beiden Klappen
     const vorab = new Map(sichtbare().map(v => { const alle = sicht(v), ohne = !!v.wartet && !$('fehlt').checked && !nurUnsicher() && K.passt($('q').value, v, v.such); return [v.id, { alle, ohne, passend: alle.filter(k => (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k)) }]; })), jeTag = new Map();
     for (const v of sichtbare()) { const { alle, ohne, passend } = vorab.get(v.id), z = passend.filter(k => !aus.includes(k.kat)).length + (ohne && !aus.includes(OHNE) ? 1 : 0); if (v.datum && (z || (!v.wartet && !alle.length && !sucht()))) jeTag.set(v.datum, (jeTag.get(v.datum) || 0) + z); }
-    fuelleZeit(jeTag); const [ab, bis, ztext] = zeitraum(); beschrifte('zText', 'Zeit', ab || bis ? ztext : '');
+    fuelleZeit(jeTag); const [ab, bis, ztext, zkurz] = zeitraum(); beschrifte('zText', 'Zeit', ab || bis ? ztext : '', ab || bis ? zkurz : '');
     if (!$('kats').children.length) $('kats').append(...INHALTE.map((x, i) => { const l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.id = 'f' + i; c.value = x; c.onchange = () => setzeAus(c.checked ? aus.filter(y => y !== x) : [...aus, x]); l.append(c, el('span'), el('small', '', 'leise')); return l; }));
     const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1; if (daten.ohne.length) zahl[OHNE] = daten.ohne.length;
     const reihe = [...$('kats').children].sort((a, b) => (zahl[b.children[0].value] || 0) - (zahl[a.children[0].value] || 0)); // häufigste zuerst
@@ -371,6 +371,7 @@
     const da = INHALTE.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)); // leere Gruppen nicht zeigen
     beschrifte('fText', 'Inhalte', an.length < da.length ? auswahl(an.map(anzeige), da.length) : '');
     const sonst = [$('fehlt').checked && 'Titel fehlt', nurUnsicher() && 'Unsicher'].filter(Boolean); beschrifte('oText', 'Sonstige', sonst.length ? auswahl(sonst, 2) : '');
+    const irgendein = !!(ab || bis || an.length < da.length || sonst.length); $('filterWeg').hidden = !irgendein; $('filterZeile').classList.toggle('filtert', irgendein);
     let n = 0, treffer = 0; const enger = !!(ab || bis || an.length < da.length); const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
     const imZeitraum = v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis));
     const baue = (v, alle, l, suche) => () => {
@@ -776,6 +777,9 @@
   }
   const setzeAus = l => { aus = l; neuerFilter(); schreib('filter', JSON.stringify(aus)); schreib('filterOhne', '1'); gesucht = ''; zeigen = SEITE; zeichne(); };
   $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...INHALTE]); $('fLieder').onclick = () => setzeAus(INHALTE.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
+  const leereFilter = () => { $('zVon').value = $('zBis').value = ''; $('fehlt').checked = $('unsicher').checked = false; document.querySelector('[name=zArt][value=""]').checked = true; };
+  // Trichter: Inhalte, Zeit und Sonstige zurücksetzen; das Suchwort bleibt, dafür gibt es das x. Mit der Tastatur nicht ins Leere fallen, der Knopf verschwindet ja
+  $('filterWeg').onclick = e => { leereFilter(); neueSuche(); setzeAus([]); if (!e.detail) $('fText').focus(); };
   document.addEventListener('click', e => { for (const d of document.querySelectorAll('.klapp[open]')) if (!d.contains(e.target)) d.open = false; });
   // Griff am Player: runterziehen verkleinert auf eine Zeile, hochziehen vergrößert, Tippen wechselt. Das Video bleibt sichtbar, YouTube verlangt das.
   const mini = an => { $('spieler').classList.toggle('klein', an); $('sGriff').setAttribute('aria-expanded', !an); $('sGriff').setAttribute('aria-label', an ? 'Player vergrößern' : 'Player verkleinern'); schreib('klein', an ? '1' : ''); };
@@ -845,7 +849,7 @@
   // Von Hand neu geladen: alles wieder anzeigen. Hat das Handy die App nur aus dem Speicher geworfen, bleiben die Filter. Der Player bleibt immer.
   const neuGeladen = () => { const n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload' && !document.wasDiscarded; };
   if (neuGeladen()) {
-    const leere = () => { for (const id of ['q', 'zVon', 'zBis']) $(id).value = ''; $('fehlt').checked = $('unsicher').checked = false; document.querySelector('[name=zArt][value=""]').checked = true; };
+    const leere = () => { $('q').value = ''; leereFilter(); };
     leere(); aus = []; schreib('filter', '[]'); schreib('filterOhne', '1'); addEventListener('DOMContentLoaded', () => { leere(); if (daten.videos.length) zeichne(); }); // der Browser trägt alte Eingaben sonst wieder ein
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
