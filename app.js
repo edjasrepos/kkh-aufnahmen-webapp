@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.0'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '3.01'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -221,7 +221,7 @@
   const istLive = v => !!v.chat && !v.dauer && !!v.seit && jetzt() - v.seit < 4 * 3600 && v.datum === K.tagHier(jetzt());
   function stueck(v, k, alle) { const i = alle.findIndex(x => x.id === k.id), n = alle[i + 1], p = alle[i - 1], e = n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, t = k.von && (!e || k.von < e) ? k.von : k.t, genau = k.bis > t && (!e || k.bis < e), bis = genau ? k.bis : e;
     const start = t !== k.t || (p ? !(p.bis <= t) : !k.bis) ? t : Math.max(p ? p.bis : 0, t - VOR);
-    return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || k.art || 'Ohne Titel', art: k.titel ? k.art : '', musik: K.istMusik(k), live: istLive(v) && k.id !== 'ganz' || undefined, info: wann(v) }; }
+    return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || anzeige(k.art) || 'Ohne Titel', art: k.titel ? anzeige(k.art) : '', musik: K.istMusik(k), live: istLive(v) && k.id !== 'ganz' || undefined, info: wann(v) }; }
   // Der ganze Gottesdienst am Stück, ohne Kapitelgrenzen. Live (jetzt): wie bei YouTube einfach am aktuellen Punkt mitlaufen
   const ganzerEintrag = v => ({ id: 'ganz', t: 0, titel: istLive(v) ? 'Live mithören' : 'Ganzer Gottesdienst' }), ganzStueck = v => ({ ...stueck(v, ganzerEintrag(v), [ganzerEintrag(v)]), jetzt: istLive(v) || undefined });
   const ganzKnopf = v => spielknopf(v.id, 'ganz', ganzerEintrag(v).titel, () => Spieler.spiele([ganzStueck(v)], 0, melde));
@@ -382,11 +382,11 @@
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
-        const kopf = el('strong', k.titel || k.art || 'Ohne Bezeichnung'); d.append(kopf);
+        const kopf = el('strong', k.titel || anzeige(k.art) || 'Ohne Bezeichnung'); d.append(kopf);
         if (suche && k.titel) kopf.replaceChildren(...K.abweichend(suche, k.titel).map(([t, ab]) => ab ? el('span', t, 'anders') : t));
-        const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? k.art : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > start ? dauer(start, ende) : '', k.notiz].filter(Boolean).join(', ');
+        const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? anzeige(k.art) : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > start ? dauer(start, ende) : '', k.notiz].filter(Boolean).join(', ');
         if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu')); if (k.unsicher) d.append(el('span', 'unsicher', 'unsicher'));
-        a.append(z, d); const name = k.titel || k.art, kn = el('div', null, 'knoepfe');
+        a.append(z, d); const name = k.titel || anzeige(k.art), kn = el('div', null, 'knoepfe');
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
         const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, start);
@@ -433,7 +433,7 @@
   function oeffneKapitel(v, k) {
     offen = { von: k && k.von, bis: k && k.bis, t: k ? k.t : undefined, fest: !!k && !!(k.hand || k.auto), video: v.id, id: k ? k.id : 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), neu: !k };
     $('kTitel').textContent = k ? 'Eintrag ändern' : 'Eintrag ergänzen'; $('kVideo').textContent = tag(v.datum);
-    $('iTitel').value = k ? k.titel : ''; $('iArt').value = k ? k.art : ''; $('iZeit').value = k ? K.zeit(k.t) : ''; $('iBis').value = k && k.bis ? K.zeit(k.bis) : ''; $('iNotiz').value = k ? k.notiz : ''; $('iWorte').value = ''; websuche();
+    $('iTitel').value = k ? k.titel : ''; $('iArt').value = k ? anzeige(k.art) : ''; offen.art = k ? k.art : ''; $('iZeit').value = k ? K.zeit(k.t) : ''; $('iBis').value = k && k.bis ? K.zeit(k.bis) : ''; $('iNotiz').value = k ? k.notiz : ''; $('iWorte').value = ''; websuche();
     $('iKat').value = k ? k.kat : ''; katFolgt = !!k && k.kat === autoKat();
     $('bekannt').replaceChildren(...[...new Set(daten.videos.flatMap(x => x.kapitel).filter(x => x.titel && K.istMusik(x)).map(x => x.titel))].sort().map(x => new Option(x)));
     $('finden').open = !!k && K.titelFehlt(k); $('kFehler').textContent = '';
@@ -451,7 +451,7 @@
     try { await arbeit(); } catch (e) { $(feld).textContent = e.message; } finally { beschaeftigt = false; $(knopf).disabled = false; }
   }
   $('fKapitel').onsubmit = e => { e.preventDefault(); mach('kSpeichern', 'kFehler', async () => {
-    const t = K.sekunden($('iZeit').value.trim()), art = $('iArt').value.trim(), titel = $('iTitel').value.trim();
+    const t = K.sekunden($('iZeit').value.trim()), art = $('iArt').value.trim() === anzeige(offen.art) ? offen.art : $('iArt').value.trim(), titel = $('iTitel').value.trim();
     if (t === null) throw fehler('Bitte den Beginn als 7:30 oder 1:33:12 eintragen.');
     const ende = $('iBis').value.trim(), bis = ende ? K.sekunden(ende) : undefined; if (ende && (bis === null || bis <= t)) throw fehler('Das Ende muss eine Zeit nach dem Beginn sein, z. B. 11:20.');
     if (!art && !titel) throw fehler('Bitte einen Titel oder eine Bezeichnung eintragen.');
@@ -472,7 +472,7 @@
   const drin = (l, s) => l.lieder.some(x => x.v === s.v && x.k === s.k);
   const zahlLieder = n => n + (n === 1 ? ' Lied' : ' Lieder');
   // merkt: ein Lied (Haken setzen und entfernen) oder alle gefundenen (nur hinzufügen, nie entfernen)
-  const oeffneMerken = (v, k) => zeigeMerken([{ v: v.id, k: k.id }], k.titel || k.art);
+  const oeffneMerken = (v, k) => zeigeMerken([{ v: v.id, k: k.id }], k.titel || anzeige(k.art));
   $('tKnoepfe').append(...starter(0, '', () => gefunden));
   $('tKnoepfe').append(plus('alle gefundenen Lieder', () => zeigeMerken(gefunden.map(s => ({ v: s.video, k: s.kid })), zahlLieder(gefunden.length) + ' hinzufügen', true)));
   function zeigeMerken(l, titel, alle) {
@@ -547,7 +547,7 @@
     if (!eingang) return;
     if (!verwaltet()) { melde('Dieser Link enthält Vorschläge. Übernehmen kann sie nur, wer die App verwaltet.'); eingang = null; return; }
     const bekannte = eingang.filter(s => daten.videos.some(v => v.id === s.video));
-    const was = k => k ? [K.zeit(k.t), k.art, k.titel, anzeige(k.kat), k.notiz].filter(Boolean).join(' | ') : '';
+    const was = k => k ? [K.zeit(k.t), anzeige(k.art), k.titel, anzeige(k.kat), k.notiz].filter(Boolean).join(' | ') : '';
     $('vListe').replaceChildren(...bekannte.map((s, i) => {
       const v = daten.videos.find(x => x.id === s.video), alt = v.kapitel.find(k => k.id === s.kapitel.id), d = el('div', null, 'vor'), l = el('label', null, 'haken'), c = el('input'); c.type = 'checkbox'; c.checked = !vonYt || s.art === 'neu'; c.dataset.i = i; l.append(c, tag(v.datum)); d.append(l);
       const p = el('p', 'Bisher: '); p.append(alt ? el('del', was(alt)) : 'kein Eintrag'); const q = el('p', vonYt ? 'YouTube: ' : 'Neu: '); q.append(el('strong', s.art === 'weg' ? 'nicht mehr vorhanden, entfernen' : was(s.kapitel))); d.append(p, q); return d;
