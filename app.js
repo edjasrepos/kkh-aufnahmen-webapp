@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.06'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '3.07'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -607,7 +607,20 @@
   // ---------- Einstellungen ----------
   $('version').textContent = 'Version ' + VERSION;
   const einladung = () => heim() + '#e=' + lies('code');
+  // Gespeicherte Schlüssel ansehen oder kopieren: nur für Creator, zuerst immer verdeckt, nach 30 Sekunden wieder
+  const SCHLUESSEL = [['ePat', 'pat', 'GitHub-Schlüssel'], ['eYt', 'yt', 'YouTube-Schlüssel'], ['eCode', 'code', 'Zugangscode']].map(([feld, n, name]) => {
+    const reihe = el('div', null, 'reihe schluessel'), text = el('code'), zeig = el('button', 'Anzeigen'), kopie = el('button', 'Kopieren'); text.id = feld + 'Text'; text.hidden = true;
+    for (const [b, was] of [[zeig, 'anzeigen'], [kopie, 'kopieren']]) { b.type = 'button'; b.setAttribute('aria-label', name + ' ' + was); }
+    zeig.onclick = () => { const an = text.hidden; verdecke(); if (an) decke(); };
+    const decke = () => { text.textContent = lies(n); text.hidden = false; zeig.textContent = 'Verbergen'; zeig.setAttribute('aria-label', name + ' verbergen'); verdeckUhr = setTimeout(verdecke, 30000); };
+    kopie.onclick = async () => { try { await navigator.clipboard.writeText(lies(n)); kopie.textContent = 'Kopiert'; setTimeout(() => { kopie.textContent = 'Kopieren'; }, 2500); } catch (e) { verdecke(); decke(); getSelection().selectAllChildren(text); } }; // dann von Hand kopieren
+    reihe.append(zeig, kopie, text); $(feld).after(reihe);
+    return { n, reihe, zu: () => { text.textContent = ''; text.hidden = true; zeig.textContent = 'Anzeigen'; zeig.setAttribute('aria-label', name + ' anzeigen'); } };
+  });
+  let verdeckUhr = 0; const verdecke = () => { clearTimeout(verdeckUhr); for (const s of SCHLUESSEL) s.zu(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) verdecke(); }); $('verwalten').addEventListener('toggle', verdecke);
   function zeigeEinst() {
+    verdecke(); for (const s of SCHLUESSEL) s.reihe.hidden = !verwaltet() || !lies(s.n);
     $('eOeffnen').value = ziel[lies('oeffnen')] ? lies('oeffnen') : 'fragen'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
     $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
@@ -615,6 +628,7 @@
   }
   const zeigeHinweis = an => { $('lHinweis').hidden = !an; $('lInfo').setAttribute('aria-expanded', an); }; $('lInfo').onclick = () => zeigeHinweis($('lHinweis').hidden);
   function zeigeTab(id) {
+    verdecke();
     for (const x of ['liste', 'dListen', 'dEinst']) $(x).hidden = x !== id;
     document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     if (id === 'dListen') { gezeigt.clear(); zeigeListen(); } zeigeHinweis(false); if (id === 'dEinst') { zeigeEinst(); $('sMeldung').textContent = ''; document.querySelectorAll('#dEinst details').forEach(d => { d.open = false; }); } scrollTo(0, 0); folgt = ''; folge();

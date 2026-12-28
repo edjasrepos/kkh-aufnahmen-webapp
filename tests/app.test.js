@@ -43,6 +43,15 @@ const bilder = process.env.BILDER;
   const c = await geraet({ viewport: { width: 900, height: 900 } }); await c.goto(url);
   a.ok(await c.isVisible('#willkommen')); a.ok(!await c.isVisible('#zuNeu'));
   await c.click('[data-tab=dEinst]'); await c.click('#verwalten summary'); await c.fill('#ePat', 'pat'); await c.fill('#eYt', 'yt'); await c.click('#eSpeichern'); await c.waitForSelector('#dEinst', { state: 'hidden' });
+  { // Gespeicherte Schlüssel ansehen: zuerst verdeckt, immer nur einer, nach 30 Sekunden oder beim Verlassen wieder zu; ohne Verwalten keine Knöpfe
+    const zeig = f => c.click('#' + f + ' + .schluessel button >> nth=0'), auf = f => c.isVisible('#' + f + 'Text'), oeffne = async () => { await c.click('[data-tab=dEinst]'); await c.click('#verwalten summary'); };
+    await c.evaluate(() => { localStorage['kkh:yt'] = 'yt-geheim'; }); await oeffne(); for (const f of ['ePat', 'eYt', 'eCode']) a.ok(!await auf(f)); a.ok(!(await c.textContent('#verwalten')).includes('yt-geheim'));
+    await zeig('eYt'); a.equal(await c.textContent('#eYtText'), 'yt-geheim'); a.ok(await auf('eYt')); await zeig('eCode'); a.equal(await c.textContent('#eCodeText'), await c.evaluate(() => localStorage['kkh:code'])); a.ok(!await auf('eYt')); a.equal(await c.textContent('#eYtText'), ''); await zeig('eCode'); a.ok(!await auf('eCode'));
+    if (process.env.BILD) { await zeig('eCode'); await c.screenshot({ path: process.env.BILD }); await zeig('eCode'); }
+    await c.evaluate(() => { window.altUhr = setTimeout; window.setTimeout = (f, ms) => altUhr(f, ms === 30000 ? 300 : ms); }); await zeig('ePat'); a.ok(await auf('ePat')); await c.waitForSelector('#ePatText', { state: 'hidden', timeout: 3000 }); await c.evaluate(() => { window.setTimeout = altUhr; });
+    await zeig('eYt'); await c.click('[data-tab=liste]'); a.equal(await c.textContent('#eYtText'), '');
+    await c.evaluate(() => { window.kopiert = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { kopiert.push(t); } } }); }); await oeffne(); await c.click('#eYt + .schluessel button >> nth=1'); await warte(c, '#eYt + .schluessel', 'Kopiert'); a.deepEqual(await c.evaluate(() => { delete navigator.clipboard; return kopiert; }), ['yt-geheim']); a.ok(!await auf('eYt'));
+    await creator(c, false); await c.click('[data-tab=liste]'); await oeffne(); a.equal(await c.locator('.schluessel:visible').count(), 0); await creator(c, true); await c.evaluate(() => { localStorage['kkh:yt'] = 'yt'; }); await c.click('[data-tab=liste]'); }
   await c.click('#zuNeu'); await c.fill('#nLinks', 'https://m.youtube.com/watch?v=AAAAAAAAAAA https://youtu.be/BBBBBBBBBBB\nhttps://youtu.be/CCCCCCCCCCC'); konflikt = 1; await c.click('#nLos');
   await warte(c, '#meldung', 'Hinzugefügt: 2, Kapitel folgen: 1'); await c.waitForSelector('#dNeu', { state: 'hidden' });
   { // Ohne Kapitel: sofort sichtbar und abspielbar; Aktualisieren im Menü und für alle

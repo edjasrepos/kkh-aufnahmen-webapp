@@ -143,3 +143,4 @@ body.auto { overflow: hidden; }
 @media (min-width: 341px) { #sZeit:empty { margin-right: -9px; } } /* ohne Zeit rückt „1x“ nach links */
 #sTitel.lauf { display: block; white-space: nowrap; overflow: hidden; text-overflow: clip; } #sTitel.lauf span { display: inline-block; will-change: transform; } /* langer Titel läuft langsam durch, siehe laufe() in spieler.js */
 #kats .keine { opacity: .5; } /* mit den übrigen Filtern bleibt hier nichts */
+.schluessel { margin-top: 8px; } .schluessel code { flex-basis: 100%; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
