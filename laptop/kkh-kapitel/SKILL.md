@@ -104,6 +104,7 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 - Wird sie durch eine Strophe oder ein Gebet unterbrochen, heißt der nächste Teil „Bibelstelle (Fortsetzung)“.
 
 **Übriges**
+- Gebete: Die Kategorie (`kat`) bleibt genau „Gebet/Abschluss“. Nicht in „Gebet“ ändern, sonst verwirft die App den Eintrag. Dazu als Bezeichnung (`art`) immer „Gebet“ eintragen, nie „Gebet/Abschluss“ und nie leer. Beispiel: `{"von":"15:52","bis":"16:52","kat":"Gebet/Abschluss","art":"Gebet","titel":""}`
 - Glaubensbekenntnis: Gebet/Abschluss, Titel „Glaubensbekenntnis“, `unsicher`.
 - Am Schluss: Gebet/Abschluss „Schlussgebet, Vaterunser und Segen“, ein einziger Eintrag, ab dem hörbaren Beginn des Gebets.
   - Der gesungene Dank „Tausend, tausendmal sei dir“ nach dem Segen und das folgende „In Jesu Namen, Amen“ gehören dazu. Dafür nie einen eigenen Eintrag anlegen, auch nicht als Gemeinsamer Gesang.

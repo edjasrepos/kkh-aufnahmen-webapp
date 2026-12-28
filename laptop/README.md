@@ -6,6 +6,8 @@ Ein YouTube-Link im angepinnten Laptop-Chat genügt. Der Skill `kkh-kapitel` öf
 - `live.js`: Tonpegel, Bilder und Spracherkennung im YouTube-Tab. Es wird nichts gespeichert.
 - `senden.js`: prüft die Tabelle, verschließt sie (`pruefer/umschlag.js`) und schickt sie als `tabellen/eingang.txt` ins Daten-Repo. GitHub trägt sie ein.
 - `youtube.js`: macht aus der fertigen Tabelle den Kapiteltext für die YouTube-Beschreibung.
+- `youtube-kurz.js`: derselbe Text kurz, mit den eingeklappten Gruppen der App (`K.gruppen`), nach Vortragsliedern mit der Endzeit als leerem Kapitel.
+- `berichtige.js`: einzelne Einträge in der App ansehen oder ändern, gleicher Weg wie `senden.js`.
 - `alt-sichern.js`: einmalige Reserve der früheren Seitenfunktionen.
 
 Hier stehen nie Videolinks, Titel von Videos oder Tabellen.
