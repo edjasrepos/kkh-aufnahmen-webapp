@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.04'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '3.06'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -287,7 +287,22 @@
   { const b = el('button'); b.type = 'button'; b.id = 'sTeilen'; b.title = 'Teilen'; b.setAttribute('aria-label', 'Teilen'); b.append(symbol('M15.700 6.300 8.300 10.700M8.300 13.300l7.400 4.400M20.500 5a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M8.500 12a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M20.500 19a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0'));
     b.onclick = () => { const s = Spieler.gezeigt(); if (s) teileStueck(s); }; $('sSeite').append(b); }
   function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
-  document.addEventListener('spieler', spielknoepfe);
+  document.addEventListener('spieler', () => { spielknoepfe(); folge(); });
+  // Playlist der Reihe nach: Kommt ein anderer Titel dran oder geht die Playlist neu auf, springt die Liste zu ihm; darüber steht der Kopf der Playlist (.oben).
+  // Scrollt man selbst, läuft alles normal mit, bis der nächste Titel kommt. Wird gerade gescrollt, wartet der Sprung, bis eine Sekunde Ruhe ist
+  let selbst = 0, sprungZu = -1, warteUhr = 0; // selbst: wann zuletzt von Hand gescrollt wurde; sprungZu: Stelle des letzten eigenen Sprungs
+  const gescrollt = () => { if (Math.abs(scrollY - sprungZu) < 3) return; sprungZu = -1; selbst = Date.now(); for (const x of document.querySelectorAll('#lInhalt .oben')) x.classList.remove('oben'); }; addEventListener('scroll', gescrollt, { passive: true });
+  addEventListener('click', () => { selbst = 0; }, true); // wer tippt, scrollt nicht mehr
+  let folgt = '', quelle = {}; // quelle: aus welcher Playlist gespielt wird; gilt weiter, wenn sie sich währenddessen ändert
+  function folge() {
+    const s = Spieler.aktuell(), alle = [...document.querySelectorAll('#lInhalt .pl')]; if (s && s.liste !== quelle.liste) quelle = { liste: s.liste };
+    const gleich = s && !s.fertig ? alle.filter(d => spieltListe(d.querySelector('.pille').liste())) : [], d = gleich.find(x => x.offen()) || gleich[0] || alle.find(x => x.dataset.id === quelle.id); if (gleich.length) quelle.id = d.dataset.id;
+    if ($('dListen').hidden) { folgt = ''; return; } if (sprungZu >= 0 && folgt) gescrollt(); // der Player kann sich melden, bevor das Scrollen gemeldet ist
+    const li = s && !s.fertig && !zufall && d && d.offen() ? d.zeileVon(s) : null, was = li ? [d.dataset.id, s.video, s.kid].join(' ') : '';
+    const neu = was !== folgt, kopf = li && d.querySelector('.plkopf'); for (const x of document.querySelectorAll('#lInhalt .oben')) if (neu || x !== kopf) x.classList.remove('oben');
+    clearTimeout(warteUhr); const ruhe = 1000 - (Date.now() - selbst); if (li && neu && ruhe > 0) { warteUhr = setTimeout(folge, ruhe); return; }
+    if (li && (neu || sprungZu >= 0)) { scrollBy(0, li.getBoundingClientRect().top - kopf.getBoundingClientRect().height); sprungZu = scrollY; kopf.classList.add('oben'); } folgt = was;
+  }
   // Geschwindigkeit wählen, Stufen wie bei YouTube, 1x in der Mitte
   for (const b of document.querySelectorAll('.tempo')) b.onclick = () => {
     $('teListe').replaceChildren(...[2, 1.75, 1.5, 1.25, 1, 0.75, 0.5, 0.25].map(x => { const k = el('button', String(x).replace('.', ',') + 'x' + (x === 1 ? ' (normal)' : '')); k.type = 'button'; k.setAttribute('aria-pressed', x === Spieler.tempo()); k.onclick = () => { $('dTempo').close(); Spieler.setzeTempo(x); }; return k; }));
@@ -507,7 +522,7 @@
     mehrPl.disconnect(); const beide = [...listen, ...festeListen()]; plIds = beide.map(l => l.id);
     $('lInhalt').replaceChildren(...(beide.length ? beide.map(l => {
       const d = el('section', null, 'pl'), st = l.st || l.lieder.map(aufloesen), da = st.filter(Boolean), r = el('div', null, 'plkopf'), ol = el('ol'), n = el('button', null, 'plname'), anzahl = da.every(x => x.musik) ? zahlLieder(l.lieder.length) : l.lieder.length + (l.lieder.length === 1 ? ' Eintrag' : ' Einträge'); n.type = 'button';
-      n.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); if (!ol.hidden && !ol.children.length) fuelle(gezeigt.get(l.id) || PL); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); zeigeAllePl(); spielknoepfe(); };
+      n.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', l.name), el('span', anzahl, 'leise')); const zu = () => { ol.hidden = !offene.has(l.id); if (!ol.hidden && !ol.children.length) fuelle(gezeigt.get(l.id) || PL); n.setAttribute('aria-expanded', !ol.hidden); }; n.onclick = () => { if (!offene.delete(l.id)) offene.add(l.id); zu(); zeigeAllePl(); spielknoepfe(); folge(); };
       r.append(n, ...starter(da.length, 'Abspielen: ' + l.name, () => da), punkte(l.name, anzahl, () => l.fest ? [['In eigene Playlist übernehmen', () => zeigeMerken(l.lieder, anzahl + ' hinzufügen', true)]] : [
         ['Umbenennen', () => { const x = prompt('Name der Playlist', l.name); if (x && x.trim()) { l.name = x.trim().slice(0, 60); neu(); } }],
         ['Playlist löschen', () => { if (confirm('Playlist „' + l.name + '“ löschen?')) { listen = listen.filter(y => y !== l); neu(); } }, 'gefahr']]));
@@ -524,9 +539,11 @@
         const von = ol.querySelectorAll('li').length; mehrPl.unobserve(ol.lastChild || ol); ol.append(...l.lieder.slice(von, bis).map((s, j) => zeile(s, von + j))); gezeigt.set(l.id, bis);
         if (bis < l.lieder.length) { const e = ol.lastChild; e.mehr = () => { e.mehr = null; fuelle(bis + PL); spielknoepfe(); }; mehrPl.observe(e); }
       };
+      d.dataset.id = l.id; d.offen = () => !ol.hidden;
+      d.zeileVon = x => { const i = st.findIndex(k => k && k.video === x.video && k.kid === x.kid); if (i >= ol.children.length) { fuelle(Math.ceil((i + 1) / PL) * PL); spielknoepfe(); } return ol.children[i] || null; };
       zu(); d.append(r, ol); return d;
     }) : [el('p', 'Noch keine Playlist. Tippe bei einem Eintrag auf das Plus.')]));
-    zeigeAllePl(); spielknoepfe();
+    zeigeAllePl(); spielknoepfe(); folge();
   }
 
 
@@ -600,7 +617,7 @@
   function zeigeTab(id) {
     for (const x of ['liste', 'dListen', 'dEinst']) $(x).hidden = x !== id;
     document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    if (id === 'dListen') { gezeigt.clear(); zeigeListen(); } zeigeHinweis(false); if (id === 'dEinst') { zeigeEinst(); $('sMeldung').textContent = ''; document.querySelectorAll('#dEinst details').forEach(d => { d.open = false; }); } scrollTo(0, 0);
+    if (id === 'dListen') { gezeigt.clear(); zeigeListen(); } zeigeHinweis(false); if (id === 'dEinst') { zeigeEinst(); $('sMeldung').textContent = ''; document.querySelectorAll('#dEinst details').forEach(d => { d.open = false; }); } scrollTo(0, 0); folgt = ''; folge();
   }
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => zeigeTab(b.dataset.tab)); zeigeTab('liste');
   $('fEinst').onsubmit = e => { e.preventDefault(); mach('eSpeichern', 'eFehler', async () => {
