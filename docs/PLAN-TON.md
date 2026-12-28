@@ -234,7 +234,7 @@ Der Blindtest (Ton und Folien aus der Datei gegen die vorhandenen Kapitel) ist f
 
 1. In OBS „Automatisch aufnehmen, wenn gestreamt wird“ einschalten, „Aufnahme fortsetzen, wenn der Stream beendet wird“ ausgeschaltet lassen. Format MKV, Qualität wie Stream. „Automatisch in MP4 umwandeln“ (Remux) ausgeschaltet lassen, sonst liegt jede Aufnahme doppelt im Ordner. Unter der Woche testen.
 2. Freien Platz und Tonbitrate auf dem Kirchenrechner notieren.
-3. Cloudflare-Konto der Gemeinde anlegen und R2 einschalten.
+3. ~~Cloudflare-Konto der Gemeinde, Buckets und Secrets im Daten-Repo~~ angelegt laut Edja am 28.12.2026. Zugriff noch nicht geprüft, das geschieht in Stufe 0.
 4. Zwei bis fünf Tondateien für Stufe 0 und 1 auswählen, zum Beispiel aus der vorhandenen OBS-Testdatei.
 5. Mit der Gemeinde bestätigen, dass Lieder als Datei weitergegeben werden dürfen.
 
