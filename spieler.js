@@ -8,9 +8,20 @@ const Spieler = (() => {
   async function wachbleiben(an) { // Bildschirm anlassen, sonst hält YouTube an
     try { if (an && !wach && !document.hidden) { wach = await navigator.wakeLock.request('screen'); wach.addEventListener('release', () => { wach = null; }); } else if (!an && wach) await wach.release(); } catch (e) { /* nicht unterstützt */ }
   }
+  // Zu langer Titel läuft langsam durch, springt an den Anfang zurück und läuft wieder vorwärts (Mini- und Maxi-Player). Beim Autofahren steht er still, ebenso bei „Bewegung reduzieren“.
+  let lauf = null, laufStand = '', breit = null;
+  function laufe() {
+    const t = $('sTitel'), s = t.firstElementChild; if (!s) return;
+    const stand = () => [t.textContent, $('spieler').className, t.clientWidth].join('|'); if (stand() === laufStand && (!lauf || lauf.effect.target === s)) return;
+    if (lauf) lauf.cancel(); lauf = null; t.classList.remove('lauf'); laufStand = stand(); if (!t.clientWidth || $('spieler').classList.contains('auto') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 3) return;
+    t.classList.add('lauf'); laufStand = stand(); const weg = s.offsetWidth - t.clientWidth; if (weg < 2) return;
+    const hin = weg / 30 * 1000, ruhe = 2000, ganz = hin + 2 * ruhe, bei = x => 'translateX(' + -x + 'px)'; // 30 Pixel je Sekunde, an beiden Enden 2 Sekunden Ruhe
+    lauf = s.animate([{ transform: bei(0), offset: 0 }, { transform: bei(0), offset: ruhe / ganz }, { transform: bei(weg), offset: (ruhe + hin) / ganz }, { transform: bei(weg), offset: 1 }], { duration: ganz, iterations: Infinity });
+  }
   function zeige() {
-    document.dispatchEvent(new Event('spieler')); // Knöpfe in der Liste nachziehen
-    const s = liste[nr]; $('sTitel').textContent = s.titel; const wann = document.createElement('span'); wann.textContent = s.info ? s.info.replace(/(\. )(?=[A-Z])/, '.\u00a0') : ''; $('sInfo').replaceChildren((s.art ? s.art + ', ' : '') + (nr + 1) + ' von ' + liste.length + (s.info ? '\n' : ''), wann); // zwei Zeilen: Gruppenlied, 19 von 272 / 06.12.2026, 2. Advent
+    if (!breit) { breit = new ResizeObserver(() => laufe()); breit.observe($('sTitel')); breit.observe($('spieler')); } document.dispatchEvent(new Event('spieler')); // Knöpfe in der Liste nachziehen
+    const s = liste[nr]; if ($('sTitel').textContent !== s.titel || !$('sTitel').firstElementChild) { const lauf = document.createElement('span'); lauf.textContent = s.titel; $('sTitel').replaceChildren(lauf); } laufe(); const wann = document.createElement('span'); wann.textContent = s.info ? s.info.replace(/(\. )(?=[A-Z])/, '.\u00a0') : ''; $('sInfo').replaceChildren((s.art ? s.art + ', ' : '') + (nr + 1) + ' von ' + liste.length + (s.info ? '\n' : ''), wann); // zwei Zeilen: Gruppenlied, 19 von 272 / 06.12.2026, 2. Advent
     $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1;
   }
   // halt: gemerkte Stelle nach dem Neuladen, solange YouTube noch nicht läuft; beginn: Stelle, ab der geladen wurde

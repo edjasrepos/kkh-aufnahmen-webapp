@@ -2,10 +2,13 @@
 
 Ein YouTube-Link im angepinnten Laptop-Chat genügt. Der Skill `kkh-kapitel` öffnet das Video in Chrome, hört rein und schickt die Kapitel nacheinander in die App.
 
-- `kkh-kapitel/SKILL.md`: Ablauf und Regeln der Einteilung. Auf dem Laptop nach `%USERPROFILE%\.claude\skills\kkh-kapitel` kopieren.
+- `kkh-kapitel/SKILL.md`: Ablauf und Regeln der Einteilung. Liegt als Plugin im Claude-Konto und liest beim Start die Fassung von hier.
 - `live.js`: Tonpegel, Bilder und Spracherkennung im YouTube-Tab. Es wird nichts gespeichert.
 - `senden.js`: prüft die Tabelle, verschließt sie (`pruefer/umschlag.js`) und schickt sie als `tabellen/eingang.txt` ins Daten-Repo. GitHub trägt sie ein.
 - `youtube.js`: macht aus der fertigen Tabelle den Kapiteltext für die YouTube-Beschreibung.
+- `youtube-kurz.js`: derselbe Text kurz, mit den eingeklappten Gruppen der App (`K.gruppen`), nach Vortragsliedern mit der Endzeit als leerem Kapitel.
+- `berichtige.js`: einzelne Einträge in der App ansehen oder ändern, gleicher Weg wie `senden.js`.
+- `gesamt.js`: holt den ganzen Stand aus der App und schreibt ihn lesbar ins private Repo `kkh-aufnahmen` (`gesamt/gottesdienste.json` und `gesamt/eintraege.csv`).
 - `alt-sichern.js`: einmalige Reserve der früheren Seitenfunktionen.
 
 Hier stehen nie Videolinks, Titel von Videos oder Tabellen.

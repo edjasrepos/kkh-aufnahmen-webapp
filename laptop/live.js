@@ -40,13 +40,16 @@
   // Stellen, an denen sich der Ton deutlich ändert oder eine Pause liegt: Vorschläge zum Hinhören, keine fertigen Kapitel
   function stellen(a, b) {
     const r = [], stark = []; let pause = null;
+    // guete: wie sauber eine Stelle ihre Umgebung in zwei gleichmäßige Hälften teilt; Stille zählt höchstens 60, sonst überdeckt sie den Wechsel
+    const unruhe = l => { l = l.map(x => Math.min(x, 60)); const m = mitte(l); return l.reduce((s, x) => s + Math.abs(x - m), 0); }, guete = (v, n) => unruhe([...v, ...n]) - unruhe(v) - unruhe(n);
     for (let i = Math.floor(a / 2); i < b / 2; i++) {
       const w = wert(i); if (w === null) { pause = null; continue; }
-      if (w >= 60) { if (pause === null) pause = i; } else if (pause !== null) { if (i - pause >= 2) r.push([pause * 2, 'Pause bis ' + zeit(i * 2)]); pause = null; }
+      if (w >= 60) { if (pause === null) pause = i; } else if (pause !== null) { if (i - pause >= 2) r.push([pause * 2, 'Pause bis ' + zeit(i * 2), i * 2]); pause = null; }
       const vor = [], nach = []; for (let j = 1; j <= 10; j++) { const x = wert(i - j), y = wert(i + j - 1); if (x !== null) vor.push(x); if (y !== null) nach.push(y); }
-      if (vor.length > 7 && nach.length > 7) { const streu = l => mitte(l.map(x => Math.abs(x - mitte(l)))), d = Math.abs(mitte(vor) - mitte(nach)) + 1.5 * Math.abs(streu(vor) - streu(nach)); if (d >= 9) stark.push([i * 2, 'Pegel ' + mitte(vor) + ' → ' + mitte(nach), d + 2 * Math.abs(mitte(vor.slice(0, 3)) - mitte(nach.slice(0, 3))) / 3]); }
+      if (vor.length > 7 && nach.length > 7) { const streu = l => mitte(l.map(x => Math.abs(x - mitte(l)))), d = Math.abs(mitte(vor) - mitte(nach)) + 1.5 * Math.abs(streu(vor) - streu(nach)); if (d >= 9) stark.push([i * 2, 'Pegel ' + mitte(vor) + ' → ' + mitte(nach), guete(vor, nach)]); }
     }
-    for (const x of stark.sort((x, y) => y[2] - x[2])) if (!r.some(y => Math.abs(x[0] - y[0]) < 20)) r.push(x); // je Umgebung nur die stärkste Änderung
+    const wechsel = []; for (const x of stark.sort((x, y) => y[2] - x[2])) if (!wechsel.some(y => Math.abs(x[0] - y[0]) < 20)) wechsel.push(x); // je Umgebung nur die stärkste Änderung
+    r.push(...wechsel.filter(x => !r.some(y => x[0] >= y[0] - 2 && x[0] <= y[2] + 2))); // eine Pause verdrängt nur die Änderung an ihr selbst, nicht den Liedbeginn kurz danach
     return r.sort((x, y) => x[0] - y[0]);
   }
 

@@ -1,5 +1,6 @@
 // Reinhören (laptop/live.js) an einem erzeugten Video mit bekannten Übergängen. Aufruf: node tests/live.test.js video.webm (Erzeugen siehe laptop/README.md)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), a = require('node:assert/strict');
+if (!process.argv[2] || !fs.existsSync(process.argv[2])) { console.error('Testvideo fehlt, siehe laptop/README.md. Aufruf: node tests/live.test.js test.webm'); process.exit(1); }
 (async () => {
   const film = fs.readFileSync(process.argv[2]), js = fs.readFileSync(path.join(__dirname, '../laptop/live.js'), 'utf8');
   const antwort = { videoDetails: { videoId: 'NNNNNNNNNNN', title: 'Gottesdienst {"27.12.2026"}', isLive: true, lengthSeconds: '0' }, microformat: { playerMicroformatRenderer: { liveBroadcastDetails: { isLiveNow: true, startTimestamp: '2026-12-27T08:55:00+00:00' } } }, playabilityStatus: { status: 'OK' } };
@@ -18,6 +19,8 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
   const nah = (liste, t, d) => liste.some(x => { const [m, s] = x.split(' ')[0].split(':'); return Math.abs(+m * 60 + +s - t) <= d; });
   a.ok(n.stand.messen.fertig); a.ok(nah(n.stellen, 60, 4) && nah(n.stellen, 120, 6), 'Übergänge'); a.ok(nah(n.bildwechsel, 60, 8) && nah(n.bildwechsel, 120, 8), 'Bildwechsel');
   await p.bringToFront(); a.equal(await frag(p, 'KKH.blatt([10, 90, 150])'), 'fertig'); if (process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/blatt.png' });
+  // echte Messwerte: Pause 1:52 bis 1:56 darf den Wechsel bei 2:00 nicht verdrängen
+  a.deepEqual(await frag(p, `KKH.S.pegel.clear(); [...Array(30).fill(23), 99, 99, 41, 29, 99, 29, 52, 99, 29, 99, 29, 99, 36, 29, 99, 29, 90, 99, 29, 99, 29, 34, 34, 29, 99, 29, 99, 99, 29, 99, ...Array(30).fill(17)].forEach((w, i) => KKH.S.pegel.set(i, [w])); KKH.stellen(0, 180).filter(x => /^(1:00|1:52|2:)/.test(x))`), ['1:00 Pause bis 1:04', '1:52 Pause bis 1:56', '2:00 Pegel 34 → 17']);
   const s = await frag(l, 'KKH.stand()'); console.log(JSON.stringify(s)); a.equal(s.messen.live, true); a.equal(s.tempo, 1); const [m, x] = s.bei.split(':'), [m2, x2] = s.rand.split(':'); a.ok(m2 * 60 + +x2 - m * 60 - x <= 20, 'nah am Rand');
   // Spracherkennung nachgestellt: meldet jede Sekunde einen Satz und bricht nach drei Sätzen ab wie das Original nach einer Weile
   await frag(l, `window.offen = 0; window.meist = 0; window.SpeechRecognition = class { start(t) { if (!t || t.readyState !== 'live') throw new Error('keine Spur'); meist = Math.max(meist, ++offen); let n = 0; this.u = setInterval(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'Satz ' + ++n }], { isFinal: true })] }); if (n === 3) this.stop(); }, 1000); } stop() { if (!this.u) return; clearInterval(this.u); this.u = 0; offen--; setTimeout(() => this.onend(), 50); } }; 1`);
