@@ -29,6 +29,12 @@ test('Tonplayer', async t => {
   }
   const sek = async p => { const m = (await p.textContent('#sZeit')).split(' / ')[0].split(':').map(Number); return m.reduce((x, y) => x * 60 + y, 0); }, start = (p, titel) => p.locator('#videos .kapitel', { hasText: titel }).locator('.eintrag').click(), an = p => p.waitForSelector('#sPause.an'), bis = (p, x) => p.waitForFunction(x => document.querySelector('#sTitel').textContent === x, x);
 
+  await t.test('Geschwindigkeit verdeckt Datum und Anlass nicht', async () => {
+    const { p } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); await start(p, 'Johannes 3, 16'); await an(p); await p.click('#sTempo'); await p.locator('#teListe button', { hasText: '2x' }).first().click(); await p.waitForSelector('#sTempo.an');
+    for (const width of [412, 360, 320]) { await p.setViewportSize({ width, height: 839 }); await p.waitForTimeout(100); const m = await p.evaluate(() => { const q = x => document.querySelector(x).getBoundingClientRect(), t = q('#sTempo'); return { info: q('#sInfo span').bottom, zeit: q('#sZeit').top, oben: t.top, unten: t.bottom, balken: q('#sBalken').top, text: document.querySelector('#sInfo').textContent }; });
+      if (bilder) await p.screenshot({ path: bilder + '/tontempo' + width + '.png' }); a.ok(m.oben >= m.info, 'Abstand bei ' + width + ': ' + JSON.stringify(m)); }
+    await p.context().close();
+  });
   await t.test('spielt, springt, pausiert, ohne YouTube und ohne Tippschutz', async () => {
     const { p, s } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); await start(p, 'Johannes 3, 16'); await an(p); await p.waitForFunction(() => /^0:0[1-4] \/ 3:2/.test(document.querySelector('#sZeit').textContent));
     a.equal(s.ton[0], '/kkh-aufnahmen/' + TON + '.m4a'); a.equal(s.youtube, 0, 'nichts von YouTube'); a.ok(!await p.isVisible('#sSperre')); a.match(await p.getAttribute('#sBild img', 'src'), /kirche-512/); if (bilder) await p.screenshot({ path: bilder + '/ton.png' });
