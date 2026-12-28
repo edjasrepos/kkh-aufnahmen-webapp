@@ -3,6 +3,7 @@
 // node gesamt.js                holen, schreiben, ins private Repo hochladen
 // node gesamt.js --nur-lokal    ohne Hochladen
 // Die App ist die Quelle: Die Dateien werden jedes Mal neu geschrieben. Nur „audio“ (datei, versatz in Sekunden) wird von Hand in der JSON gepflegt und bleibt erhalten.
+// „dauer“ (Länge des ganzen Videos in Sekunden) bleibt ebenfalls stehen, wenn die App keine kennt.
 // Ordner: KKH_DATEN und KKH_ARCHIV, sonst neben diesem Repo. Ist das Archiv öffentlich, wird nichts geschrieben.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process'), K = require('../kern.js'), U = require('../pruefer/umschlag.js');
@@ -26,11 +27,11 @@ async function hole() {
   throw new Error('Keine Antwort von GitHub. Später noch einmal.');
 }
 function baue({ videos, ohne }, alt) {
-  const audio = new Map(((alt && alt.gottesdienste) || []).filter(g => g.audio).map(g => [g.video, g.audio])), leer = { datei: '', versatz: 0 };
-  const g = [...videos, ...ohne.map(v => ({ ...v, kapitel: [] }))].sort((a, b) => a.datum.localeCompare(b.datum) || a.id.localeCompare(b.id)).map(({ id, titel, datum, dauer, kapitel, ...rest }) => ({ video: id, datum, titel, dauer: dauer || 0, audio: audio.get(id) || leer, ...rest,
+  const audio = new Map(((alt && alt.gottesdienste) || []).filter(g => g.audio).map(g => [g.video, g.audio])), lang = new Map(((alt && alt.gottesdienste) || []).map(g => [g.video, g.dauer])), leer = { datei: '', versatz: 0 };
+  const g = [...videos, ...ohne.map(v => ({ ...v, kapitel: [] }))].sort((a, b) => a.datum.localeCompare(b.datum) || a.id.localeCompare(b.id)).map(({ id, titel, datum, dauer, kapitel, ...rest }) => ({ video: id, datum, titel, dauer: dauer || lang.get(id) || 0, audio: audio.get(id) || leer, ...rest,
     eintraege: kapitel.map(k => ({ ...k, beginn: K.zeit(k.von || k.t), ende: k.bis ? K.zeit(k.bis) : '' })) }));
   const feld = x => { let s = String(x === undefined ? '' : x); if (/^[=+@-]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const csv = [['Datum', 'Beginn', 'Ende', 'Kategorie', 'Bezeichnung', 'Titel', 'Notiz', 'Unsicher', 'Von Hand', 'Video', 'Videotitel', 'Audiodatei', 'Audioversatz'], ...g.flatMap(v => v.eintraege.map(k => [v.datum, k.beginn, k.ende, k.kat, k.art, k.titel, k.notiz, k.unsicher ? 'ja' : '', k.hand ? 'ja' : '', 'https://youtu.be/' + v.video, v.titel, v.audio.datei, v.audio.versatz]))];
+  const csv = [['Datum', 'Beginn', 'Ende', 'Kategorie', 'Bezeichnung', 'Titel', 'Notiz', 'Unsicher', 'Von Hand', 'Video', 'Videotitel', 'Audiodatei', 'Audioversatz', 'Gesamtdauer'], ...g.flatMap(v => v.eintraege.map(k => [v.datum, k.beginn, k.ende, k.kat, k.art, k.titel, k.notiz, k.unsicher ? 'ja' : '', k.hand ? 'ja' : '', 'https://youtu.be/' + v.video, v.titel, v.audio.datei, v.audio.versatz, v.dauer ? K.zeit(v.dauer) : '']))];
   return { json: JSON.stringify({ hinweis: 'Erzeugt von laptop/gesamt.js aus der App. Zeiten in Sekunden ab Beginn des Videos: t = Beginn, von = genauer Beginn, bis = Ende. Zeit in der Audiodatei = Zeit + audio.versatz. Nur audio von Hand ändern. Nie veröffentlichen.', gottesdienste: g }, null, 1) + '\n', csv: '\uFEFF' + csv.map(z => z.map(feld).join(';')).join('\r\n') + '\r\n', zahl: [g.length, csv.length - 1] };
 }
 async function privat() { // öffentlich ist es genau dann, wenn GitHub es ohne Anmeldung zeigt
