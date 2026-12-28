@@ -163,7 +163,8 @@ Entschieden: **Lieder werden als Audiodatei geteilt, alles andere als YouTube-Li
 | Lied, noch kein Ton | YouTube-Link | nicht angeboten |
 | Predigt, Gebet, Lesung, ganzer Gottesdienst und alles Übrige | YouTube-Link wie heute | nicht angeboten |
 
-- „Lied“ sind die Gruppen, die in der App schon als Musik gelten (`MUSIK` in `kern.js`).
+- **Festgelegt am 28.12.2026, eingebaut in 3.10:** Als Ton geteilt werden dürfen nur Gemeinsamer Gesang, Gruppenlied, Chorlied, Psalm/Lesung, Gedichte/Anspiele, Kinderchor, Orchester und Weitere Lieder (`darfTeilen` in `kern.js`). Das geht dem Rest dieses Abschnitts vor. Bei Gottesdiensten nur mit Ton fehlt „Teilen“ sonst ganz, auch beim ganzen Gottesdienst.
+- Beim Bauen der Dateien die Kategorie aus den freigegebenen Daten nehmen, nicht aus einem eigenen, noch nicht bestätigten Vorschlag.
 - Die App lädt nur den Abschnitt des Liedes, schneidet auf dem Handy und wandelt nichts um. Bei Cloudflare wird nichts zusätzlich gespeichert.
 - Geschnitten wird wie beim Abspielen, mit 2 Sekunden Ruhe davor und danach.
 - Dateiname mit Anlass: `2026-12-25 1. Weihnachtstag - Das ist der Tag.m4a`. Ohne Titel steht dort die Art, zum Beispiel „Orchester“.

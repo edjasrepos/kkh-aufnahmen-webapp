@@ -29,6 +29,12 @@ test('Tonplayer', async t => {
   }
   const sek = async p => { const m = (await p.textContent('#sZeit')).split(' / ')[0].split(':').map(Number); return m.reduce((x, y) => x * 60 + y, 0); }, start = (p, titel) => p.locator('#videos .kapitel', { hasText: titel }).locator('.eintrag').click(), an = p => p.waitForSelector('#sPause.an'), bis = (p, x) => p.waitForFunction(x => document.querySelector('#sTitel').textContent === x, x);
 
+  await t.test('Geschwindigkeit verdeckt Datum und Anlass nicht', async () => {
+    const { p } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); await start(p, 'Johannes 3, 16'); await an(p); await p.click('#sTempo'); await p.locator('#teListe button', { hasText: '2x' }).first().click(); await p.waitForSelector('#sTempo.an');
+    for (const width of [412, 360, 320]) { await p.setViewportSize({ width, height: 839 }); await p.waitForTimeout(100); const m = await p.evaluate(() => { const q = x => document.querySelector(x).getBoundingClientRect(), t = q('#sTempo'); return { info: q('#sInfo span').bottom, zeit: q('#sZeit').top, oben: t.top, unten: t.bottom, balken: q('#sBalken').top, text: document.querySelector('#sInfo').textContent }; });
+      if (bilder) await p.screenshot({ path: bilder + '/tontempo' + width + '.png' }); a.ok(m.oben >= m.info, 'Abstand bei ' + width + ': ' + JSON.stringify(m)); }
+    await p.context().close();
+  });
   await t.test('spielt, springt, pausiert, ohne YouTube und ohne Tippschutz', async () => {
     const { p, s } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); await start(p, 'Johannes 3, 16'); await an(p); await p.waitForFunction(() => /^0:0[1-4] \/ 3:2/.test(document.querySelector('#sZeit').textContent));
     a.equal(s.ton[0], '/kkh-aufnahmen/' + TON + '.m4a'); a.equal(s.youtube, 0, 'nichts von YouTube'); a.ok(!await p.isVisible('#sSperre')); a.match(await p.getAttribute('#sBild img', 'src'), /kirche-512/); if (bilder) await p.screenshot({ path: bilder + '/ton.png' });
@@ -37,8 +43,8 @@ test('Tonplayer', async t => {
     await p.evaluate(() => { const x = document.querySelector('#sBalken'); x.value = 150; x.oninput(); x.onchange(); }); await p.waitForFunction(() => /^2:3[0-5]/.test(document.querySelector('#sZeit').textContent));
     // Neu geladen: angehalten an derselben Stelle, dann weiter
     await p.click('#sPause'); await p.waitForTimeout(2200); const da = await sek(p); await p.reload(); await p.waitForSelector('.kapitel'); a.ok(Math.abs(await sek(p) - da) <= 1); await p.waitForFunction(() => Spieler.gezeigt()); await p.click('#sPause'); await an(p); await p.waitForFunction(() => /^2:3/.test(document.querySelector('#sZeit').textContent)); a.equal(s.zugang, 1, 'Zugang gemerkt'); a.deepEqual(s.fehler, []);
-    // Menü und Teilen ohne YouTube
-    await p.click('#sMehr'); a.ok(!/YouTube/.test(await p.textContent('#dMenue'))); await p.keyboard.press('Escape'); await p.evaluate(() => { window.geteilt = ''; navigator.share = async x => { geteilt = x.text; }; }); await p.click('#sMehr'); await p.click('#mePunkte >> text=Teilen'); a.match(await p.evaluate(() => geteilt), /Johannes 3, 16/); a.ok(!/http/.test(await p.evaluate(() => geteilt)));
+    // Menü ohne YouTube; Predigt mit Ton lässt sich nicht teilen
+    await p.click('#sMehr'); a.ok(!/YouTube/.test(await p.textContent('#dMenue'))); await p.keyboard.press('Escape'); a.ok(!await p.isVisible('#sTeilen'));
     if (bilder) { await p.click('#sAuto'); await p.waitForTimeout(300); await p.screenshot({ path: bilder + '/tonauto.png' }); } a.equal(await p.locator('iframe').count(), 0); await p.context().close();
   });
   await t.test('Ende des Eintrags führt zum nächsten Lied, auch von Ton zu YouTube und zurück', async () => {
@@ -63,6 +69,18 @@ test('Tonplayer', async t => {
   });
   await t.test('ohne Kapitel: ganzer Gottesdienst mit Länge aus der Tondatei', async () => {
     const { p, s } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); await p.locator('[data-gottesdienst=ton20230316] .kapitel .eintrag').click(); await an(p); await p.waitForFunction(() => /\/ 10:00$/.test(document.querySelector('#sZeit').textContent)); a.equal(s.youtube, 0); a.deepEqual(s.fehler, []); await p.context().close();
+  });
+  await t.test('Teilen nur bei erlaubten Inhalten, nie der ganze Gottesdienst; bei YouTube unverändert', async () => {
+    const { p, s } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); await p.evaluate(() => { window.geteilt = []; navigator.share = async x => { geteilt.push(x.text); }; });
+    const hat = async knopf => { await knopf.click(); const l = await p.locator('#mePunkte > *').allTextContents(); await p.keyboard.press('Escape'); return l.includes('Teilen'); }, zeile = x => p.locator('#videos .kapitel', { hasText: x }).locator('.punkte'), kopf = id => p.locator('[data-gottesdienst=' + id + '] .vkopf .punkte');
+    a.deepEqual([await hat(zeile('Erstes Chorlied')), await hat(zeile('Johannes 3, 16')), await hat(kopf(TON)), await hat(kopf('ton20230316')), await hat(kopf('AAAAAAAAAAA')), await hat(zeile('Lied bei YouTube'))], [true, false, false, false, true, true]);
+    const spieler = async () => [await p.isVisible('#sTeilen'), await hat(p.locator('#sMehr'))];
+    await start(p, 'Erstes Chorlied'); await bis(p, 'Erstes Chorlied'); a.deepEqual(await spieler(), [true, true]); const hoch = () => p.evaluate(() => Math.round(document.querySelector('#spieler').getBoundingClientRect().height)), h = await hoch(); if (bilder) await p.screenshot({ path: bilder + '/teilen-ja.png' }); await p.click('#sTeilen'); a.match(await p.evaluate(() => geteilt[0]), /^Erstes Chorlied\nChorlied/);
+    await start(p, 'Johannes 3, 16'); await bis(p, 'Johannes 3, 16'); a.deepEqual(await spieler(), [false, false]); if (bilder) await p.screenshot({ path: bilder + '/teilen-nein.png' }); a.equal(await hoch(), h, 'Player bleibt gleich hoch'); await p.waitForTimeout(2200); await p.reload(); await p.waitForSelector('.kapitel'); a.equal(await p.textContent('#sTitel'), 'Johannes 3, 16'); a.deepEqual(await spieler(), [false, false], 'auch nach dem Neuladen');
+    await p.locator('[data-gottesdienst=ton20230316] .kapitel .eintrag').click(); await bis(p, 'Ganzer Gottesdienst'); a.deepEqual(await spieler(), [false, false]);
+    // Playlists: feste Liste der Predigten
+    await p.click('[data-tab=dListen]'); const pl = p.locator('.pl', { hasText: 'Predigten' }); await pl.locator('.plname').click(); a.equal(await hat(pl.locator('ol .punkte').first()), false); const ch = p.locator('.pl', { hasText: 'Chorlieder' }); await ch.locator('.plname').click(); a.equal(await hat(ch.locator('ol .punkte').first()), true);
+    a.deepEqual(s.fehler, []); await p.context().close();
   });
   await t.test('abgelaufene Adresse: neue holen und weiter; bleibt es dabei, klare Meldung und noch einmal versuchen', async () => {
     const { p, s } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); s.sperre = 1; await start(p, 'Zweites Lied'); await an(p); await p.waitForFunction(() => /^0:0[1-9]/.test(document.querySelector('#sZeit').textContent)); a.equal(s.zugang, 2);

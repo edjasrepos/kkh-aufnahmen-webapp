@@ -251,3 +251,7 @@ test('Angabe hinter dem Datum: Feiertag, Rest des Videotitels oder Wochentag', (
     ['Klosterkirche Hennef 08.03.2026 Gottesdienst - Karl-Heinz Muster', 'Karl-Heinz Muster'], ['Gottesdienst in der Klosterkirche Hennef am 08.03.2026', 'Sonntag'], ['Klosterkirche Hennef 08.03.2026: Jugendgottesdienst', 'Jugendgottesdienst']]) a.equal(x('2026-03-08', t), soll, t);
   a.equal(x('', 'Gottesdienst'), '');
 });
+test('Teilen: bei Gottesdiensten nur mit Ton nur bestimmte Inhalte, bei YouTube alles', () => {
+  a.deepEqual(K.KATEGORIEN.filter(kat => !K.darfTeilen('ton20230319', { kat })), ['Predigt', 'Begrüßung/Einleitung', 'Gebet/Abschluss', 'Abendmahl/Taufe/Segnung', 'Berichte/Beiträge']);
+  a.ok(!K.darfTeilen('ton20230319')); a.ok(K.darfTeilen('AAAAAAAAAAA')); a.ok(K.darfTeilen('AAAAAAAAAAA', { kat: 'Predigt' }));
+});
