@@ -105,7 +105,10 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 
 **Übriges**
 - Glaubensbekenntnis: Gebet/Abschluss, Titel „Glaubensbekenntnis“, `unsicher`.
-- Am Schluss: Gebet/Abschluss „Schlussgebet, Vaterunser und Segen“, ab dem hörbaren Beginn des Gebets.
+- Am Schluss: Gebet/Abschluss „Schlussgebet, Vaterunser und Segen“, ein einziger Eintrag, ab dem hörbaren Beginn des Gebets.
+  - Der gesungene Dank „Tausend, tausendmal sei dir“ nach dem Segen und das folgende „In Jesu Namen, Amen“ gehören dazu. Dafür nie einen eigenen Eintrag anlegen, auch nicht als Gemeinsamer Gesang.
+  - Das „Amen“ direkt nach dem Segen ist noch nicht das Ende. Live erst weiterhören: Folgt der Dank, endet der Eintrag nach dem letzten Amen danach. Folgt kein Dank, endet er nach dem Amen des Segens.
+  - Der Schlussvers danach (zum Beispiel GB 20, GB 21 oder GB 9) bleibt ein eigener Eintrag. Seine Ansage und die Stille davor gehören nicht zum Gebet.
 - „Grüße und Bekanntmachungen“: Berichte/Beiträge, `unsicher`.
 - Lesung oder Psalm: Psalm/Lesung mit Bibelstelle. Mehrere Gedichte: „Gedicht (1. Gedicht)“, „Gedicht (2. Gedicht)“.
 - Taufe ist ein Eintrag. Abendmahl: „Beichte und Absolution“, „Abendmahl: Einsetzungsworte“, die Lieder dazwischen einzeln.
