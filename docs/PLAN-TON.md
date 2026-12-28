@@ -2,6 +2,20 @@
 
 Stand: 27.12.2026. Nur ein Plan, es ist nichts davon umgesetzt.
 
+> ## ⚠️ Warnung: Nur Ton, ganz ohne YouTube, geht mit diesem Plan nicht
+>
+> Jeder Gottesdienst hat als Schlüssel in der Datenbank seine **YouTube-Video-Kennung**. Ohne YouTube-Link lässt er sich nicht anlegen. **Bevor die Übertragung bei YouTube aufhört, muss das umgebaut werden,** sonst kommen keine neuen Gottesdienste mehr in die App.
+>
+> Dann fehlen außerdem:
+> - die Live-Einteilung, sie hört im YouTube-Tab zu. Kapitel müssten aus der OBS-Datei entstehen (siehe „Kapitel aus der Datei“, vorher Blindtest machen)
+> - Titel, Datum und Länge, die heute beim Anlegen von YouTube kommen
+> - der Abgleich von Länge und Zeitversatz. Er entfällt, wenn die Kapitel aus derselben Datei stammen
+> - „Live mithören“, der Video-Knopf und das Teilen von Predigten als Link
+>
+> **Nötiger Umbau:** eigene Kennungen für Gottesdienste ohne Video, Anlegen von Hand oder aus der OBS-Datei und ein anderer Weg zum Teilen von Predigten. Vorhandene Gottesdienste behalten ihre Kennung, damit Playlists heil bleiben.
+>
+> Schon Aufgenommenes ist nicht betroffen: Mit Tondatei bleibt es auch ohne YouTube hörbar, mit allen Angaben.
+
 ## Entschieden
 
 - **Ein Weg für alle:** die Web-App, auf Android und iPhone. Keine eigene App, auch nicht mit Tondateien.
@@ -109,7 +123,7 @@ Geprüft am 28.12.2026 an Version 2.05 mit Beispieldaten und gesperrtem YouTube:
 6. **Gemerkte Stelle, Playlists und Geschwindigkeit** rechnen weiter in Videozeit und funktionieren beim Umschalten unverändert.
 7. **Tests:** jede dieser Angaben einmal mit Ton und gesperrtem YouTube prüfen. Neue Anzeigen im Player immer aus der Datenbank, nie vom YouTube-Player.
 
-**Grenze:** Angelegt wird ein Gottesdienst weiter mit einem YouTube-Link, denn die Video-Kennung ist sein Schlüssel in der Datenbank. Ein Gottesdienst, der nie übertragen wurde, lässt sich so nicht aufnehmen.
+**Grenze:** Ein Gottesdienst ohne YouTube-Video lässt sich nicht anlegen, siehe Warnung am Anfang.
 
 ## Teilen und Herunterladen
 
