@@ -212,6 +212,7 @@ Geht vor allen anderen Stufen und ersetzt dort, wo es abweicht, die übrigen Abs
 - **Kapitel** sind nur Sprungmarken, der Ton wird nie zerschnitten.
 - **KKH Offline** (`laptop/offline.js`, Skill `laptop/kkh-offline`): Pegel, Folien und Spracherkennung laufen auf dem Laptop, Claude bekommt nur Übersichten und entscheidet. Regeln der Einteilung wie bei KKH Live. Beim 19.03.2023 Verbrauch und Genauigkeit prüfen, erst danach der Automatismus. Alle 61 kommen hinein, auch der 14.02.2022.
 - **Reihenfolge:** ein Gottesdienst ganz, dann KKH Offline (Kapitel direkt aus der Datei, ohne Chrome), dann drei weitere, dann der Rest von neu nach alt. KKH Live hat Vorrang.
+- **Version 4.0**, sobald der erste Gottesdienst aus Cloudflare mit Kapiteln in der App steht. Korrekturen davor zählen als 3.10, 3.11 weiter.
 
 **Merken für später**
 - 17.09.2023: Die Datei ist 1,5 Stunden länger als der Gottesdienst in der App. Hineinschauen, vielleicht steckt davor eine fehlende Aufnahme.
