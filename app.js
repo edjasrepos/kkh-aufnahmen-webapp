@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '2.07'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '2.08'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -358,7 +358,7 @@
     const zahl = {}; for (const v of daten.videos) for (const k of v.kapitel) zahl[k.kat] = (zahl[k.kat] || 0) + 1; if (daten.ohne.length) zahl[OHNE] = daten.ohne.length;
     const reihe = [...$('kats').children].sort((a, b) => (zahl[b.children[0].value] || 0) - (zahl[a.children[0].value] || 0)); // häufigste zuerst
     if (reihe.some((l, i) => l !== $('kats').children[i])) $('kats').append(...reihe);
-    for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = anzeige(x); l.children[2].textContent = zahl[x] || 0; l.hidden = !zahl[x]; }
+    for (const l of $('kats').children) { const x = l.children[0].value; l.children[0].checked = !aus.includes(x); l.children[1].textContent = anzeige(x); l.hidden = !zahl[x]; }
     const da = INHALTE.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)); // leere Gruppen nicht zeigen
     beschrifte('fText', 'Inhalte', an.length < da.length ? auswahl(an.map(anzeige), da.length) : '');
     $('lUnsicher').hidden = !daten.videos.some(v => v.kapitel.some(k => k.unsicher)); const nurUnsicher = () => !$('lUnsicher').hidden && $('unsicher').checked;
@@ -397,15 +397,17 @@
       };
       b.append(kopfz, ul); return b;
       };
-    const worte = K.woerter($('q').value), aehnliche = [], gezeigte = [];
+    const worte = K.woerter($('q').value), aehnliche = [], gezeigte = [], bleibt = {}; // bleibt: Zahl je Inhalt nach Suche, Zeit und Sonstige, ohne die Auswahl der Inhalte selbst
     const bloecke = sichtbare().filter(v => v.id === gesucht || imZeitraum(v)).map(v => {
-      const alle = sicht(v), ganz = v.id === gesucht, trifft = k => !aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k) && imZeitraum(v), l = ganz ? alle : alle.filter(trifft);
+      const alle = sicht(v), ganz = v.id === gesucht, passend = imZeitraum(v) ? alle.filter(k => (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && K.passt($('q').value, v, k)) : [], trifft = k => !aus.includes(k.kat) && passend.includes(k), l = ganz ? alle : alle.filter(trifft);
+      for (const k of passend) bleibt[k.kat] = (bleibt[k.kat] || 0) + 1; if (v.wartet && imZeitraum(v) && !$('fehlt').checked && !nurUnsicher() && K.passt($('q').value, v, v.such)) bleibt[OHNE] = (bleibt[OHNE] || 0) + 1;
       if (!ganz && worte.length > 1) for (const k of alle) if (!aus.includes(k.kat) && (!$('fehlt').checked || K.titelFehlt(k)) && (!nurUnsicher() || k.unsicher) && !l.includes(k)) { const wert = K.aehnlich(worte, v, k); if (wert) aehnliche.push({ v, alle, k, wert }); }
       if (!ganz && !l.length && (v.wartet ? aus.includes(OHNE) || $('fehlt').checked || nurUnsicher() || !K.passt($('q').value, v, v.such) : filtert || alle.length)) return null;
       n += v.wartet ? 1 : l.length; for (const k of l) if (K.istMusik(k) && (!ganz || trifft(k))) (VORTRAG.includes(k.kat) ? gefunden : uebrige).push(stueck(v, k, alle)); treffer++; gezeigte.push(v);
       return baue(v, alle, l);
     }).filter(Boolean);
     { const live = gezeigte.filter(istLive); aktuelle = (live.length ? live : gezeigte.slice(0, 1)).map(v => v.id); gefiltert = enger; wenige = n <= WENIGE; }
+    for (const l of $('kats').children) { const x = bleibt[l.children[0].value] || 0; l.children[2].textContent = x; l.classList.toggle('keine', !x); }
     rest = alleZu() ? [] : bloecke.slice(zeigen); const zeilenAlle = (alleZu() ? bloecke : bloecke.slice(0, zeigen)).map(baue => baue());
     const nah = zugang ? aehnlicheTreffer(aehnliche, treffer, baue) : null;
     if (treffer) zeilenAlle.push(fuss, ...(nah ? [nah] : [])); else if (nah) zeilenAlle.push(nah); else if (zugang) zeilenAlle.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder ändere oben die Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));

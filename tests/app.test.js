@@ -231,6 +231,12 @@ const bilder = process.env.BILDER;
     await e.click('#alleKlappen'); a.equal((await auf()).length, 0); await nur('Chorlied'); a.deepEqual(await auf(), ['ALTALTALT03'], 'viele: nur der neueste'); if (bilder) await e.screenshot({ path: bilder + '/filterviele.png' });
     await e.click('#zText'); await e.fill('#zBis', vor(52)); await e.click('h1'); await e.waitForFunction(() => document.querySelectorAll('.video').length === 38); a.deepEqual(await auf(), ['VIELEVIEL02'], 'neuester Treffer, nicht neuester überhaupt');
     await e.reload(); await e.waitForSelector('.video'); await nur(''); a.deepEqual(await auf(), ['ALTALTALT03']);
+    // Zahlen bei den Inhalten richten sich nach Suche, Zeit und Sonstige, nicht nach den gewählten Inhalten
+    const zahlen = () => e.evaluate(() => Object.fromEntries([...document.querySelectorAll('#kats label:not([hidden])')].map(l => [l.children[0].value, +l.children[2].textContent])));
+    a.deepEqual(await zahlen(), { Chorlied: 48, Orchester: 4 }); await nur('Orchester'); a.deepEqual(await zahlen(), { Chorlied: 48, Orchester: 4 }, 'Auswahl selbst zählt nicht'); await nur('');
+    await e.click('#zText'); await e.fill('#zBis', vor(65)); await e.click('h1'); a.deepEqual(await zahlen(), { Chorlied: 25, Orchester: 2 }); a.equal(await e.textContent('#anzahl'), '27 Einträge'); await e.click('#zText'); await e.check('[name=zArt][value=""]'); await e.click('h1');
+    await e.fill('#q', 'Stück 13'); a.deepEqual(await zahlen(), { Chorlied: 0, Orchester: 1 }); await e.fill('#q', ''); await e.click('#oText'); await e.check('#fehlt'); await e.click('h1'); a.deepEqual(await zahlen(), { Chorlied: 0, Orchester: 0 }, 'Titel fehlt'); await e.click('#oText'); await e.uncheck('#fehlt'); await e.click('h1');
+    await e.fill('#q', 'Stück 13'); await e.click('#fText'); a.equal(await e.locator('#kats .keine:not([hidden])').count(), 1); if (bilder) { await e.waitForTimeout(3000); await e.screenshot({ path: bilder + '/zahlen.png' }); } await e.click('h1'); await e.click('#qLeer');
     await lege([...alt, live(0)]); await neu(); await e.waitForSelector('.live'); a.deepEqual(await auf(), ['LIVELIVE001'], 'nur der laufende'); if (bilder) await e.screenshot({ path: bilder + '/startlive.png' });
     await e.locator('.video').nth(3).locator('.vkopf .spielknopf').click(); await e.click('#sMehr'); await e.click('#mePunkte >> text=/Gottesdienst/'); a.equal((await auf()).length, 2, 'Sprung klappt auf'); await e.close(); datei = merk; }
   // Angabe hinter dem Datum im Player: aus dem Videotitel, höchstens zwei Zeilen
