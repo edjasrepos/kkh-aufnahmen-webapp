@@ -4,6 +4,8 @@
   const KATEGORIEN = ['Chorlied', 'Gruppenlied', 'Kinderchor', 'Orchester', 'Weitere Lieder', 'Gemeinsamer Gesang', 'Predigt', 'Psalm/Lesung', 'Gedichte/Anspiele', 'Begrüßung/Einleitung', 'Gebet/Abschluss', 'Abendmahl/Taufe/Segnung', 'Berichte/Beiträge'];
   const MUSIK = KATEGORIEN.slice(0, 6), GESANG = 'Gemeinsamer Gesang';
   const ID = /^[\w-]{11}$/;
+  // Gottesdienste nur mit Ton, ohne YouTube-Video: eigene Kennung aus dem Datum, ton20230319, der zweite am selben Tag to220230319
+  const NURTON = /^(?:ton|to[2-9])(20\d\d)(\d\d)(\d\d)$/, nurTon = id => NURTON.test(id), tonId = (datum, nr) => (nr > 1 ? 'to' + nr : 'ton') + datum.replace(/-/g, '');
 
   // ---------- Links ----------
   function videoIds(text) {
@@ -408,6 +410,19 @@
     } catch (e) { throw Object.assign(new Error('Der Zugangscode passt nicht zu den Daten.'), { art: 'code' }); }
   }
 
+  // ---------- Tonspeicher (Cloudflare R2, Schnittstelle S3) ----------
+  // Unterschriebene Adresse (AWS Signature V4), gilt sek Sekunden. z: { host, id, geheim }; kopf: Kopfzeilen, die genau so mitgeschickt werden müssen
+  async function signiere(z, pfad, { methode = 'GET', sek = 43200, kopf = {}, ms = Date.now(), region = 'auto' } = {}) {
+    const roh = t => new TextEncoder().encode(t), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), q = t => encodeURIComponent(t).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+    const hmac = async (k, t) => new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), roh(t)));
+    const zeit = new Date(ms).toISOString().replace(/[-:]|\.\d+/g, ''), tag = zeit.slice(0, 8), bereich = [tag, region, 's3', 'aws4_request'].join('/'), k = Object.entries({ host: z.host, ...kopf }).sort((a, b) => a[0] < b[0] ? -1 : 1), namen = k.map(x => x[0]).join(';');
+    const weg = '/' + pfad.split('/').map(q).join('/'), frage = [['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'], ['X-Amz-Credential', z.id + '/' + bereich], ['X-Amz-Date', zeit], ['X-Amz-Expires', String(sek)], ['X-Amz-SignedHeaders', namen]].map(([a, b]) => a + '=' + q(b)).join('&');
+    const text = [methode, weg, frage, ...k.map(([a, b]) => a + ':' + b), '', namen, 'UNSIGNED-PAYLOAD'].join('\n'), an = ['AWS4-HMAC-SHA256', zeit, bereich, hex(await crypto.subtle.digest('SHA-256', roh(text)))].join('\n');
+    let s = roh('AWS4' + z.geheim); for (const t of [tag, region, 's3', 'aws4_request', an]) s = await hmac(s, t);
+    return 'https://' + z.host + weg + '?' + frage + '&X-Amz-Signature=' + hex(s);
+  }
+  const TON = 'kkh-aufnahmen', tonDatei = id => TON + '/' + id + '.m4a';
+
   // ---------- Einklappen ----------
   // Fasst einen Gottesdienst zu Gruppen zusammen: [{ art, von, bis }], bei Predigten auch nr, mehrere, stelle, mit Stellen in der nach Zeit sortierten Liste. Wird nie gespeichert.
   // Vortragslieder, Grüße, Bekanntmachungen und Berichte kommen nie in eine Gruppe, sie sollen immer zu sehen sein.
@@ -441,6 +456,6 @@
     return erg.sort((x, y) => x.von - y.von);
   }
 
-  const K = { pushTag, pushText, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { nurTon, tonId, tonDatei, signiere, pushTag, pushText, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);

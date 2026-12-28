@@ -3,12 +3,15 @@
 # Läuft mit dem Windows PowerShell 5.1, das in Windows enthalten ist. Eingerichtet wird es mit einrichten.ps1.
 param(
   [string]$Einstellungen = '',   # Datei von einrichten.ps1; leer: die übliche Stelle
+  [string]$Datei = '',           # nur dieses eine Video, das Original bleibt, wo es ist; zusammen mit -Als (von gottesdienst.js)
+  [string]$Als = '',             # Kennung, zum Beispiel ton20230319
   [switch]$Einmal,               # einmal durchgehen und aufhören
   [int]$RuheSekunden = 120,      # so lange muss eine Datei unverändert sein
   [int]$TaktSekunden = 30
 )
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
+if ($Datei) { try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { } } # gottesdienst.js liest mit
 $BUCKET = 'kkh-eingang'; $ENDUNGEN = '.mkv', '.mp4', '.mov', '.m4v', '.webm', '.flv', '.ts'
 $TON_TAGE = 14; $MAX_BYTES = 500MB; $MAX_AM_TAG = 20; $NEUER_VERSUCH = 300
 
@@ -103,18 +106,23 @@ function Ansehen([string]$datei) { # { Codec, Dauer }; Codec leer: kein Ton oder
   return New-Object psobject -Property @{ Codec = $codec; Dauer = $dauer }
 }
 function Zeit([double]$s) { $t = [TimeSpan]::FromSeconds([Math]::Round($s)); '{0}:{1:00}:{2:00}' -f [Math]::Floor($t.TotalHours), $t.Minutes, $t.Seconds }
+# Holt den Ton heraus: { Grund, Dauer }; Grund leer: hat geklappt
+function Ziehe([string]$quelle, $v, [string]$teil) {
+  if (Test-Path -LiteralPath $teil) { [IO.File]::Delete($teil) }; Schreibe ('Ton wird herausgezogen: ' + [IO.Path]::GetFileName($quelle))
+  $wie = @('-c:a', 'copy'); if ($v.Codec -ne 'aac') { $wie = @('-c:a', 'aac', '-b:a', '128k'); Schreibe ('  Ton liegt als ' + $v.Codec + ' vor und wird umgewandelt.') }
+  $r = Starte $FFMPEG (@('-v', 'error', '-nostdin', '-y', '-i', $quelle, '-map', '0:a:0', '-vn') + $wie + @('-map_metadata', '-1', '-map_chapters', '-1', '-movflags', '+faststart', '-f', 'ipod', $teil))
+  $a = $null; if (Test-Path -LiteralPath $teil) { $a = Ansehen $teil }; $grund = ''; $dauer = [double]0; if ($a) { $dauer = $a.Dauer }
+  if ($r.Code -ne 0 -or -not $a -or -not $a.Codec) { $grund = 'Der Ton ließ sich nicht herausziehen. ' + (@($r.Fehler.Trim() -split "`n")[-1]) }
+  elseif ($v.Dauer -gt 0 -and [Math]::Abs($v.Dauer - $a.Dauer) -gt 10) { $grund = 'Video und Ton sind verschieden lang: ' + (Zeit $v.Dauer) + ' und ' + (Zeit $a.Dauer) + '.' }
+  if ($grund -and (Test-Path -LiteralPath $teil)) { [IO.File]::Delete($teil) }
+  return New-Object psobject -Property @{ Grund = $grund; Dauer = $dauer }
+}
 function Verarbeite($d) {
   $da = @($script:liste | Where-Object { $_.quelle -eq $d.Name -and $_.bytes -eq $d.Length -and -not $_.verschoben -and $_.video })
   if ($da.Count -and (Test-Path -LiteralPath (Join-Path $TON $da[0].ton))) { [IO.File]::Move($d.FullName, (Join-Path $FERTIG $da[0].video)); $da[0].verschoben = $true; SichereStand; return } # beim letzten Mal kurz vor dem Verschieben unterbrochen
   $v = Ansehen $d.FullName; if (-not $v.Codec) { Aussortieren $d.FullName 'Die Datei enthält keinen Ton oder ist nicht lesbar.'; return }
-  $name = FreierName $d.BaseName; $teil = Join-Path $TON ($name + '.teil'); if (Test-Path -LiteralPath $teil) { [IO.File]::Delete($teil) }
-  Schreibe ('Ton wird herausgezogen: ' + $d.Name)
-  $wie = @('-c:a', 'copy'); if ($v.Codec -ne 'aac') { $wie = @('-c:a', 'aac', '-b:a', '128k'); Schreibe ('  Ton liegt als ' + $v.Codec + ' vor und wird umgewandelt.') }
-  $r = Starte $FFMPEG (@('-v', 'error', '-nostdin', '-y', '-i', $d.FullName, '-map', '0:a:0', '-vn') + $wie + @('-map_metadata', '-1', '-map_chapters', '-1', '-movflags', '+faststart', '-f', 'ipod', $teil))
-  $a = $null; if (Test-Path -LiteralPath $teil) { $a = Ansehen $teil }
-  if ($r.Code -ne 0 -or -not $a -or -not $a.Codec) { if (Test-Path -LiteralPath $teil) { [IO.File]::Delete($teil) }; Aussortieren $d.FullName ('Der Ton ließ sich nicht herausziehen. ' + (@($r.Fehler.Trim() -split "`n")[-1])); return }
+  $name = FreierName $d.BaseName; $teil = Join-Path $TON ($name + '.teil'); $a = Ziehe $d.FullName $v $teil; if ($a.Grund) { Aussortieren $d.FullName $a.Grund; return }
   if ($a.Dauer -lt $CFG.mindestMinuten * 60) { [IO.File]::Delete($teil); [void](Lege $d.FullName $KURZ); Schreibe ('  Nur ' + (Zeit $a.Dauer) + ' lang, also kein Gottesdienst: nach "kurz" verschoben.'); return }
-  if ($v.Dauer -gt 0 -and [Math]::Abs($v.Dauer - $a.Dauer) -gt 10) { [IO.File]::Delete($teil); Aussortieren $d.FullName ('Video und Ton sind verschieden lang: ' + (Zeit $v.Dauer) + ' und ' + (Zeit $a.Dauer) + '.'); return }
   $e = Eintrag ($name + '.m4a') $d.Name ($name + $d.Extension) $d.Length; $script:liste += $e; SichereStand
   [IO.File]::Move($teil, (Join-Path $TON $e.ton)); [IO.File]::Move($d.FullName, (Join-Path $FERTIG $e.video)); $e.verschoben = $true; SichereStand
   Schreibe ('  Fertig: ton\' + $e.ton + ', ' + (Zeit $a.Dauer) + ', ' + [Math]::Round((Get-Item -LiteralPath (Join-Path $TON $e.ton)).Length / 1MB) + ' MB')
@@ -122,14 +130,15 @@ function Verarbeite($d) {
 
 # ---------- Hochladen ----------
 $script:pauseBis = 0; $script:grenzeGemeldet = ''
-function LadeHoch {
+function LadeHoch([string]$nur = '') {
   if (-not $NETZ -or (Jetzt) -lt $script:pauseBis) { return }
   foreach ($t in @(Get-ChildItem -LiteralPath $TON -File | Where-Object { $_.Extension -eq '.m4a' } | Sort-Object LastWriteTimeUtc)) {
     $e = @($script:liste | Where-Object { $_.ton -eq $t.Name }) | Select-Object -First 1; if ($e -and $e.hochgeladen) { continue }
     if ($t.Length -gt $MAX_BYTES) { if (-not $gesehen['gross|' + $t.Name]) { $gesehen['gross|' + $t.Name] = 1; Schreibe ('Zu groß zum Hochladen (über 500 MB): ' + $t.Name) }; continue }
     $heute = @($script:liste | Where-Object { $_.hochgeladen -gt (Jetzt) - 86400 }).Count
     if ($heute -ge $MAX_AM_TAG) { $tag = Get-Date -Format 'yyyy-MM-dd'; if ($script:grenzeGemeldet -ne $tag) { $script:grenzeGemeldet = $tag; Schreibe ($MAX_AM_TAG.ToString() + ' Dateien in 24 Stunden sind die Grenze. Der Rest folgt später von selbst.') }; return }
-    $ziel = 'kkh:' + $BUCKET + '/' + $CFG.quelle + '/' + $t.Name; Schreibe ('Wird hochgeladen: ' + $t.Name)
+    if ($nur -and $t.Name -ne $nur) { continue }
+    $wohin = $CFG.quelle; if ($t.BaseName -match '^(ton|to[2-9])\d{8}$') { $wohin = 'ton' }; $ziel = 'kkh:' + $BUCKET + '/' + $wohin + '/' + $t.Name; Schreibe ('Wird hochgeladen: ' + $t.Name)
     $r = Rclone @('copyto', $t.FullName, $ziel); $da = -1
     if ($r.Code -eq 0) { $p = Rclone @('lsjson', '--stat', $ziel); if ($p.Code -eq 0) { try { $da = [long]($p.Aus | ConvertFrom-Json).Size } catch { } }; $r = $p }
     if ($da -ne $t.Length) {
@@ -151,11 +160,27 @@ function RaeumeAuf {
   }
 }
 
+# Ein einzelnes Video unter fester Kennung: Original nicht bewegen, Ton nach "ton", hochladen. Letzte Zeile für gottesdienst.js: LAENGE Sekunden
+function NurDieses {
+  if ($Als -notmatch '^(ton|to[2-9])\d{8}$') { Schreibe 'Die Kennung ist ungültig.'; return $false }
+  $name = $Als + '.m4a'; $ziel = Join-Path $TON $name
+  if (-not (Test-Path -LiteralPath $ziel)) {
+    if (-not (Test-Path -LiteralPath $Datei)) { Schreibe ('Nicht gefunden: ' + $Datei); return $false }
+    $v = Ansehen $Datei; if (-not $v.Codec) { Schreibe 'FEHLER: Die Datei enthält keinen Ton oder ist nicht lesbar.'; return $false }
+    $teil = Join-Path $TON ($Als + '.teil'); $a = Ziehe $Datei $v $teil; if ($a.Grund) { Schreibe ('FEHLER: ' + $a.Grund); return $false }
+    $script:liste = @($script:liste | Where-Object { $_.ton -ne $name }); [IO.File]::Move($teil, $ziel); SichereStand
+  }
+  if (-not $NETZ) { Schreibe 'Kein Cloudflare-Schlüssel eingerichtet, der Ton wurde nicht hochgeladen.'; return $false }
+  LadeHoch $name; if (-not @($script:liste | Where-Object { $_.ton -eq $name -and $_.hochgeladen }).Count) { return $false }
+  Write-Host ('LAENGE ' + [Math]::Floor((Ansehen $ziel).Dauer)); return $true
+}
+
 # ---------- Los ----------
 $script:fehlgeschlagen = $false; $sperre = $null
 try { $sperre = [IO.File]::Open((Join-Path $PROTOKOLL 'laeuft'), 'OpenOrCreate', 'ReadWrite', 'None') } catch { Write-Host 'Das Skript läuft schon in einem anderen Fenster.'; exit 1 }
 try {
-  LiesStand; Schreibe ('Überwacht wird: ' + $ORDNER); if (-not $NETZ) { Schreibe 'Kein Cloudflare-Schlüssel eingerichtet: Der Ton bleibt in "ton" und wird später nachgeholt.' }
+  LiesStand; if ($Datei) { if (NurDieses) { exit 0 }; exit 2 }
+  Schreibe ('Überwacht wird: ' + $ORDNER); if (-not $NETZ) { Schreibe 'Kein Cloudflare-Schlüssel eingerichtet: Der Ton bleibt in "ton" und wird später nachgeholt.' }
   for (;;) {
     try {
       $videos = @(Get-ChildItem -LiteralPath $ORDNER -File | Where-Object { $ENDUNGEN -contains $_.Extension.ToLower() } | Sort-Object LastWriteTimeUtc); $bereit = @($videos | Where-Object { Fertig $_ })

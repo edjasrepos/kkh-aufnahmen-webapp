@@ -7,7 +7,7 @@
 // Die Ausgaben sind öffentlich: nur Anzahlen, nie Titel, Daten, Links, Video-IDs oder Schlüssel.
 // berichtigung: [...] ändert einzelne Einträge, siehe berichtige in kern.js.
 'use strict';
-const K = require('../kern.js'), U = require('./umschlag.js'), N = require('./nachricht.js');
+const K = require('../kern.js'), U = require('./umschlag.js'), N = require('./nachricht.js'), T = require('./ton.js');
 const { REPO, GITHUB_TOKEN, ZUGANGSCODE } = process.env, PAUSE = +process.env.PAUSE_MS || 1000;
 const kopf = { Authorization: 'Bearer ' + GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'kkh-aufnahmen' };
 const panne = text => Object.assign(new Error(text), { eigen: true }), warte = ms => new Promise(f => setTimeout(f, ms));
@@ -27,9 +27,11 @@ const wieder = async f => { for (let n = 0; n < 5; n++) { if (await f()) return;
   if (!K.codeGueltig(ZUGANGSCODE)) throw panne('Das Secret ZUGANGSCODE ist kein gültiger Zugangscode (43 Zeichen hinter #e=).');
   const adresse = U.adresse(ZUGANGSCODE);
   await wieder(async () => { const s = await api('tabellen/schluessel.txt'); return s.text === adresse || lege('tabellen/schluessel.txt', adresse, s.sha); });
+  if (await T.zugang(ZUGANGSCODE, api, lege, wieder)) console.log('Zugang zum Ton für die App erneuert.');
   const ein = await api('tabellen/eingang.txt'); if (ein.status === 404) return console.log('Schlüssel liegt bereit, keine Tabelle da.');
   let t; try { t = U.oeffne(ein.text, ZUGANGSCODE); } catch (e) { throw panne('Die Tabelle lässt sich nicht öffnen. Wurde der Zugangscode geändert? Dann muss sie neu verschlossen werden.'); }
   const zurueck = t && t.zurueck === true, tab = zurueck ? null : K.liesTabelle(t); const korrektur = !zurueck && !tab && t && Array.isArray(t.berichtigung) ? t.berichtigung : null; const offen = t && /^[\w-]{43}$/.test(t.offenAn) ? t.offenAn : ''; if (!zurueck && !tab && !korrektur && !offen) throw panne('Der Umschlag enthält keine Tabelle.');
+  for (const g of tab || []) if (K.nurTon(g.id)) await T.gibFrei(g.id); // erst der Ton, dann die App
   let vorher = [], meldung = '', liste = [], fertig = null;
   if (zurueck) { const v = await api('tabellen/vorher.txt'); if (v.status === 404) throw panne('Es gibt keinen Stand zum Zurückholen.'); vorher = await K.entschluessle(v.text, ZUGANGSCODE); }
   await wieder(async () => {

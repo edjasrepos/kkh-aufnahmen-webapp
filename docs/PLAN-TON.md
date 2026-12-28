@@ -202,6 +202,21 @@ Wird der Zugangscode geändert, muss der Nachweis bei Cloudflare mit geändert w
 - **Liste:** je Tondatei Kennung, Länge und Versatz. Die verschlüsselten Kapiteldaten brauchen keine Änderung.
 - **Größe:** etwa 90 bis 150 MB je Gottesdienst, je nach Bitrate. 10 GB sind frei, danach 0,015 $ je GB und Monat, also Cent-Beträge.
 
+## Zuerst: ältere Gottesdienste nur mit Ton (seit 28.12.2026)
+
+Geht vor allen anderen Stufen und ersetzt dort, wo es abweicht, die übrigen Abschnitte. Gottesdienste, die es in der App noch nicht gibt, kommen nur mit Ton hinein. Alle vorhandenen laufen unverändert über YouTube.
+
+- **Kennung** statt Video-ID: `ton` + Datum (`ton20230319`), der zweite am selben Tag `to2` + Datum. Damit gilt die Warnung am Anfang für diese Gottesdienste nicht.
+- **Weg:** `laptop/gottesdienst.js "Video"` holt den Ton heraus (Original bleibt liegen), lädt ihn nach `kkh-eingang/ton/` und schickt die Tabelle. GitHub (`pruefer/ton.js`) schiebt den Ton nach `kkh-aufnahmen` und trägt erst dann ein.
+- **Kein Worker:** Die App unterschreibt die Adressen selbst, mit einem Schlüssel, der nur `kkh-aufnahmen` lesen darf (Secrets `R2_LESEN_ID`, `R2_LESEN`). Er liegt mit dem Zugangscode verschlossen in `ton/zugang.txt` im Daten-Repo. Nach einem Wechsel des Zugangscodes diesen Schlüssel erneuern.
+- **Kapitel** sind nur Sprungmarken, der Ton wird nie zerschnitten.
+- **Reihenfolge:** ein Gottesdienst ganz, dann KKH Offline (Kapitel direkt aus der Datei, ohne Chrome), dann drei weitere, dann der Rest von neu nach alt. KKH Live hat Vorrang.
+
+**Merken für später**
+- 17.09.2023: Die Datei ist 1,5 Stunden länger als der Gottesdienst in der App. Hineinschauen, vielleicht steckt davor eine fehlende Aufnahme.
+- Vor dem ganzen Bestand die Speichergrenzen aus dem Abschnitt Cloudflare einbauen; frei sind 10 GB.
+- Lieder als Datei teilen, Einträge ohne Ton bei gesperrtem Bildschirm überspringen.
+
 ## Altbestand
 
 1. Takeout mit dem Konto des Kanals bestellen, nur Videos, als ZIP auf eine externe Festplatte.

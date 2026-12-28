@@ -1,9 +1,9 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.07'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '3.08'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
-  const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
+  const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
   const lies = n => { try { return localStorage.getItem('kkh:' + n) || ''; } catch (e) { return ''; } };
   const schreib = (n, w) => { try { if (w) localStorage.setItem('kkh:' + n, w); else localStorage.removeItem('kkh:' + n); return true; } catch (e) { return false; } };
@@ -115,8 +115,21 @@
     } catch (e) {
       if (e.art === 'netz' && !versuch) nochmal = setTimeout(() => { if (!document.hidden && !beschaeftigt) lade(zeigeEs, 1); }, 3000); // gleich nach dem Aufwecken ist das Netz oft noch nicht da
       melde(e.art === 'code' && !verwaltet() ? 'Dein Zugang gilt nicht mehr. Bitte um einen neuen Einladungslink.' : e.message + (e.art === 'netz' && daten.videos.length ? ' Du siehst den letzten Stand.' : '')); }
-    zeichneNeues();
+    zeichneNeues(); bereiteTon();
   }
+
+  // ---------- Ton ----------
+  // Der Leseschlüssel für den Tonspeicher liegt verschlossen im Daten-Repo. Die Adressen werden vorab unterschrieben: Beim Tippen muss es sofort losgehen, sonst verweigert das iPhone den Ton.
+  const tonAdressen = new Map(); let tonSeit = 0;
+  async function bereiteTon(neu) {
+    const ids = [...daten.videos, ...daten.ohne].map(v => v.id).filter(K.nurTon), code = lies('code'); if (!ids.length || !code) return false;
+    if (!neu && ids.every(i => tonAdressen.has(i)) && Date.now() - tonSeit < 6 * 3600000) return true;
+    if (neu || !lies('ton')) try { const a = await hole(TONROH); if (a.ok) schreib('ton', a.text); } catch (e) { if (!lies('ton')) return false; }
+    let z; try { z = await K.entschluessle(lies('ton'), code); } catch (e) { schreib('ton', ''); return neu ? false : bereiteTon(true); }
+    if (!z || !/^[0-9a-f]{32}\.eu\.r2\.cloudflarestorage\.com$/.test(z.host)) return false;
+    const l = await Promise.all(ids.map(async i => [i, await K.signiere(z, K.tonDatei(i))])); tonAdressen.clear(); for (const [i, u] of l) tonAdressen.set(i, u); tonSeit = Date.now(); return true;
+  }
+  Spieler.setzeQuelle({ adresse: id => tonAdressen.get(id) || '', neu: () => bereiteTon(true) }); setInterval(() => bereiteTon(), 3600000);
 
   // Offene App: nur rund um einen laufenden Gottesdienst alle 3 Minuten nachsehen, sonst genügt das Öffnen (siehe zurueck). Nie, während etwas geöffnet ist oder gespeichert wird.
   let gesehen = Date.now();
@@ -155,6 +168,7 @@
   };
   // Kapitel erneut von YouTube holen; unklare Stellen zeigt danach das Fenster für Änderungen
   async function aktualisiere(ids) {
+    ids = ids.filter(i => !K.nurTon(i));
     if (beschaeftigt) return; if (!lies('yt')) return melde('Dafür fehlt der YouTube-Schlüssel. Trage ihn in den Einstellungen ein.');
     beschaeftigt = true; melde('YouTube wird abgefragt …');
     try {
@@ -230,7 +244,7 @@
     if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); melde('Kopiert. Du kannst den Text jetzt einfügen, z. B. in WhatsApp.'); } catch (e) { prompt('Zum Teilen kopieren:', text); }
   }
-  const kurzlink = (id, t) => 'https://youtu.be/' + id + (t ? '?t=' + t : '');
+  const kurzlink = (id, t) => K.nurTon(id) ? '' : 'https://youtu.be/' + id + (t ? '?t=' + t : '');
   const vonBis = (t, ende) => K.zeit(t) + (ende > t ? '–\n' + K.zeit(ende) : ''), dauer = (t, ende) => 'Dauer: ' + K.zeit(ende - t);
   const teileStueck = s => teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? K.zeit(s.t) + ' bis ' + K.zeit(s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
   const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
@@ -242,12 +256,12 @@
     const b = el('button', null, 'punkte'); b.type = 'button'; b.setAttribute('aria-label', 'Mehr: ' + titel); b.append(symbol('M12 3.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 16.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4'));
     b.onclick = () => zeigeMenue(titel, info, eintraege()); return b;
   }
-  const aktionen = (v, k, alle, extern) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], [extern], ['Teilen', () => teileStueck(stueck(v, k, alle))]];
+  const aktionen = (v, k, alle, extern) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], !K.nurTon(v.id) && [extern], ['Teilen', () => teileStueck(stueck(v, k, alle))]];
   // Drei Punkte im großen Player: dasselbe Menü wie in der Liste und der Weg zum Gottesdienst
   { const b = punkte('', '', () => []); b.id = 'sMehr'; b.title = 'Mehr'; b.setAttribute('aria-label', 'Mehr zum Eintrag im Player'); const d = el('div'); d.id = 'sSeite'; d.append(b); $('sText').after(d);
     b.onclick = () => {
       const s = Spieler.gezeigt(); if (!s) return; const v = daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid), extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, s.video, s.t);
-      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(', '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle, extern) : [[extern], ['Teilen', () => teileStueck(s)]])]);
+      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(', '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle, extern) : [!K.nurTon(s.video) && [extern], ['Teilen', () => teileStueck(s)]])]);
     }; }
   let gesucht = ''; // dieser Gottesdienst steht vollständig in der Liste, auch wenn Suche oder Filter ihn sonst ausblenden
   function zeigeGottesdienst(s) {
@@ -395,7 +409,7 @@
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise'));
       const pfeil = el('button', null, 'vpfeil'), unter = t.lastChild; pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum)); unter.dataset.auf = v.titel; unter.dataset.zu = l.length ? l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') : v.titel;
       pfeil.onclick = t.onclick = () => { klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); }; const pk = ganzKnopf(v); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
-      kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
+      kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && !K.nurTon(v.id) && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && !K.nurTon(v.id) && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
@@ -531,8 +545,8 @@
         t.append(el('strong', name), el('span', k ? k.info : '', 'leise')); t.type = 'button'; t.disabled = !k;
         if (k) { const p = spielknopf(k.video, k.kid, name, () => Spieler.spiele(da, da.indexOf(k), melde)); t.onclick = () => p.click(); kn.append(p); }
         kn.append(punkte(name, l.name, () => { const extern = el('a', 'In YouTube oder Brave öffnen'); if (k) setzeLink(extern, k.video, k.t);
-          if (l.fest) return [['Zu Playlist hinzufügen', () => zeigeMerken([{ ...s }], name)], [extern], ['Teilen', () => teileStueck(k)]];
-          return [i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)], k && [extern], k && ['Teilen', () => teileStueck(k)], ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']]; }));
+          if (l.fest) return [['Zu Playlist hinzufügen', () => zeigeMerken([{ ...s }], name)], !K.nurTon(k.video) && [extern], ['Teilen', () => teileStueck(k)]];
+          return [i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)], k && !K.nurTon(k.video) && [extern], k && ['Teilen', () => teileStueck(k)], ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']]; }));
         li.append(t, kn); return li;
       };
       const fuelle = bis => {

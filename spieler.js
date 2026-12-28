@@ -1,11 +1,41 @@
-// Playlist im eingebetteten YouTube-Player. Gesteuert nur über postMessage: kein fremdes Skript auf unserer Seite, weil hier Schlüssel liegen.
+// Playlist im eingebetteten YouTube-Player; Gottesdienste ohne Video spielt ein eigenes Tonelement, auch bei gesperrtem Bildschirm.
+// YouTube: Gesteuert nur über postMessage: kein fremdes Skript auf unserer Seite, weil hier Schlüssel liegen.
 'use strict';
 const Spieler = (() => {
-  const YT = 'https://www.youtube.com', $ = id => document.getElementById(id);
+  const YT = 'https://www.youtube.com', $ = id => document.getElementById(id), K = Kern;
   let basis = [], liste = [], nr = 0, zufall = false, steht = false, rahmen = null, uhr = 0, dran = false, laeuft = false, fertig = false, pannen = 0, wach = null, melde = () => {};
   const sende = o => rahmen && rahmen.contentWindow && rahmen.contentWindow.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...o }), YT);
-  const befehl = (func, ...args) => sende({ event: 'command', func, args });
-  async function wachbleiben(an) { // Bildschirm anlassen, sonst hält YouTube an
+  const befehl = (func, ...args) => rahmen && rahmen === ton ? TONBEFEHL[func] && TONBEFEHL[func](...args) : sende({ event: 'command', func, args });
+  // ---------- Ton ----------
+  // Immer dasselbe Element: Nur so darf das iPhone im Hintergrund von selbst weiterspielen. rahmen === ton heißt: Ton ist dran.
+  let ton = null, tonVideo = '', tonNeu = false, quelle = { adresse: () => '', neu: async () => false };
+  const spieleTon = () => { const p = ton.play(); if (p) p.catch(e => { if (e.name === 'NotAllowedError' && rahmen === ton) stand(2); }); }; // Browser verlangt ein Tippen: Knopf zeigt „Weiter“
+  const TONBEFEHL = { playVideo: () => spieleTon(), pauseVideo: () => ton.pause(), seekTo: x => { ton.currentTime = x; }, setPlaybackRate: x => { ton.playbackRate = x; } };
+  function baueTon() {
+    ton = new Audio(); ton.preload = 'auto'; const bei = (was, f) => ton.addEventListener(was, () => { if (rahmen === ton) f(); });
+    const laenge = () => { if (Number.isFinite(ton.duration) && ton.duration > 0) gesamt = ton.duration; };
+    bei('loadedmetadata', () => { laenge(); if (Math.abs(ton.currentTime - beginn) > 1) ton.currentTime = beginn; ton.playbackRate = tempo; }); bei('durationchange', laenge);
+    bei('playing', () => { tonNeu = false; stand(1, ton.currentTime); melde(''); sperrbild(); }); bei('waiting', () => stand(3)); bei('pause', () => { if (!ton.ended) stand(2); }); bei('ended', () => stand(0));
+    bei('timeupdate', () => { if (ton.readyState && !ton.seeking) { stand(undefined, ton.currentTime); stelle(); } }); bei('seeked', () => stelle()); bei('ratechange', () => stelle());
+    bei('error', async () => { // Adresse abgelaufen oder Netz weg: einmal mit neuer Adresse an derselben Stelle weiter
+      const n = nr, ab = dran && zeit !== undefined ? zeit : beginn; if (!tonNeu) { tonNeu = true; tonVideo = ''; if (await quelle.neu() && rahmen === ton && nr === n && !fertig) return starte(n, ab, true); }
+      if (rahmen === ton && nr === n) tonPanne(ab);
+    });
+  }
+  function tonPanne(ab) { tonVideo = ''; tonNeu = false; dran = false; spielt = laeuft = false; rahmen = null; halt = ab; melde('Der Ton von „' + liste[nr].titel + '“ lässt sich gerade nicht laden. Bitte Internetverbindung prüfen und noch einmal auf Weiter tippen.'); zeige(); sperrbild(); }
+  // Sperrbildschirm, Kopfhörer und Auto: Titel, Tasten und Stelle im Eintrag
+  function sperrbild() {
+    const m = navigator.mediaSession; if (!m) return; const an = rahmen && rahmen === ton, s = liste[nr], tu = (was, f) => { try { m.setActionHandler(was, an && f ? f : null); } catch (e) { /* kennt der Browser nicht */ } };
+    m.metadata = an && window.MediaMetadata ? new MediaMetadata({ title: s.titel, artist: [s.art, s.info].filter(Boolean).join(', '), album: 'Klosterkirche Hennef', artwork: [192, 512].map(g => ({ src: new URL('kirche-' + g + '.png', location.href).href, sizes: g + 'x' + g, type: 'image/png' })) }) : null;
+    tu('play', () => { if (!laeuft) umschalten(); }); tu('pause', () => { if (laeuft) umschalten(); }); tu('seekto', e => geheZu(s.t + e.seekTime));
+    const reihe = liste.length > 1; tu('previoustrack', reihe && (() => gehe(nr - 1))); tu('nexttrack', reihe && (() => gehe(nr + 1))); tu('seekbackward', !reihe && (() => springe(-10))); tu('seekforward', !reihe && (() => springe(10))); if (an) stelle();
+  }
+  function stelle() {
+    const m = navigator.mediaSession, l = laenge(); if (!m || !m.setPositionState || rahmen !== ton || !dran || !l) return; m.playbackState = laeuft ? 'playing' : 'paused';
+    try { m.setPositionState({ duration: l, playbackRate: tempo, position: Math.min(l, Math.max(0, ton.currentTime - liste[nr].t)) }); } catch (e) { /* nicht unterstützt */ }
+  }
+  async function wachbleiben(an) { // Bildschirm anlassen, sonst hält YouTube an; Ton läuft auch ohne
+    if (rahmen && rahmen === ton) an = false;
     try { if (an && !wach && !document.hidden) { wach = await navigator.wakeLock.request('screen'); wach.addEventListener('release', () => { wach = null; }); } else if (!an && wach) await wach.release(); } catch (e) { /* nicht unterstützt */ }
   }
   // Zu langer Titel läuft langsam durch, springt an den Anfang zurück und läuft wieder vorwärts (Mini- und Maxi-Player). Beim Autofahren steht er still, ebenso bei „Bewegung reduzieren“.
@@ -26,11 +56,18 @@ const Spieler = (() => {
   }
   // halt: gemerkte Stelle nach dem Neuladen, solange YouTube noch nicht läuft; beginn: Stelle, ab der geladen wurde
   let halt = null, beginn = 0, seit = 0, geholt = 0;
-  function starte(n, ab) {
+  function starte(n, ab, nochmal) {
+    if (!nochmal) tonNeu = false; const mitTon = K.nurTon(liste[n].video); $('spieler').classList.toggle('ton', mitTon);
+    if (rahmen && mitTon !== (rahmen === ton)) { if (rahmen === ton) ton.pause(); else rahmen.remove(); clearInterval(uhr); rahmen = null; }
     seit = Date.now(); geholt = 0; halt = null; beginn = Math.floor(ab === undefined ? liste[n].t : ab); nr = n; dran = false; fertig = false; sprung = 0; spielt = false; gesamt = 0; zieht = false; $('sZeit').textContent = ''; balken(0); const s = liste[nr];
     if (rahmen && !steht) { rahmen.remove(); rahmen = null; } // lädt noch und hört noch nicht zu
-    if (!rahmen) {
-      rahmen = document.createElement('iframe'); rahmen.title = 'YouTube-Player'; rahmen.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
+    if (mitTon) {
+      if (!ton) baueTon(); const erst = !rahmen; rahmen = ton; steht = true; if (erst || !$('sBild').querySelector('img')) $('sBild').replaceChildren(logo());
+      if (tonVideo === s.video && ton.readyState && !ton.error) { ton.currentTime = beginn; spieleTon(); }
+      else { const u = quelle.adresse(s.video); if (!u) { nr = n; ladeTonNach(n, beginn, nochmal); } else { tonVideo = s.video; ton.src = u + '#t=' + beginn; ton.playbackRate = tempo; spieleTon(); } }
+      sperrbild();
+    } else if (!rahmen) {
+      sperrbild(); rahmen = document.createElement('iframe'); rahmen.title = 'YouTube-Player'; rahmen.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
       rahmen.src = YT + '/embed/' + s.video + '?enablejsapi=1&autoplay=1&playsinline=1&rel=0' + (s.jetzt ? '' : '&start=' + beginn) + '&origin=' + encodeURIComponent(location.origin);
       steht = false; let n = 0; clearInterval(uhr);
       uhr = setInterval(() => { sende({ event: 'listening' }); if (++n > 40) clearInterval(uhr); }, 400);
@@ -38,6 +75,9 @@ const Spieler = (() => {
     } else befehl('loadVideoById', { videoId: s.video, ...(!s.jetzt && { startSeconds: beginn }) }) // jetzt: live ohne Startzeit, dann öffnet YouTube am aktuellen Punkt;
     $('spieler').hidden = false; zeige();
   }
+  const logo = () => { const b = document.createElement('img'); b.alt = ''; b.src = 'kirche-512.png'; return b; };
+  // Zugang zum Ton war beim Tippen noch nicht da
+  async function ladeTonNach(n, ab, nochmal) { if (!nochmal && await quelle.neu()) { if (rahmen === ton && nr === n) starte(n, ab, true); } else if (rahmen === ton && nr === n) tonPanne(ab); }
   function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { fertig = true; dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = 'Playlist zu Ende'; } }
   let sprung = 0, gemeldet = 0, spielt = false; // Zeitpunkt der letzten Zeitangabe; Player meldet ausdrücklich „spielt“
   // Das Ende überwacht die App selbst: YouTube beachtet eine mitgegebene Endzeit nicht zuverlässig.
@@ -93,7 +133,7 @@ const Spieler = (() => {
   const aktuell = () => rahmen || halt !== null ? { video: liste[nr].video, kid: liste[nr].kid, laeuft, fertig, liste: basis } : null;
   // Noch nichts gestartet: Lied nur anzeigen, YouTube wird erst beim Abspielen geladen
   function zeigeBereit(n) {
-    nr = n; const s = liste[nr], b = document.createElement('img'); b.alt = ''; b.src = 'https://i.ytimg.com/vi/' + s.video + '/mqdefault.jpg'; b.onclick = umschalten;
+    nr = n; const s = liste[nr], mitTon = K.nurTon(s.video), b = mitTon ? logo() : document.createElement('img'); if (!mitTon) { b.alt = ''; b.src = 'https://i.ytimg.com/vi/' + s.video + '/mqdefault.jpg'; } $('spieler').classList.toggle('ton', mitTon); b.onclick = umschalten;
     $('sBild').replaceChildren(b); $('spieler').hidden = false; zeige(); $('sZeit').textContent = s.ende ? '0:00 / ' + dauer(s.ende - s.t) : ''; balken(0);
     if (halt !== null) { text(halt - s.t); balken(halt - s.t); }
   }
@@ -124,5 +164,5 @@ const Spieler = (() => {
   $('sMinus').onclick = () => springe(-10); $('sPlus').onclick = () => springe(10);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) wachbleiben(true); });
   function erneuere(neu) { let anders = false; for (const s of new Set([...basis, ...liste])) { const n = neu(s); if (!n || JSON.stringify(n) === JSON.stringify(s)) continue; if (s === liste[nr]) { anders = true; if (dran && !s.ende && n.ende && zeit >= n.ende - 1) n.ende = 0; } /* live mitgehört, das Ende kam erst danach: nicht mitten drin abbrechen */ Object.assign(s, n); } if (anders) zeige(); }
-  return { erneuere, gezeigt: () => liste[nr], zustand, stelleHer, spiele, bereit, umschalten, aktuell, setzeZufall, setzeTempo, tempo: () => tempo };
+  return { setzeQuelle: q => { quelle = q; }, erneuere, gezeigt: () => liste[nr], zustand, stelleHer, spiele, bereit, umschalten, aktuell, setzeZufall, setzeTempo, tempo: () => tempo };
 })();

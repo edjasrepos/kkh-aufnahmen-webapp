@@ -144,3 +144,6 @@ body.auto { overflow: hidden; }
 #sTitel.lauf { display: block; white-space: nowrap; overflow: hidden; text-overflow: clip; } #sTitel.lauf span { display: inline-block; will-change: transform; } /* langer Titel läuft langsam durch, siehe laufe() in spieler.js */
 #kats .keine { opacity: .5; } /* mit den übrigen Filtern bleibt hier nichts */
 .schluessel { margin-top: 8px; } .schluessel code { flex-basis: 100%; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+/* Nur Ton: Kirchenlogo statt Video, kein Tippschutz, weil der Bildschirm aus sein darf */
+#spieler.ton #sSperre { display: none; } #spieler.ton #sBild { width: 80px; background: none; } #spieler.ton #sBild img { object-fit: contain; } .klein#spieler.ton #sBild { width: 44px; } .auto#spieler.ton #sBild { width: min(100%, var(--bildhoehe)); aspect-ratio: 1; }
+#spieler.ton.auto #sKnoepfe { grid-template-areas: 'v v p p n n' 'm m t t l l' 'z z z a a a'; }
