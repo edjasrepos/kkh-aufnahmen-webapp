@@ -242,3 +242,12 @@ test('Ähnliche Treffer: falsch erkannte Wörter, Zahlen genau, kleine Wörter z
   for (const [q, t] of [['Der Herr ist mein Hirte', 'Gerade mein Hirte'], ['GB 108 Still das Morgenrot', 'GB 109: Still das Morgenrot'], ['das ist die', 'Das ist der Tag'], ['Morgenrot', 'Morgenrat'], ['Stille Nacht', 'Tochter Zion'], ['Chorlied Morgenrot', 'Tochter Zion']]) a.equal(w(q, t), 0, q);
   a.deepEqual(K.abweichend('Still das Morgenrot glüht', 'GB 5: Schlaf das Morgenrot glüht überall').filter(x => x[1]).map(x => x[0]), ['Schlaf']); a.equal(K.abweichend('a b', 'Ö, x (1)').map(x => x[0]).join(''), 'Ö, x (1)');
 });
+
+test('Angabe hinter dem Datum: Feiertag, Rest des Videotitels oder Wochentag', () => {
+  const x = (datum, titel) => K.anlass({ datum, titel });
+  a.equal(x('2026-05-14', 'Klosterkirche Hennef 14.05.2026 Gottesdienst | Rainer Wagner'), 'Christi Himmelfahrt');
+  for (const [t, soll] of [['Klosterkirche Hennef 08.03.2026 Gottesdienst | Rainer Wagner', 'Rainer Wagner'], ['Klosterkirche Hennef 08.03.2026 Jugendgottesdienst', 'Jugendgottesdienst'], ['Klosterkirche Hennef 08.03.2026 Gottesdienst', 'Sonntag'], ['', 'Sonntag'],
+    ['Gottesdienst vom 08.03.2026', 'Sonntag'], ['Livestream Gottesdienst 8.3.26', 'Sonntag'], ['Sonntag, 8. März 2026, 10:00 Uhr', 'Sonntag'], ['Gottesdienst mit Abendmahl 08.03.2026', 'Gottesdienst mit Abendmahl'], ['Klosterkirche Hennef 08.03.2026 Gottesdienst | Taufe | Rainer Wagner', 'Taufe, Rainer Wagner'],
+    ['Klosterkirche Hennef 08.03.2026 Gottesdienst - Karl-Heinz Muster', 'Karl-Heinz Muster'], ['Gottesdienst in der Klosterkirche Hennef am 08.03.2026', 'Sonntag'], ['Klosterkirche Hennef 08.03.2026: Jugendgottesdienst', 'Jugendgottesdienst']]) a.equal(x('2026-03-08', t), soll, t);
+  a.equal(x('', 'Gottesdienst'), '');
+});
