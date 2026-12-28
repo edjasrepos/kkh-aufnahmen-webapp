@@ -15,7 +15,7 @@ Stand 29.12.2026. **Nur geplant, noch nichts gebaut.** Ergänzt `PLAN-TON.md` un
 | 5 | GitHub (wie heute) | gibt den Ton frei und trägt die Kapitel ein | nein |
 | 6 | GitHub, täglich | löscht Folien 14 Tage nach dem Eintragen; der Ton bleibt | nein |
 
-**Folienfilm statt fertigem Foliensatz:** Der Rechner nimmt nur etwa alle 5 Sekunden ein Bild und speichert sie als winzigen Film. Die Zeit steckt schon darin. Dafür genügt `ffmpeg`, das dort ohnehin gebraucht wird. Das Erkennen der Wechsel bleibt an einer Stelle bei GitHub, der Kirchenrechner braucht bei Verbesserungen kein Update. Das ganze Video wird nie hochgeladen. Größe am ersten Gottesdienst messen, erwartet sind wenige MB.
+**Folienfilm statt fertigem Foliensatz:** Der Rechner nimmt nur etwa alle 5 Sekunden ein Bild und speichert sie als winzigen Film. Die Zeit steckt schon darin. Dafür genügt `ffmpeg`, das dort ohnehin gebraucht wird. Das Erkennen der Wechsel bleibt an einer Stelle bei GitHub, der Kirchenrechner braucht bei Verbesserungen kein Update. Das ganze Video wird nie hochgeladen. Größe am ersten Gottesdienst messen, geschätzt 1 bis 15 MB, bei starkem Bildrauschen mehr.
 
 ## Wofür Claude gebraucht wird
 
@@ -45,14 +45,16 @@ Beides verbraucht das normale Abo-Kontingent. Ist es leer, wartet der Gottesdien
 
 ## Welches Repo
 
-Die Auswertung läuft im **privaten** Repo `kkh-aufnahmen`: Protokolle, erkannter Text und Folien bleiben unsichtbar, und das Liederverzeichnis liegt schon dort. Im Daten-Repo wären alle Protokolle öffentlich.
-- Private Abläufe haben ein begrenztes Freikontingent an Minuten je Monat. Höhe und Geschwindigkeit vor dem Bau prüfen. Neue Gottesdienste sollten hineinpassen, die 61 alten auf mehrere Monate verteilen oder nachts auf dem Laptop auswerten.
-- Folien und Text nicht dauerhaft ins Repo schreiben, sonst bleiben sie im Verlauf. Ablage als Artefakt, das nach 14 Tagen verfällt, oder im Eingang bei Cloudflare.
+Die Auswertung läuft im **öffentlichen** Daten-Repo (Entscheidung vom 29.12.2026): Standard-Läufe kosten dort keine Freiminuten. Dafür gilt streng:
+- Im Protokoll stehen nur Zahlen und Neutrales, nie Text, Titel, Datum oder Kennung. Keine Artefakte, die kann dort jeder Angemeldete herunterladen.
+- Ton und Folienfilm kommen direkt aus Cloudflare und verschwinden mit dem GitHub-Rechner.
+- Text, Übersicht und Folienblätter werden verschlüsselt, bevor sie abgelegt werden, und liegen im Eingang bei Cloudflare, nicht im Repo.
+- Sparsam bleiben: nur Übergänge erkennen, die 61 alten über mehrere Tage verteilen.
 - Das Programm bleibt `laptop/offline.js`: dieselbe Auswertung auf Laptop und GitHub.
 
 ## Regeln
 - Der Kirchenrechner bekommt nur den Schlüssel für `kkh-eingang`.
-- Claude bekommt keinen Zugangscode: Zum Senden genügt der öffentliche Schlüssel, mit dem auch der Laptop die Tabellen verschließt.
+- Claude bekommt keinen Zugangscode: Zum Senden genügt der öffentliche Schlüssel, mit dem auch der Laptop die Tabellen verschließt. Zum Lesen der Übersicht bekommt es einen eigenen Schlüssel, der nur dafür gilt.
 - Erst wenn Ton und Folien vollständig da sind, startet die Auswertung. Nie zwei Läufe für denselben Gottesdienst.
 - Klappt etwas nicht, bleibt alles liegen und die Verwaltung bekommt eine Benachrichtigung.
 - KKH Live bleibt vorerst: Damit stehen Kapitel schon während der Übertragung in der App. Erst wenn der neue Weg mehrmals genauso gut war, entscheiden, ob er KKH Live ersetzt. Dann kämen die Kapitel erst nach dem Gottesdienst.
@@ -69,6 +71,5 @@ Die Auswertung läuft im **privaten** Repo `kkh-aufnahmen`: Protokolle, erkannte
 | F | Texterkennung liest eindeutige Folien, Claude nur noch bei Unklarem | gleich gut bei weniger Verbrauch |
 
 ## Offen
-1. Freiminuten und Rechenleistung für private Repos bei GitHub.
-2. Geschwindigkeit der Spracherkennung dort (Stufe B).
-3. Ob KKH Live später entfallen soll.
+1. Geschwindigkeit der Spracherkennung bei GitHub (Messung „Spracherkennung messen“ im Daten-Repo).
+2. Ob KKH Live später entfallen soll.
