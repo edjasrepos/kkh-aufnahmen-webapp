@@ -20,7 +20,7 @@ input[type=checkbox] { width: 22px; height: 22px; min-height: 0; margin: 0; acce
 #willkommen { padding: 24px 0 8px; }
 #suchTeil { display: contents; } #qFeld { position: sticky; top: 0; z-index: 2; background: var(--grund); padding: 12px 0 10px; }
 .reihe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; } 
-.haken { display: flex; align-items: center; gap: 8px; min-height: 44px; } #anzahl { margin-left: auto; color: var(--leise); font-size: 15px; }
+.haken { display: flex; align-items: center; gap: 8px; min-height: 44px; } #anzahl { display: flex; flex-direction: column; line-height: 1.15; color: var(--leise); font-size: 13px; } #anzahl b { color: var(--text); font-size: 17px; font-weight: 600; }
 .leise { color: var(--leise); font-size: 15px; margin: 4px 0; }
 .video { padding-top: 24px; } .video ul { list-style: none; margin: 8px 0 0; padding: 0; }
 .vkopf { display: flex; gap: 10px; align-items: flex-start; } .vkopf > div { flex: 1; }
@@ -42,7 +42,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .knoepfe svg, .punkte svg { width: 26px; height: 26px; fill: currentColor; } .punkte { color: var(--leise); } .kapitel .spielknopf { color: var(--link); }
 .spielknopf.an .iPlay, .spielknopf:not(.an) .iPause, .pille.an .iPlay, .pille:not(.an) .iPause { display: none; } .aktiv .spielknopf { background: var(--akzent); color: #1d1500 !important; } .aktiv strong { color: var(--link); }
 #dMenue { margin: auto auto calc(12px + env(safe-area-inset-bottom)); } #dMenue button, #dMenue .knopf { display: flex; width: 100%; justify-content: flex-start; margin-top: 8px; } #dMenue > button { justify-content: center; border-color: transparent; }
-#treffer { flex-wrap: nowrap; margin-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--linie); } #tKnoepfe { display: flex; gap: 8px; }
+#treffer { flex-wrap: nowrap; margin-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--linie); } #tKnoepfe { display: flex; gap: 8px; margin-left: auto; } #tKnoepfe .pille { padding-block: 4px; } #tKnoepfe .pille b { display: flex; flex-direction: column; align-items: center; line-height: 1.1; font-weight: inherit; } #tKnoepfe .pille small { font-size: 12px; }
 .pille { border-radius: 24px; padding: 6px 18px 6px 12px; gap: 6px; font-size: 17px; flex: none; } .pille svg { width: 26px; height: 26px; fill: currentColor; }
 .zufall { width: 46px; height: 46px; padding: 0; border-radius: 50%; flex: none; border-color: transparent; color: var(--leise); } .zufall svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .zufall[aria-pressed=true] { background: var(--akzent); color: #1d1500; }
 .pl { border-top: 1px solid var(--linie); } .plkopf { display: flex; align-items: center; gap: 4px; padding: 10px 0; } .plname { flex: 1; display: block; border: 0; padding: 4px 0; text-align: left; overflow-wrap: anywhere; } .plname strong { font-size: 19px; } .plname span, .lied strong, .lied span { display: block; }
@@ -116,8 +116,8 @@ body.auto { overflow: hidden; }
 /* Gottesdienste ein- und ausklappen */
 :is(#alleKlappen, #allePl) { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; flex: none; margin-left: -2px; color: var(--leise); } :is(#alleKlappen, #allePl) svg, .vpfeil svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } :is(#alleKlappen, #allePl).zu .iEin, :is(#alleKlappen, #allePl):not(.zu) .iAus { display: none; } #anzahl { white-space: nowrap; }
 .vpfeil { width: 44px; height: 44px; margin: -9px -12px 0 -11px; padding: 0; border: 0; border-radius: 50%; flex: none; color: var(--leise); } .vkopf > div { cursor: pointer; } .video.zu { padding: 14px 0 8px; border-bottom: 1px solid var(--linie); } .zu .vpfeil svg { transform: rotate(-90deg); } .zu h2 { font-size: 18px; } .video ul[hidden] { display: none; }
-@media (max-width: 380px) { #treffer { gap: 4px; } #tKnoepfe { gap: 2px; } #treffer .pille { padding: 6px 12px 6px 8px; } #anzahl { font-size: 13px; } #treffer button:not(.pille) { width: 42px; } }
-@media (max-width: 340px) { #treffer button:not(.pille) { width: 38px; } #anzahl { font-size: 12px; } }
+@media (max-width: 380px) { #treffer { gap: 4px; } #tKnoepfe { gap: 2px; } #treffer .pille { padding: 4px 12px 4px 8px; } #treffer button:not(.pille) { width: 42px; } }
+@media (max-width: 340px) { #treffer button:not(.pille) { width: 38px; } }
 /* Ganz nach oben und unten */
 .sprung { position: fixed; z-index: 2; left: calc(50% - 23px); width: 46px; height: 46px; padding: 0; border: 1px solid var(--leise); border-radius: 50%; background: color-mix(in srgb, var(--grund) 85%, transparent); color: var(--text); box-shadow: 0 3px 12px #0005; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; } .sprung.da { opacity: 1; visibility: visible; } .sprung svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #ganzHoch { top: 72px; } #ganzRunter { bottom: calc(var(--unten, 0px) + 8px); }
 /* Ende der Liste */

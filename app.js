@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.01'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '3.02'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI;
   const $ = id => document.getElementById(id);
@@ -420,9 +420,9 @@
     const nah = zugang ? aehnlicheTreffer(aehnliche, treffer, baue) : null;
     if (treffer) zeilenAlle.push(fuss, ...(nah ? [nah] : [])); else if (nah) zeilenAlle.push(nah); else if (zugang) zeilenAlle.push(el('p', sichtbare().length ? 'Nichts gefunden. Versuche ein anderes Wort oder ändere oben die Filter.' : verwaltet() ? 'Noch keine Aufnahmen. Tippe oben auf „+“.' : ''));
     schluss = nah ? 'Keine weiteren genauen Treffer' : filtert || enger ? 'Keine weiteren Treffer' : 'Das ist der älteste Gottesdienst';
-    $('videos').replaceChildren(...zeilenAlle); zeigeKlappen(); zeigeEnde(); $('anzahl').textContent = n + (n === 1 ? ' Eintrag' : ' Einträge');
+    $('videos').replaceChildren(...zeilenAlle); zeigeKlappen(); zeigeEnde(); $('anzahl').replaceChildren(el('b', n), n === 1 ? ' Eintrag' : ' Einträge');
     if (!gefunden.length) gefunden = uebrige;
-    $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').dataset.name = zahlLieder(gefunden.length) + ' abspielen'; Spieler.bereit(gefunden);
+    $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille small').textContent = gefunden.length === 1 ? 'Lied' : 'Lieder'; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').dataset.name = zahlLieder(gefunden.length) + ' abspielen'; Spieler.bereit(gefunden);
     { const nach = new Map(daten.videos.map(v => [v.id, v])), sichten = new Map(); Spieler.erneuere(s => { if (s.kid === 'ganz') { const w = sichtbare().find(x => x.id === s.video); return w ? ganzStueck(w) : null; } const v = nach.get(s.video); if (!v) return null; if (!sichten.has(v)) sichten.set(v, sicht(v)); const alle = sichten.get(v), k = alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : null; }); } // Änderungen gelten auch für das, was schon im Player steht
     if (!$('dListen').hidden) zeigeListen();
     sendeleiste(); spielknoepfe(); gezeichnet = lage();
@@ -473,7 +473,7 @@
   const zahlLieder = n => n + (n === 1 ? ' Lied' : ' Lieder');
   // merkt: ein Lied (Haken setzen und entfernen) oder alle gefundenen (nur hinzufügen, nie entfernen)
   const oeffneMerken = (v, k) => zeigeMerken([{ v: v.id, k: k.id }], k.titel || anzeige(k.art));
-  $('tKnoepfe').append(...starter(0, '', () => gefunden));
+  $('tKnoepfe').append(...starter(0, '', () => gefunden)); { const z = $('tKnoepfe').querySelector('.pille span'), w = el('b'); z.replaceWith(w); w.append(z, el('small')); } // Zahl, darunter Lied oder Lieder; Playlists nur mit Zahl
   $('tKnoepfe').append(plus('alle gefundenen Lieder', () => zeigeMerken(gefunden.map(s => ({ v: s.video, k: s.kid })), zahlLieder(gefunden.length) + ' hinzufügen', true)));
   function zeigeMerken(l, titel, alle) {
     merkt = l; merkt.alle = !!alle; $('mTitel').textContent = titel; $('mName').value = ''; $('mFehler').textContent = '';
