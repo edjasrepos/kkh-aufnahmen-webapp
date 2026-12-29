@@ -188,7 +188,7 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
     // Ohne Folie und Ansage: Die Übertragung beginnt meist mitten im gemeinsamen Gesang; kurze Verse zum Schluss oder gleich nach einem Gemeindelied singt auch die Gemeinde
     else { const g = x.von < 20 || i && lang <= 90 && (i === l.length - 1 || vor.kat === K.GESANG && x.von - vor.bis < 30), a = g ? K.GESANG : 'Weitere Lieder'; y = { ...k, kat: a, art: a, titel: '', quelle: 'keine', unsicher: true }; }
     if (y.quelle === 'keine' || y.quelle === 'ansage' && y.kat === K.GESANG && !y.titel) { const t = ausVerzeichnis(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
-    if (y.quelle === 'keine' && y.kat !== K.GESANG && gehoert.some(([a, e]) => a <= x.von + 5 && e >= Math.min(x.bis, x.von + 55)) && wort(text.filter(t => t[0] >= x.von - 1 && t[0] < x.von + 60).map(t => t[2]).join(' ')) < 3) Object.assign(y, { kat: 'Orchester', art: 'Orchester' });
+    if (y.quelle === 'keine' && y.kat !== K.GESANG && gedeckt(gehoert, x.von + 5, Math.min(x.bis, x.von + 55)) && wort(text.filter(t => t[0] >= x.von - 1 && t[0] < x.von + 60).map(t => t[2]).join(' ')) < 3) Object.assign(y, { kat: 'Orchester', art: 'Orchester' });
     if (!y.titel && y.kat !== K.GESANG && y.kat !== 'Orchester') { y.titel = anfangsworte(text, x.von, x.bis); y.unsicher = true; } r.push(y);
   }); return r;
 }
@@ -214,13 +214,14 @@ function rest(l, F, je, still, dauer, ton = null) {
 const zeilen = l => [...l].sort((a, b) => a.von - b.von).map(k => ({ von: K.zeit(k.von), bis: K.zeit(k.bis), kat: k.kat, art: k.art || k.kat, titel: k.titel || '', ...(k.unsicher && { unsicher: true }) }));
 
 // Kurz hören, nur wo Folie und Titel fehlen. Die Erkennung rechnet in Stücken von 30 Sekunden, deshalb je Stelle höchstens 29: zuerst der Anfang aller Lieder, dann die Ansage davor, wo der Anfang nichts klärt.
-// ganz (Durchlauf 2): was danach noch offen ist, länger und gründlicher; ersetzt dort das zuvor Gehörte. darf() sagt, ob noch Zeit ist
+// ganz (Durchlauf 2): auch noch 29 Sekunden davor und dahinter. Schon Gehörtes wird nie wiederholt. darf() sagt, ob noch Zeit ist
+const gedeckt = (gehoert, a, b) => { for (const [x, y] of [...gehoert].sort((p, q) => p[0] - q[0])) if (x <= a + 1 && y > a) a = y; return a >= b - 1; };
 const offen = k => k.quelle === 'keine' || k.quelle === 'ansage' && !k.titel || !k.titel && k.kat !== K.GESANG;
 async function hoereLieder(l, F, je, verzeichnis, hoere, { text = [], gehoert = [], ganz = false, darf = () => true } = {}) {
   const deute = () => kapitel(l, F, je, text, verzeichnis, gehoert); let mal = 0, aus = 0;
-  for (const stelle of ganz ? [k => [k.von - 40, Math.min(k.bis, k.von + 57)]] : [k => [k.von - 1, Math.min(k.bis, k.von + 28)], k => [k.von - 28, k.von + 1]]) for (const k of deute().filter(offen)) {
-    const [a, b] = stelle(k).map(x => Math.max(0, x)); if (b - a < 3) continue; if (!darf()) { aus++; continue; } mal++; const neu = await hoere(a, b);
-    if (ganz) text = text.filter(t => t[1] <= a || t[0] >= b); text = [...text, ...neu].sort((x, y) => x[0] - y[0]); gehoert = [...gehoert, [a, b]];
+  for (const stelle of [k => [k.von - 1, Math.min(k.bis, k.von + 28)], k => [k.von - 28, k.von + 1], ...(ganz ? [k => [k.von - 56, k.von - 27], k => [k.von + 27, Math.min(k.bis, k.von + 56)]] : [])]) for (const k of deute().filter(offen)) {
+    const [a, b] = stelle(k).map(x => Math.max(0, x)); if (b - a < 3 || gedeckt(gehoert, a, b)) continue; if (!darf()) { aus++; continue; } mal++; const neu = (await hoere(a, b)).filter(x => !text.some(t => t[2] === x[2] && Math.abs(t[0] - x[0]) < 5)); // an der Naht doppelt
+    text = [...text, ...neu].sort((x, y) => x[0] - y[0]); gehoert = [...gehoert, [a, b]];
   } return { musik: deute(), text, gehoert, mal, aus };
 }
 

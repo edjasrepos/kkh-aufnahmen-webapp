@@ -8,7 +8,7 @@
 // Das Protokoll ist öffentlich: nur Zahlen. Der Stand liegt im Eingang: arbeit/ID/lauf1.json, frei.json, eingetragen.json, gültig nur, wenn jünger als video/ID.zwei
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), K = require('../kern.js'), U = require('./umschlag.js'), S = require('./schnell.js'), R = require('./gruendlich.js'), O = require('./offline.js'), C = require('./kapitel.js'), OFF = require('../laptop/offline.js');
-const e = process.env, panne = O.panne, weg = id => 'arbeit/' + id + '/', TMP = e.RUNNER_TEMP || require('node:os').tmpdir(), VERSUCHE = 3, HOERZEIT = 360000; // so lange nach dem Beginn hört Durchlauf 1 noch hinein; der Rest bleibt für Durchlauf 2
+const e = process.env, panne = O.panne, weg = id => 'arbeit/' + id + '/', TMP = e.RUNNER_TEMP || require('node:os').tmpdir(), VERSUCHE = 3, HOERZEIT = 360000; // so lange nach dem Beginn hört Durchlauf 1 noch hinein; der Rest bleibt für Durchlauf 2, der noch keine Grenze hat (Edja: erst mehr Testfälle)
 const lege = async (n, x) => { if (!(await O.ruf('PUT', n, JSON.stringify(x))).ok) throw panne('Der Eingang nimmt nichts an.'); }, gib = async n => { const r = await O.ruf('GET', n); return r.ok ? JSON.parse(await r.text()) : null; };
 
 // Reine Auswahl: was: 'lauf1' (noch nicht gelaufen), 'warten' (auf die Freigabe), 'lauf2' (freigegeben)
@@ -20,6 +20,8 @@ function stand(l, was) {
   }).map(([id]) => id);
 }
 async function nachsehen() {
+  // AUFTRAG { neu: ID }: einen Vergleich von vorn beginnen, das Video liegt noch da
+  if (e.AUFTRAG) { const { neu } = U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || ''); if (!K.nurTon(neu || '') || !(await zeichen(neu)).app) throw panne('Nur ein Vergleich lässt sich neu beginnen.'); for (const n of ['lauf1.json', 'frei.json', ...[1, 2, 3].map(n => 'versuch1-' + n)]) await O.ruf('DELETE', weg(neu) + n); console.log('Vergleich beginnt von vorn.'); }
   const l = await C.liste('kkh-eingang'), da = stand(l, 'lauf1'), id = da[0] || '', ab = id && l.find(x => x.name === 'video/' + id + '.zwei').zeit; console.log('Offen für Durchlauf 1: ' + da.length + ', warten auf die Freigabe: ' + stand(l, 'warten').length);
   if (id) await O.ruf('PUT', weg(id) + 'versuch1-' + (1 + l.filter(x => x.name.startsWith(weg(id) + 'versuch1-') && x.zeit > ab).length), '');
   if (e.GITHUB_OUTPUT) fs.appendFileSync(e.GITHUB_OUTPUT, 'auftrag=' + (id ? U.verschliesse({ id }, U.adresse(e.ZUGANGSCODE)) : '') + '\nvergleich=' + (id && (await zeichen(id)).app ? 'ja' : '') + '\n');
@@ -50,8 +52,8 @@ async function nachlesen(bild) {
 }
 async function lauf2() {
   const da = stand(await C.liste('kkh-eingang'), 'lauf2'); if (!da.length) throw panne('Kein Gottesdienst ist freigegeben.'); const id = da[0], uhr = Date.now(), d = await gib(weg(id) + 'einzelheiten.json'), frei = await gib(weg(id) + 'frei.json'); if (!d) throw panne('Die Einzelheiten von Durchlauf 1 fehlen.');
-  const o = path.join(TMP, 'lauf2'); fs.mkdirSync(o, { recursive: true }); await O.hole(weg(id) + 'mess.tgz', path.join(o, 'mess.tgz')); O.prog('tar', ['-xzf', path.join(o, 'mess.tgz'), '-C', o]); const g = O.lies(path.join(o, 'gottesdienst.json')); let ton = '', sek = 0, gelesen = 0;
-  const hoere = async (a, b, sprache = 'de') => { if (!ton) { ton = path.join(o, 'ton.flac'); await O.hole(weg(id) + 'ton.flac', ton); } sek += b - a; return (await OFF.erkenne(ton, a, b, sprache, 'gut', o)).filter(x => !O.erfunden(x[2])); };
+  const o = path.join(TMP, 'lauf2'); fs.mkdirSync(o, { recursive: true }); await O.hole(weg(id) + 'mess.tgz', path.join(o, 'mess.tgz')); O.prog('tar', ['-xzf', path.join(o, 'mess.tgz'), '-C', o]); const g = O.lies(path.join(o, 'gottesdienst.json')); let ton = '', sek = 0, gelesen = 0, mal = 0;
+  const hoere = async (a, b, sprache = 'de') => { mal++; if (!ton) { ton = path.join(o, 'ton.flac'); await O.hole(weg(id) + 'ton.flac', ton); } sek += b - a; return (await OFF.erkenne(ton, a, b, sprache, 'gut', o)).filter(x => !O.erfunden(x[2])); };
   // Lieder, die Durchlauf 1 nicht klären konnte, gründlicher hören
   const V = S.buch(await C.gibVerzeichnis()), je = new Map(); for (const [n, t] of Object.entries(d.gelesen)) je.set(+n, await S.liesBild(async (s, a) => t[s + a] || '', V));
   const m = await S.hoereLieder(d.ist, { folien: d.folien }, je, V, hoere, { text: d.text, gehoert: d.gehoert, ganz: true }); d.ist = m.musik; d.text = m.text; d.gehoert = m.gehoert;
@@ -59,7 +61,7 @@ async function lauf2() {
   // Lieder ohne Titel sind oft russisch
   for (const k of r.kapitel) if (K.istMusik(k) && k.kat !== K.GESANG && !k.titel) { const x = await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'); k.unsicher = true; if ((x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []).length < 4) continue;
     const t = S.ausVerzeichnis(x, k.von, k.bis, V); if (t) Object.assign(k, { kat: K.GESANG, art: K.GESANG, titel: t }); else { k.titel = S.anfangsworte(x, k.von, k.bis) || ''; if (k.kat === 'Orchester') k.kat = k.art = 'Weitere Lieder'; } }
-  const { app } = await zeichen(id); console.log('Nachgelesen: ' + gelesen + ' Folien, gehört: ' + sek + ' s, nach ' + sekunden(uhr)); if (app) return vergleich(id, app, d, r.kapitel, g);
+  const { app } = await zeichen(id); console.log('Nachgelesen: ' + gelesen + ' Folien, gehört: ' + mal + ' Stellen mit ' + sek + ' s, nach ' + sekunden(uhr)); if (app) return vergleich(id, app, d, r.kapitel, g);
   const t = tabelle(id, g, berichtige(r.kapitel, (frei && frei.aendern) || [])), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf2.json', t); await lege(weg(id) + 'eingetragen.json', { eintraege: ist.length });
   for (const n of ['video/' + id + '.webm', weg(id) + 'ton.flac', 'video/' + id + '.zwei']) await O.ruf('DELETE', n);
   console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length + ', nach ' + sekunden(uhr) + '. Video gelöscht.');

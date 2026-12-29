@@ -66,7 +66,7 @@ test('Hören: erst der Anfang, die Ansage nur bei Bedarf, und nur solange Zeit i
   const V = S.buch('GL 84: Stille Nacht, heilige Nacht! Alles schläft'), F = { folien: [] }, l = [{ von: 100, bis: 300, ton: 100, aus: 300 }, { von: 400, bis: 600, ton: 400, aus: 600 }];
   const rufe = [], hoere = async (a, b) => { rufe.push([a, b]); return a < 300 && b > 105 ? [[105, 110, 'Stille Nacht, heilige Nacht, alles schläft, einsam wacht']] : []; };
   const r = await S.hoereLieder(l, F, new Map(), V, hoere); a.deepEqual(rufe, [[99, 128], [399, 428], [372, 401]]); a.equal(r.musik[0].kat, 'Gemeinsamer Gesang'); a.match(r.musik[0].titel, /^GL 84/); a.equal(r.musik[1].kat, 'Weitere Lieder');
-  const g = await S.hoereLieder(l, F, new Map(), V, hoere, { text: r.text, gehoert: r.gehoert, ganz: true }); a.equal(g.mal, 1); a.equal(g.musik[1].kat, 'Orchester'); // lange gehört, kein Wort
+  const g = await S.hoereLieder(l, F, new Map(), V, hoere, { text: r.text, gehoert: r.gehoert, ganz: true }); a.equal(g.mal, 2); a.deepEqual(rufe.slice(3), [[344, 373], [427, 456]]); a.equal(g.musik[1].kat, 'Orchester'); // lange gehört, kein Wort
   rufe.length = 0; const z = await S.hoereLieder(l, F, new Map(), V, hoere, { darf: () => false }); a.equal(rufe.length, 0); a.equal(z.musik.length, 2); a.ok(z.aus > 0);
 });
 test('Verzeichnis: wenige gleiche Worte reichen nicht', () => {

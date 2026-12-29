@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('node:fs'), K = require('../kern.js'), S = require('./schnell.js');
 const JE = S.JE, GEBET = 'Gebet/Abschluss', BEITRAG = 'Berichte/Beiträge', ANFANG = 'Begrüßung/Einleitung', LESUNG = 'Psalm/Lesung', GEDICHT = 'Gedichte/Anspiele';
-const RUHE = 15, KURZ = 8, ZWISCHEN = 45, PREDIGT = 420, HOERE = 45; // Sekunden: so lange Ruhe fällt heraus; kürzere Reste zählen nicht; so kurz ist zwischen Liedern meist nur eine Ansage; ab hier wohl Predigt; so viel wird je Stelle gehört
+const RUHE = 15, KURZ = 8, ZWISCHEN = 45, PREDIGT = 420, HOERE = 27; // Sekunden: so lange Ruhe fällt heraus; kürzere Reste zählen nicht; so kurz ist zwischen Liedern meist nur eine Ansage; ab hier wohl Predigt; so viel wird je Stelle gehört
 
 // ---------- Bibelstelle auf der Folie ----------
 const BUECHER = ['1. Mose', '2. Mose', '3. Mose', '4. Mose', '5. Mose', 'Josua', 'Richter', 'Ruth', '1. Samuel', '2. Samuel', '1. Könige', '2. Könige', '1. Chronik', '2. Chronik', 'Esra', 'Nehemia', 'Esther', 'Hiob', 'Psalm', 'Sprüche', 'Prediger', 'Hohelied', 'Jesaja', 'Jeremia', 'Klagelieder', 'Hesekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadja', 'Jona', 'Micha', 'Nahum', 'Habakuk', 'Zephanja', 'Haggai', 'Sacharja', 'Maleachi',
