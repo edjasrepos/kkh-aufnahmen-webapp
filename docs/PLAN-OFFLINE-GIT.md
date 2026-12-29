@@ -76,3 +76,11 @@ Für neue Gottesdienste gelten die Kapitelzeiten für das YouTube-Video. Die Auf
 - Alle angesagten Nummern sind bei beiden gleich und richtig. Rede und Liedanfänge versteht das gute Modell deutlich besser.
 - Beide erfinden Sätze bei Musik und Stille. Das gute Modell hat einmal 30 Sekunden leises Gebet ausgelassen.
 - Die schnelle Suche spart nur 4 % und lohnt nicht. Der Laptop ist für das gute Modell zu langsam.
+
+## Stand nach dem ersten ganzen Durchlauf (29.12.2026)
+
+- Stufe 1 ist fertig. Der nächste Gottesdienst lief ganz über GitHub: Video hochladen 6 Minuten, Auswertung 19 Minuten (Pegel und Folien davon 18 Sekunden, 28 Minuten Ton an 20 Stellen). Den Schritt „Claude“ hat eine offene Claude-Sitzung übernommen.
+- Ablauf „Gottesdienst auswerten“ im Daten-Repo ruft `pruefer/offline.js` auf (messen, hören, sammeln). „Sprache erkennen“ hört einzelne Stellen nach, auch Russisch.
+- Aufräumen gibt es, es wird noch von Hand gestartet (`schritt: aufraeumen`).
+- Fehlt noch: Nachsehen im Eingang ohne Anstoß, geplante Claude-Aufgabe, Löschen nach 14 Tagen von selbst, fertige Tabelle zurück auf den Laptop (sonst schlägt `naechster` denselben Gottesdienst noch einmal vor).
+- Bis zur Veröffentlichung holt der Ablauf den Code vom Arbeitszweig (`STAND` in `auswerten.yml`), danach auf `main` umstellen.
