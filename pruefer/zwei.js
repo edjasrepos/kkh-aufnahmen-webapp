@@ -29,9 +29,12 @@ async function nachsehen() {
 const zeichen = async id => (await gib('video/' + id + '.zwei')) || {};
 const tabelle = (id, g, l) => C.tabelleAus({ kkhTabelle: 1, gottesdienste: [{ id, datum: g.datum, kapitel: S.zeilen(l) }] }, g), sekunden = ab => Math.round((Date.now() - ab) / 1000) + ' s';
 
+// Liederverzeichnis, dazu die Schlussverse aus den Titeln der App; ohne App-Daten geht es auch
+const buch = async () => { const V = S.buch(await C.gibVerzeichnis()); try { S.mitVersen(V, (await appDaten()).flatMap(v => v.kapitel.map(k => k.titel))); } catch (x) { console.log('Schlussverse fehlen.'); } return V; };
 async function lauf1() {
-  const id = C.auftrag(), o = OFF.ordner(id), f = n => path.join(o, n), uhr = Date.now(), F = O.lies(f('folien.json')), g = O.lies(f('gottesdienst.json')), V = S.buch(await C.gibVerzeichnis());
+  const id = C.auftrag(), o = OFF.ordner(id), f = n => path.join(o, n), uhr = Date.now(), F = O.lies(f('folien.json')), g = O.lies(f('gottesdienst.json')), V = await buch();
   const [ton, je] = await Promise.all([S.tonAus(f('ton.wav')), S.liesFolien(F, o, V)]), l = S.lieder(ton, S.folge(F, je)), vorher = sekunden(uhr);
+  F.gemeinde = S.nurGemeinde(g.datum, F, je);
   // Zuletzt kurz hören, nur wo die Folie nichts sagt oder ein Lied keinen Titel hat: Ansage und die ersten Worte
   const { musik, text, gehoert, mal, aus } = await S.hoereLieder(l, F, je, V, async (a, b) => (await OFF.erkenne(f('ton.wav'), a, b, 'de', 'kurz', o)).filter(x => !O.erfunden(x[2])), { darf: () => Date.now() - uhr < HOERZEIT });
   const still = ton.b.length >= S.JE ? S.deutlich(ton).still : [], zeit = (a, e) => text.filter(x => x[1] > a && x[0] < e);
@@ -77,8 +80,8 @@ async function lauf2() {
   const hoere = async (a, b, sprache = 'de') => { if (sprache === 'de' && b - a >= 60 && (d.gehoert || []).some(x => x[0] <= a + 3 && x[1] >= b - 3)) return d.text.filter(x => x[1] > a && x[0] < b); mal++; // Eröffnung schon in Durchlauf 1 gehört
     if (!ton) { ton = path.join(o, 'ton.flac'); await O.hole(weg(id) + 'ton.flac', ton); } sek += b - a; return (await OFF.erkenne(ton, a, b, sprache, 'gut', o)).filter(x => !O.erfunden(x[2])); };
   // Lieder, die Durchlauf 1 nicht klären konnte, gründlicher hören
-  const V = S.buch(await C.gibVerzeichnis()), je = new Map(); for (const [n, t] of Object.entries(d.gelesen)) je.set(+n, await S.liesBild(async (s, a) => t[s + a] || '', V));
-  const m = await S.hoereLieder(d.ist, { folien: d.folien }, je, V, hoere, { text: d.text, gehoert: d.gehoert, ganz: true }); d.ist = m.musik; d.text = m.text; d.gehoert = m.gehoert;
+  const V = await buch(), je = new Map(); for (const [n, t] of Object.entries(d.gelesen)) je.set(+n, await S.liesBild(async (s, a) => t[s + a] || '', V));
+  const m = await S.hoereLieder(d.ist, { folien: d.folien, gemeinde: S.nurGemeinde(g.datum, d, je) }, je, V, hoere, { text: d.text, gehoert: d.gehoert, ganz: true }); d.ist = m.musik; d.text = m.text; d.gehoert = m.gehoert;
   if (!d.datum) d.datum = g.datum; const r = await R.gottesdienst(d, hoere, async f => { const bild = path.join(o, 'bilder', String(f.bild).padStart(5, '0') + '.jpg'); if (!fs.existsSync(bild)) return ''; gelesen++; return nachlesen(bild); });
   // Lieder ohne Titel sind oft russisch
   for (const k of r.kapitel) if (K.istMusik(k) && k.kat !== K.GESANG && !k.titel) { const x = await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'); k.unsicher = true; if ((x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []).length < 4) continue;

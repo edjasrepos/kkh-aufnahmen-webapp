@@ -102,6 +102,17 @@ function nummer(text, verzeichnis = new Map()) {
   else if ((m = /(?:^|[^\p{L}\d])[G6]\s?([BL8])\.?\s*(?:Nr\.?\s*)?(\d{1,4})(?!\d)/u.exec(t))) { b = m[1] === 'L' ? 'GL ' : 'GB '; m[1] = m[2]; } if (!m) return null;
   const n = b + +m[1].replace(/ /g, ''), v = verzeichnis.get(n); return { kat: K.GESANG, art: K.GESANG, titel: n + (v ? ': ' + v : '') + (v ? strophen(t.slice(m.index + m[0].length)) : ''), sicher: !!v };
 }
+// Im roten Balken ist die Schrift schräg: Aus der 7 wird „/“, „7/“ oder „/7“. Alle Nummern, die gemeint sein können und die es im Buch gibt
+const lesarten = (t, buch, verzeichnis) => {
+  const m = /(?:^|[^\d/])([\d/]{1,6})(?=[^\d/]*$)/.exec(String(t).split('\n')[0].replace(/,.*$/, '')); if (!m) return []; let l = ['']; for (let i = 0; i < m[1].length;) { const paar = /^(?:7\/|\/7)/.test(m[1].slice(i)), z = m[1][i] === '/' ? '7' : m[1][i]; if (paar) { const rest = m[1].slice(i + 2); l = l.flatMap(x => [x + '7\u0000', x + '77']); i += 2; if (!rest) break; } else { l = l.map(x => x + z); i++; } }
+  return [...new Set(l.map(x => +x.replace(/\u0000/g, '')))].filter(n => n && verzeichnis.has(buch + n));
+};
+// Deutsche und russische Zeile nennen dieselbe Nummer. Passen sie zusammen, ist sie sicher; sonst bleiben beide zur Wahl, und das Gehörte entscheidet
+function balkenNummer(deu, rus, verzeichnis) {
+  const PV = 'Песнь возрождения ', d = nummer(String(deu).replace(/(lieders?c?hat)z?(?=\s)/i, '$1z'), verzeichnis), r = nummer(String(rus).replace(/\//g, '7'), verzeichnis), buch = r && /^П/.test(r.titel) || /BO3|BOo?3|возрожд/i.test(deu + rus) ? PV : d && /^G[LB] /.test(d.titel) ? d.titel.slice(0, 3) : ''; if (!buch || !verzeichnis.size) return null;
+  const str = /,\s*\d/.test(deu) && d ? (/ \(Str\. .*\)$/.exec(d.titel) || [''])[0] : '', a = lesarten(deu, buch, verzeichnis), b = lesarten(rus, buch, verzeichnis), beide = a.filter(n => b.includes(n)), k = n => ({ kat: K.GESANG, art: K.GESANG, titel: buch + n + ': ' + verzeichnis.get(buch + n) + str });
+  if (beide.length === 1) return { ...k(beide[0]), sicher: true }; const l = beide.length ? beide : [...new Set([...a, ...b])]; if (!l.length) return null; return { ...k(l[0]), sicher: false, ...(l.length > 1 && { auch: l.map(n => k(n).titel) }) };
+}
 // Was steht auf der Folie? { kat, art, titel, sicher } oder null, auch bei der neutralen Folie zwischen den Teilen
 function deute(text, verzeichnis = new Map()) {
   const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
@@ -135,7 +146,7 @@ async function liesBalken(bild, sprache) {
 const lesen = async (bild, sprache, art) => art === 'balken' ? liesBalken(bild, sprache) : Buffer.concat(await ruf('tesseract', [bild, '-', '-l', sprache, '--psm', art])).toString('utf8');
 // Art 6 (ein Textblock) liest die Nummern am besten, Art 3 Titel vor einem Foto. Russisch nur, wenn es danach aussieht. lies(sprache, art) gibt den Text
 async function liesBild(lies, verzeichnis) {
-  const q = await lies('deu', 'balken'); if (q && q.trim()) { const r = nummer(await lies('rus', 'balken'), verzeichnis); if (r && /^П/.test(r.titel)) return r; const d = deute(q.replace(/[\s.|_—–-]+$/gm, ''), verzeichnis); if (d && d.kat === K.GESANG) return d;
+  const q = await lies('deu', 'balken'); if (q && q.trim()) { const rus = await lies('rus', 'balken'), n = balkenNummer(q, rus, verzeichnis); if (n) return n; const r = nummer(rus, verzeichnis); if (r && /^П/.test(r.titel)) return { ...r, sicher: false }; const d = deute(q.replace(/[\s.|_—–-]+$/gm, ''), verzeichnis); if (d && d.kat === K.GESANG) return d;
     if (d && K.MUSIK.includes(d.kat)) { const x = await ganzesBild(lies, verzeichnis); return x && x.kat === d.kat && x.titel ? { ...x, sicher: x.sicher || K.woerter(x.titel).join() === K.woerter(d.titel).join() } : d; } } // im ganzen Bild stimmen die Umlaute öfter
   return ganzesBild(lies, verzeichnis);
 }
@@ -171,22 +182,32 @@ function anfangsworte(text, von, bis) {
 }
 // Lieder, Folien und erkannter Text zusammen. Ohne Folie ist alles unsicher; ist die Art unklar, wird es „Weitere Lieder“ und bleibt so bei „Nur Lieder“ sichtbar
 // Gesungene Worte am Anfang eines Liedes mit den Titeln im Verzeichnis vergleichen. Titel sind dort oft die erste Zeile
-const TITEL = new WeakMap();
+const TITEL = new WeakMap(), VERSE = new WeakMap();
+// Letzte Verse stehen in den Titeln der App: „GB 1: … (letzter Vers: …)“. So erkennt das Programm auch den Schlussvers
+function mitVersen(verzeichnis, titel) { const m = new Map(), l = []; for (const t of titel) { const x = /^(?:GB|GL|Песнь возрождения) \d{1,4}: .*\((?:letzter Vers|Str\. \d+): (.+?)\)?$/.exec(t || ''); if (x) m.set(K.woerter(x[1]).join(' '), (m.get(K.woerter(x[1]).join(' ')) || []).concat(t)); } for (const [w, t] of m) l.push([[...new Set(w.split(' ').filter(x => x.length > 2))], t.sort((a, b) => t.filter(x => x === b).length - t.filter(x => x === a).length)[0]]); VERSE.set(verzeichnis, l.filter(x => x[0].length >= 3)); return verzeichnis; }
+function ausVersen(text, von, bis, verzeichnis) {
+  const w = K.woerter(text.filter(x => x[0] >= von - 3 && x[0] < bis).map(x => x[2]).join(' ')); let best = null; for (const [worte, t] of VERSE.get(verzeichnis) || []) for (let i = 0; i < w.length; i++) if (worte.includes(w[i])) { const da = new Set(w.slice(i, i + worte.length + 5)), n = worte.filter(x => da.has(x)).length; if (n >= 3 && n / worte.length >= .75 && (!best || n > best.n)) best = { n, t }; } return best ? best.t : '';
+}
 function ausVerzeichnis(text, von, bis, verzeichnis) {
   if (!TITEL.has(verzeichnis)) TITEL.set(verzeichnis, [...verzeichnis].map(([n, t]) => [n, t, [...new Set(K.woerter(t).filter(w => w.length > 2))]]).filter(x => x[2].length >= 4));
   const w = K.woerter(text.filter(x => x[0] >= von - 3 && x[0] < Math.min(bis, von + 60)).map(x => x[2]).join(' ')); let best = null;
   for (const [n, t, worte] of TITEL.get(verzeichnis)) for (let i = 0; i < w.length; i++) if (worte.includes(w[i])) { const da = new Set(w.slice(i, i + worte.length + 6)), gut = worte.filter(x => da.has(x)).length; if (gut >= 4 && gut / worte.length >= .75 && (!best || gut > best.gut)) best = { gut, titel: n + ': ' + t }; }
   return best ? best.titel : '';
 }
+// An gewöhnlichen Donnerstagen singt fast immer nur die Gemeinde (Vortrag in 12 von 193). Zeigt keine Folie etwas anderes, ist ein Lied ohne Folie dann kein Vortragslied
+const nurGemeinde = (datum, F, je) => /^\d{4}-/.test(datum || '') && new Date(datum).getUTCDay() === 4 && !F.folien.some(q => { const d = je.get(q.bild); return d && K.MUSIK.includes(d.kat) && d.kat !== K.GESANG; });
 // gehoert: [[von, bis]], wo wirklich gehört wurde; ohne ein einziges Wort im Lied spielt wohl das Orchester
 function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
   const r = []; l.forEach((x, i) => {
     const vor = r[i - 1], z = F.folien.map(q => ({ q, d: je.get(q.bild), n: Math.min(q.bis, x.bis - 5) - Math.max(q.von, x.von - 20) })).filter(y => y.n > 0 && schluessel(y.d) && !(vor && x.von - vor.bis < 60 && y.q.von < vor.von + 20 && y.q.bis < (x.von + x.bis) / 2)).sort((p, q) => q.n - p.n)[0], alt = z && z.q === F.folien[0]; // die erste Folie kann noch vom letzten Mal sein
     const sag = ansage(text.filter(t => t[1] > Math.max(x.von - 45, vor ? vor.bis - 3 : 0) && t[0] < x.von + 2).map(t => t[2]).join(' '), verzeichnis), k = { von: x.von, bis: x.bis, ton: x.ton, aus: x.aus }, lang = x.bis - x.von;
-    let y; if (z && !(alt && sag && sag.titel !== z.d.titel)) y = { ...k, kat: z.d.kat, art: z.d.art, titel: z.d.titel, quelle: 'folie', ...((alt || !z.d.sicher) && { unsicher: true }) };
+    let y; if (z && !(alt && sag && sag.titel !== z.d.titel)) y = { ...k, kat: z.d.kat, art: z.d.art, titel: z.d.titel, quelle: 'folie', ...((alt || !z.d.sicher) && { unsicher: true }), ...(z.d.auch && { auch: z.d.auch }) };
     else if (sag) y = { ...k, kat: sag.kat, art: sag.art, titel: sag.titel, quelle: 'ansage', unsicher: true };
     // Ohne Folie und Ansage: Die Übertragung beginnt meist mitten im gemeinsamen Gesang; kurze Verse zum Schluss oder gleich nach einem Gemeindelied singt auch die Gemeinde
-    else { const g = x.von < 20 || i && lang <= 90 && (i === l.length - 1 || vor.kat === K.GESANG && x.von - vor.bis < 30), a = g ? K.GESANG : 'Weitere Lieder'; y = { ...k, kat: a, art: a, titel: '', quelle: 'keine', unsicher: true }; }
+    else { const g = x.von < 20 || i && lang <= 90 && (i === l.length - 1 || vor.kat === K.GESANG && x.von - vor.bis < 30), a = g || F.gemeinde ? K.GESANG : 'Weitere Lieder'; y = { ...k, kat: a, art: a, titel: '', quelle: 'keine', unsicher: true }; }
+    if (y.auch) { // zwei Nummern möglich: Ansage oder gesungene Worte entscheiden
+      const nah = text.filter(t => t[1] > x.von - 60 && t[0] < x.von + 60).map(t => t[2]).join(' '), gesagt = y.auch.filter(t => new RegExp('(?<!\\d)' + /\d+/.exec(t)[0] + '(?!\\d)').test(nah)), t = gesagt.length === 1 ? gesagt[0] : ausVerzeichnis(text, x.von, x.bis, new Map(y.auch.map(t => [t.split(': ')[0], t.slice(t.indexOf(': ') + 2)]))); if (t) { y.titel = t; delete y.unsicher; delete y.auch; } }
+    if (i === l.length - 1 && lang <= 120 && !(y.quelle === 'folie' && !y.unsicher)) { const t = ausVersen(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
     if (y.quelle === 'keine' || y.quelle === 'ansage' && y.kat === K.GESANG && !y.titel) { const t = ausVerzeichnis(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
     if (y.quelle === 'keine' && y.kat !== K.GESANG && gedeckt(gehoert, x.von + 5, Math.min(x.bis, x.von + 55)) && wort(text.filter(t => t[0] >= x.von - 1 && t[0] < x.von + 60).map(t => t[2]).join(' ')) < 3) Object.assign(y, { kat: 'Orchester', art: 'Orchester' });
     if (!y.titel && y.kat !== K.GESANG && y.kat !== 'Orchester') { y.titel = anfangsworte(text, x.von, x.bis); y.unsicher = true; } r.push(y);
@@ -216,7 +237,7 @@ const zeilen = l => [...l].sort((a, b) => a.von - b.von).map(k => ({ von: K.zeit
 // Kurz hören, nur wo Folie und Titel fehlen. Die Erkennung rechnet in Stücken von 30 Sekunden, deshalb je Stelle höchstens 29: zuerst der Anfang aller Lieder, dann die Ansage davor, wo der Anfang nichts klärt.
 // ganz (Durchlauf 2): auch noch 29 Sekunden davor und dahinter. Schon Gehörtes wird nie wiederholt. darf() sagt, ob noch Zeit ist
 const gedeckt = (gehoert, a, b) => { for (const [x, y] of [...gehoert].sort((p, q) => p[0] - q[0])) if (x <= a + 1 && y > a) a = y; return a >= b - 1; };
-const offen = k => k.quelle === 'keine' || k.quelle === 'ansage' && !k.titel || !k.titel && k.kat !== K.GESANG;
+const offen = k => !!k.auch || k.quelle === 'keine' || k.quelle === 'ansage' && !k.titel || !k.titel && k.kat !== K.GESANG;
 async function hoereLieder(l, F, je, verzeichnis, hoere, { text = [], gehoert = [], ganz = false, darf = () => true } = {}) {
   const deute = () => kapitel(l, F, je, text, verzeichnis, gehoert); let mal = 0, aus = 0;
   for (const stelle of [k => [k.von - 1, Math.min(k.bis, k.von + 28)], k => [k.von - 28, k.von + 1], ...(ganz ? [k => [k.von - 56, k.von - 27], k => [k.von + 27, Math.min(k.bis, k.von + 56)]] : [])]) for (const k of deute().filter(offen)) {
@@ -269,5 +290,5 @@ async function nachrechnen(datei) {
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
 }
-module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, balken, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, unterKinder, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
+module.exports = { mitVersen, nurGemeinde, balkenNummer, JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, balken, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, unterKinder, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
 if (require.main === module) (async () => { if (process.argv[2] === 'nachrechnen' && process.argv[3]) return nachrechnen(process.argv[3]); if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });
