@@ -81,7 +81,7 @@ Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher
 
 ## Player
 
-- An der Stelle des YouTube-Bildes steht bei Ton das Kirchenlogo, in der App quadratisch.
+- An der Stelle des YouTube-Bildes steht bei Ton ein Motiv je Art (`motive/`, aus den Folien der Gottesdienste) mit dem Kirchenlogo in der Mitte, quadratisch. Ohne Motiv, etwa bei Berichten, das weiße Bild mit Logo.
 - Der Ton läuft bei gesperrtem Bildschirm weiter, mit Titel, Datum, Anlass und Tasten auf dem Sperrbildschirm.
 - Alle anderen Knöpfe, Balken, Geschwindigkeit und Kleinziehen bleiben. Teilen wird erweitert, siehe unten.
 
@@ -99,6 +99,7 @@ Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
 - Wird der Ton freigegeben, während jemand über YouTube hört, läuft der Eintrag dort zu Ende. Ab dem nächsten kommt der Ton.
 - „Video“ gilt, bis man zurückschaltet oder die App neu öffnet. Danach ist wieder Ton eingestellt.
 - Lässt sich eine Tondatei nicht laden, spielt die App YouTube und zeigt einen kurzen Hinweis.
+- **Eingebaut in 4.11 (29.12.2026):** Gemischte Listen aus Ton und YouTube. Solange noch ein YouTube-Eintrag kommt, bleibt der Bildschirm auch während der Tondateien an, in der Auto-Ansicht immer. Wer selbst sperrt, hört nur Ton: Der Reihe nach wird YouTube übersprungen und später angeboten, bei Zufall rückt es nach hinten. Kommt gesperrt nur noch YouTube, hält die App an. Gilt nur auf Handy und Tablet.
 - **Einträge ohne Ton bei gesperrtem Bildschirm** werden übersprungen, damit die Playlist weiterläuft. Beim nächsten Öffnen zeigt die App: „2 Lieder übersprungen, weil sie noch keinen Ton haben“ mit dem Knopf „Jetzt abspielen“. Nichts startet von selbst. Der Knopf spielt sie über YouTube, danach geht die Playlist an der alten Stelle weiter. Bei eingeschaltetem Bildschirm wird nichts übersprungen.
 
 ## Einstellung: Wiedergabe
@@ -170,7 +171,7 @@ Entschieden: **Lieder werden als Audiodatei geteilt, alles andere als YouTube-Li
 - Die App lädt nur den Abschnitt des Liedes, schneidet auf dem Handy und wandelt nichts um. Bei Cloudflare wird nichts zusätzlich gespeichert.
 - Geschnitten wird wie beim Abspielen, mit 2 Sekunden Ruhe davor und danach.
 - Dateiname mit Anlass: `2026-12-25 1. Weihnachtstag - Das ist der Tag.m4a`. Ohne Titel steht dort die Art, zum Beispiel „Orchester“.
-- WhatsApp zeigt den Dateinamen nicht an (geprüft am 29.12.2026 auf Android). Seit 4.1 gehen Titel, Art, Datum und Anlass als Text mit und liegen zusätzlich in der Zwischenablage. WhatsApp auf Android lässt den mitgeschickten Text weg (geprüft am 29.12.2026), dort hilft nur Einfügen. Bild und Audiodatei zusammen (4.3) lehnt WhatsApp mit „leere Nachricht“ ab, deshalb in 4.4 zurückgenommen. WhatsApp zeigt auch Titel und Titelbild aus der Datei nicht an. Seit 4.5 gibt es zusätzlich „Link zur App senden“ (`#g=Gottesdienst.Eintrag`, ohne Zugangscode). Zwei Dateien auf einmal (Audio mit Bild oder Text, fünf Varianten, geprüft am 29.12.2026) gehen in WhatsApp auf Android nicht: Es kommt nur der Text an oder „leere Nachricht“.
+- WhatsApp zeigt den Dateinamen nicht an (geprüft am 29.12.2026 auf Android). Seit 4.1 gehen Titel, Art, Datum und Anlass als Text mit und liegen zusätzlich in der Zwischenablage. WhatsApp auf Android lässt den mitgeschickten Text weg (geprüft am 29.12.2026), dort hilft nur Einfügen. Bild und Audiodatei zusammen (4.3) lehnt WhatsApp mit „leere Nachricht“ ab, deshalb in 4.4 zurückgenommen. WhatsApp zeigt auch Titel und Titelbild aus der Datei nicht an. Seit 4.5 gibt es zusätzlich „Link zur App senden“ (`#g=Gottesdienst.Eintrag`, ohne Zugangscode). Seit 4.7 gibt es „Teilen“ überall; was nicht als Audiodatei geteilt werden darf, hat nur den Link zur App und einen Hinweis. Auch bei YouTube gibt es zwei Knöpfe: „YouTube-Link senden“ und „Link zur App senden“. Zwei Dateien auf einmal (Audio mit Bild oder Text, fünf Varianten, geprüft am 29.12.2026) gehen in WhatsApp auf Android nicht: Es kommt nur der Text an oder „leere Nachricht“.
 - Größe bei 128 kbit/s: ein Lied von 4:35 Minuten etwa 4,5 MB.
 - Weil das Laden dauern kann, zeigt die App erst „Wird vorbereitet“ und danach den Knopf „Senden“. Manche Browser öffnen das Teilen-Fenster nur direkt nach einem Tippen.
 - Kann ein Gerät keine Dateien teilen, wird die Datei stattdessen heruntergeladen.
@@ -222,7 +223,7 @@ Geht vor allen anderen Stufen und ersetzt dort, wo es abweicht, die übrigen Abs
 **Merken für später**
 - 17.09.2023: Die Datei ist 1,5 Stunden länger als der Gottesdienst in der App. Hineinschauen, vielleicht steckt davor eine fehlende Aufnahme.
 - Vor dem ganzen Bestand die Speichergrenzen aus dem Abschnitt Cloudflare einbauen; frei sind 10 GB.
-- Lieder als Datei teilen, Einträge ohne Ton bei gesperrtem Bildschirm überspringen.
+- Auf dem iPhone erproben, ob vom Home-Bildschirm aus gesperrt auch der Wechsel zu einer anderen Tondatei klappt.
 
 ## Altbestand
 
