@@ -75,6 +75,10 @@ test('Russisches Vortragslied ohne Titel auf der Folie: auf Russisch nachhören,
   x = Z.russisch(k, l('Утро светлое настало снова, утро светлое настало снова'), V); a.deepEqual([x.kat, x.titel, x.unsicher], ['Gruppenlied', 'Утро светлое настало снова', true]); a.equal(Z.russisch({ ...k, titel: '', quelle: 'keine' }, l('Утро светлое настало снова'), V).kat, K.GESANG);
   x = Z.russisch(k, l('Да, да'), V); a.deepEqual([x.titel, x.unsicher], [k.titel, true]);
 });
+test('Feier ganz ohne Folien: keine erfundene Eröffnung mit Psalm und Glaubensbekenntnis', async () => {
+  const t = bau(['rede', 80], ['still', 3], ['rede', 67], ['still', 3], ['rede', 87], ['still', 10], ['lied', 150], ['still', 10], ['rede', 900], ['still', 10], ['lied', 100]), d = { ...t, datum: '2025-01-05', gelesen: texte, folien: [{ von: 0, bis: t.b.length / S.JE, bild: 1 }], ist: [lied(250, 400), lied(1320, 1420)] }, f = async h => kurz((await R.gottesdienst(d, sagt(h))).kapitel).filter(x => x[1] < 245).map(x => x[0]);
+  a.deepEqual(await f([]), ['Begrüßung']); a.ok((await f([[155, 160, 'Wir glauben an Gott, den Vater.']])).includes('Glaubensbekenntnis'));
+});
 test('Taufe direkt nach der Predigt: Die Bibelfolie zeigt das Ende der Predigt', async () => {
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['rede', 400], ['still', 10], ['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), n = t.b.length / S.JE, d = { ...t, gelesen: texte, folien: folien(n, [105, 1012, 2], [1545, 2452, 3]), ist: [lied(0, 100), lied(1430, 1530), lied(2450, 2550)] };
   const r = await R.gottesdienst(d, sagt([[1030, 1040, 'Ich taufe dich im Namen des Vaters.']])); a.deepEqual(kurz(r.kapitel).slice(1, 3), [['Römer 12, 17-21', 110, 1010, false], ['Taufe', 1020, 1420, false]]);
