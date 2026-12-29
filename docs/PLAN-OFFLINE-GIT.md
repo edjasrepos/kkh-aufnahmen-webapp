@@ -1,4 +1,63 @@
-# Plan: KKH Offline ganz bei GitHub
+# Plan: KKH Live, KKH Offline und der Ton
+
+Stand 29.12.2026, mit Edja so festgelegt. Ergänzt `PLAN-TON.md` und **geht vor**, wo beide sich widersprechen. Ältere Abschnitte stehen unten.
+
+## Der Weg
+
+| | Wer | Was |
+|---|---|---|
+| 1 | Laptop (KKH Live) | teilt während des Streams über YouTube ein, misst dabei die Lautstärke |
+| 2 | Kirchenrechner | OBS nimmt auf, danach geht das ganze Video zu Cloudflare |
+| 3 | GitHub | zieht den Ton heraus; er bleibt dauerhaft bei Cloudflare |
+| 4 | GitHub | KKH Live fertig: Versatz berechnen und eintragen, die App spielt Ton. Sonst: KKH Offline |
+
+- **KKH Offline** ist der Ersatz, wenn KKH Live nicht geht, und der Weg für den Altbestand. Er kommt ganz ohne Laptop aus; der Laptop lädt nur die alten Videos von der Festplatte hoch.
+- **Versatz:** immer eintragen und Ton spielen. Reicht der Lautstärkevergleich nicht, zusätzlich die Worte an den Kapitelanfängen vergleichen. Bis der Ton da ist, läuft YouTube; umschalten geht jederzeit. In der Gesamtdatei gibt es die Spalte `Audioversatz` schon.
+- **Was heute über YouTube in der App steht, bleibt so.**
+- **Unklares** trägt Claude als `unsicher` ein, unbekannte Titel bleiben leer. Niemand wird gefragt.
+- **Video löschen:** Altbestand gleich nach dem Eintragen (das Original liegt auf der Festplatte, die nie geändert wird). Neue Gottesdienste, sobald das nächste Video da ist und die eigenen Kapitel in der App stehen.
+
+## Nachsehen bei GitHub
+Alle 15 Minuten, aber nur sonn- und feiertags 11 bis 13 Uhr und donnerstags 20 bis 22 Uhr, dazu täglich einmal gegen 21 Uhr. Der Laptop stößt GitHub nach dem Hochladen selbst an. Ein über „+“ geteilter Link öffnet das Zeitfenster an jedem Tag (noch nicht gebaut).
+
+## Wann springt KKH Offline ein? (noch nicht gebaut)
+Die Auswertung startet immer sofort, wenn das Video da ist. Die Zahl der Kapitel taugt nicht als Grenze (2026: 4 bis 36), Lücken schon: Seit 2025 war nie mehr als 4 Minuten am Stück ohne Eintrag. Es zählen nur Lücken über 5 Minuten:
+
+| Es fehlen | Was passiert |
+|---|---|
+| nichts | fertig |
+| alles | sofort |
+| bis 15 Minuten | 1 Stunde auf KKH Live warten, dann ergänzen |
+| mehr | Nachricht an die Creator über die App: „Backup starten“ oder „Warten“. Ohne Antwort nach 1 Stunde von selbst |
+
+- „Backup starten“ steht außerdem im Menü ⋮ des Gottesdienstes. Wer zuerst tippt, entscheidet.
+- **„+“ als Startsignal:** Wird während des Streams ein Link geteilt, erscheint der Gottesdienst sofort, und GitHub sieht ab dann alle 15 Minuten nach. Hat KKH Live nichts eingeteilt, startet das Backup ohne Nachfrage und ohne Wartezeit. Läuft KKH Live doch, hat es Vorrang.
+- Ohne KKH Live fehlt der Lautstärkevergleich. Fürs Umschalten auf Video gilt dann der übliche Versatz der letzten Gottesdienste.
+- Von Hand geänderte Einträge überschreibt das Backup nie.
+
+## Reihenfolge
+
+| | Schritt | Stand |
+|---|---|---|
+| 1 | Automatischer Weg: nachsehen, auswerten, Claude, eintragen, löschen | gebaut, im Probelauf |
+| 2 | Edja legt den Schlüssel der Claude-Aufgabe als Secret `CLAUDE_SCHLUESSEL` an | offen |
+| 3 | Altbestand in Blöcken: erst 3, danach je 5 | gebaut (`ton/3 Block.cmd`) |
+| 4 | Umschalten und Versatz mit dem 06.10.2024 testen: In einer Kopie fehlen die ersten 12 Sekunden, GitHub muss den Versatz finden | offen |
+| 5 | Kirchenrechner einrichten | offen |
+| 6 | KKH Offline als Ersatz für KKH Live, „+“ und Nachricht an die Creator | offen |
+
+## So ist der automatische Weg gebaut
+- Ablauf „Gottesdienst auswerten“ im Daten-Repo. `pruefer/kapitel.js` (nachsehen, fragen, warten, eintragen) rund um `pruefer/offline.js` (messen, hören, sammeln).
+- **Eingang:** `video/ID.webm`, zuletzt `video/ID.fertig` mit Titel und Größe. Zwischenstände in `arbeit/ID/`. Sie gelten nur, wenn sie jünger sind als die Fertig-Datei: Neu hochladen heißt von vorn.
+- **Claude** ist die geplante Aufgabe „KKH Offline: Kapitel festlegen“ in Edjas Konto. GitHub startet sie über ihre Adresse, sie zählt auf das Abo. Sie bekommt nur ein Paket mit Programm, Regeln, Verzeichnis und Messwerten sowie Adressen, die nach 6 Stunden ablaufen, weder Zugangscode noch Schlüssel. Anleitung: `laptop/kkh-offline/CLOUD.md`, Regeln: Abschnitt 6 in `laptop/kkh-kapitel/SKILL.md`. Beide reisen im Paket mit, die Aufgabe muss also nie geändert werden.
+- **Nachhören:** Claude darf GitHub bis zu dreimal Stellen noch einmal erkennen lassen, auch auf Russisch.
+- **Eintragen:** Von Claude kommen nur die Kapitel. GitHub prüft sie, trägt sie ein, sieht nach und löscht erst dann das Video.
+- **Fehler:** höchstens 3 Versuche je Video, dann Warnung im Ablauf. Speicher: Warnung ab 40 GB, Schluss bei 50 GB.
+- **Verzeichnis:** `tabellen/verzeichnis.txt` im Daten-Repo ist `VERZEICHNIS.md` aus dem Archiv, verschlossen. Nach Änderungen dort neu verschließen.
+
+---
+
+# Frühere Fassung (29.12.2026, morgens)
 
 Stand 29.12.2026. Ergänzt `PLAN-TON.md`. **Geplant.** Gebaut ist nur die Spracherkennung (Schritt 3, „Sprache erkennen“ im Daten-Repo).
 

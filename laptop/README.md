@@ -11,6 +11,7 @@ Ein YouTube-Link im angepinnten Laptop-Chat genügt. Der Skill `kkh-kapitel` öf
 - `gesamt.js`: holt den ganzen Stand aus der App und schreibt ihn lesbar ins private Repo `kkh-aufnahmen` (`gesamt/gottesdienste.json` und `gesamt/eintraege.csv`).
 - `gottesdienst.js`: bringt einen Gottesdienst, den es nur als Datei gibt, mit Ton in die App (Ablauf: `docs/PLAN-TON.md`). Braucht die Einrichtung aus `ton/README.md`.
 - `offline.js` und `kkh-offline/SKILL.md`: ältere Gottesdienste direkt aus der Videodatei einteilen, ohne Chrome. Pegel, Folien und Spracherkennung (whisper.cpp) laufen auf dem Laptop, nichts davon verlässt ihn.
+- `block.js`: lädt ältere Videos einzeln hoch, wartet jeweils, bis der Gottesdienst in der App steht (`ton/3 Block.cmd`). Der Weg dahinter: `docs/PLAN-OFFLINE-GIT.md`, Regeln für Claude in der Cloud: `kkh-offline/CLOUD.md`.
 - `alt-sichern.js`: einmalige Reserve der früheren Seitenfunktionen.
 
 Hier stehen nie Videolinks, Titel von Videos oder Tabellen.
