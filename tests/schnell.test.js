@@ -87,3 +87,28 @@ test('Folie „Kinder“: Lieder sind Kinderlieder, Gesprochenes Kindergedichte'
   const d = S.deute('Kinder'), F = { folien: [{ von: 90, bis: 600, bild: 1 }] }, je = new Map([[1, d]]); a.equal(d.kat, 'Kinderchor'); a.equal(S.deute('Kinder, gehorcht euren Eltern'), null); a.equal(S.folge(F, je)[0].lied, '');
   const l = S.kapitel([{ von: 100, bis: 300, ton: 100, aus: 300 }], F, je); a.equal(l[0].kat, 'Kinderchor'); const r = S.rest(l, F, je, Array(600).fill(false), 600); a.deepEqual(r.filter(x => x.von >= 300).map(x => x.titel), ['Kindergedichte']);
 });
+const PV = 'Песнь возрождения ', nummern = S.buch(['799: Eins', '877: Zwei', '87: Drei', '7: Vier', '99: Fünf', '8: Sechs'].map(x => PV + x).join('\n') + '\nGL 377: Morgen\nGL 977: Abend\nGL 24: Mittag\nGB 5: Ernte');
+test('Schräge 7 im Balken: beide Lesungen zusammen ergeben die Nummer', () => {
+  const n = (d, r) => { const x = S.balkenNummer(d, r, nummern); return x && [x.titel, x.sicher, x.auch ? x.auch.length : 0]; };
+  a.deepEqual(n('lecHb BO3poxgeHua 7/99\n', PV + '/99\n'), [PV + '799: Eins', true, 0]); a.deepEqual(n('lecHb BO3poxgeHua 8/7\n', PV + '8/77\n'), [PV + '877: Zwei', true, 0]);
+  a.deepEqual(n('Liederschatz 24 |\n', 'Недегхспа{х 24\n'), ['GL 24: Mittag', true, 0]); a.deepEqual(n('Liederschatz 24, 1-3\n', 'Недегхспа{х 24, 1-3\n'), ['GL 24: Mittag (Str. 1-3)', true, 0]);
+});
+test('Lesungen widersprechen sich: nie sicher, beide Nummern bleiben zur Wahl', () => {
+  const x = S.balkenNummer('Liederschat 977° |\n', 'Недегзсвай 377 = |\n', nummern); a.equal(x.sicher, false); a.deepEqual([...x.auch].sort(), ['GL 377: Morgen', 'GL 977: Abend']);
+  a.equal(S.balkenNummer('Liederschatz 24\n', '\n', nummern).sicher, false); // nur eine Lesung
+  a.equal(S.balkenNummer('Chorlied: Blickt auf\n', 'Спогеа\n', nummern), null); a.equal(S.balkenNummer('Liederschatz 555\n', '555\n', nummern), null); // kein Lied, Nummer nicht im Buch
+});
+test('Zwei mögliche Nummern: die Ansage entscheidet, sonst bleibt es unsicher', () => {
+  const l = [{ von: 100, bis: 200 }, { von: 400, bis: 600 }], F = { folien: [{ von: 0, bis: 90, bild: 1 }, { von: 380, bis: 600, bild: 2 }] }, je = new Map([[1, null], [2, { kat: K.GESANG, art: K.GESANG, titel: 'GL 977: Abend', sicher: false, auch: ['GL 977: Abend', 'GL 377: Morgen'] }]]), k = t => { const x = S.kapitel(l, F, je, t, nummern)[1]; return [x.titel, !!x.unsicher]; };
+  a.deepEqual(k([[380, 385, 'Wir singen die Nummer 377.']]), ['GL 377: Morgen', false]); a.deepEqual(k([]), ['GL 977: Abend', true]); a.equal(k([[380, 385, 'Die 377, nicht die 977.']])[1], true);
+});
+test('Schlussvers wird an seinen Worten erkannt, nur beim letzten kurzen Lied', () => {
+  const v = S.mitVersen(S.buch('GB 5: Ernte'), ['GB 5: Ernte (letzter Vers: Sonne scheint über Felder)', 'GB 5: Ernte']), F = { folien: [] }, t = [[402, 410, 'Sonne scheint über alle Felder']], k = l => S.kapitel(l, F, new Map(), t, v).find(x => x.von === 400);
+  a.deepEqual([k([{ von: 100, bis: 250 }, { von: 400, bis: 460 }])].map(x => [x.kat, x.titel, x.unsicher])[0], [K.GESANG, 'GB 5: Ernte (letzter Vers: Sonne scheint über Felder)', true]);
+  a.ok(!/letzter Vers/.test(k([{ von: 100, bis: 250 }, { von: 400, bis: 460 }, { von: 700, bis: 800 }]).titel)); a.ok(!/letzter Vers/.test(k([{ von: 100, bis: 250 }, { von: 400, bis: 640 }]).titel));
+});
+test('Donnerstag: ein Lied ohne Folie singt die Gemeinde, außer eine Folie zeigt ein Vortragslied', () => {
+  const F = { folien: [{ von: 0, bis: 900, bild: 1 }] }, je = new Map([[1, null]]), chor = new Map([[1, { kat: 'Chorlied', titel: 'A' }]]), l = [{ von: 100, bis: 250 }, { von: 400, bis: 600 }, { von: 700, bis: 890 }];
+  a.equal(S.nurGemeinde('2025-01-09', F, je), true); a.equal(S.nurGemeinde('2025-01-12', F, je), false); a.equal(S.nurGemeinde('2025-01-09', F, chor), false); a.equal(S.nurGemeinde('', F, je), false); a.equal(S.nurGemeinde(undefined, F, je), false);
+  const art = gemeinde => S.kapitel(l, { ...F, gemeinde }, je)[1]; a.deepEqual([art(true).kat, art(true).unsicher], [K.GESANG, true]); a.equal(art(false).kat, 'Weitere Lieder');
+});

@@ -36,8 +36,8 @@ function hoerbar(b, grenze, a, e) {
   for (const i of laut) { if (v === null) v = z = i; else if (i - z >= RUHE * JE) { l.push([v / JE, (z + 1) / JE]); v = i; } z = i; } if (v !== null) l.push([v / JE, (z + 1) / JE]); return l.filter(x => x[1] - x[0] >= KURZ);
 }
 // Beste Sprechpause um eine Stelle: die längste, die zwischen vor und nach endet; liefert [Ende davor, Beginn danach]
-function pause(b, grenze, stelle, vor, nach) {
-  let best = null, a = null; for (let i = Math.max(0, Math.round((stelle - vor - 10) * JE)); i < Math.min(b.length, (stelle + nach + 10) * JE); i++) if (b[i] >= grenze) { if (a === null) a = i; } else if (a !== null) { const n = i - a, t = i / JE; if (n >= JE * .8 && t >= stelle - vor && t <= stelle + nach && (!best || n > best.n)) best = { n, a: a / JE, e: t }; a = null; }
+function pause(b, grenze, stelle, vor, nach, spaetestens = nach) { // spaetestens: so weit nach der Stelle darf die Pause beginnen
+  let best = null, a = null; for (let i = Math.max(0, Math.round((stelle - vor - 10) * JE)); i < Math.min(b.length, (stelle + nach + 10) * JE); i++) if (b[i] >= grenze) { if (a === null) a = i; } else if (a !== null) { const n = i - a, t = i / JE; if (n >= JE * .8 && t >= stelle - vor && t <= stelle + nach && a / JE <= stelle + spaetestens && (!best || n > best.n)) best = { n, a: a / JE, e: t }; a = null; }
   return best && [best.a, best.e];
 }
 
@@ -52,7 +52,7 @@ function ablauf(lieder, ton, folien, dauer) {
     // Folie da: Die Predigt beginnt nach der längsten Pause um den Wechsel
     for (const p of g.predigt) { const q = p.von > g.a + 15 && pause(ton.b, w.grenze, p.von, 6, 13); p.schnitt = p.von <= g.a + 15 ? null : q || [p.von, p.von]; }
     // Die Bibelfolie bleibt bis zum Ende der Predigt stehen (17 von 17, höchstens 24 s länger). Spricht danach noch jemand, ist es etwas anderes: Taufe, Gebet, Einleitung
-    for (const p of g.predigt) if (p.titel && p.bis < g.e - 45) { const q = pause(ton.b, w.grenze, p.bis, 28, 4); if (q && hoerbar(ton.b, w.grenze, q[1], g.e).length) p.ende = q; }
+    for (const p of g.predigt) if (p.titel && p.bis < g.e - 45) { const q = pause(ton.b, w.grenze, p.bis, 28, 25, 4); if (q && hoerbar(ton.b, w.grenze, q[1], g.e).length) p.ende = q; }
     g.teile = []; let stuecke = g.stuecke; for (const p of g.predigt) if (p.schnitt) stuecke = stuecke.flatMap(([x, y]) => p.schnitt[1] > x + 5 && p.schnitt[1] < y - 5 ? [[x, Math.max(x, Math.min(y, p.schnitt[0]))], [p.schnitt[1], y]] : [[x, y]]);
     for (const p of g.predigt) if (p.ende) stuecke = stuecke.flatMap(([x, y]) => p.ende[1] > x + 60 && p.ende[1] < y - 20 ? [[x, p.ende[0]], [p.ende[1], y]] : [[x, y]]);
     for (const [x, y] of stuecke) { const p = g.predigt.find(p => x >= (p.schnitt ? p.schnitt[1] : g.a) - 3 && x < (p.ende ? p.ende[1] - 1 : p.bis)); g.teile.push({ von: x, bis: y, ...(p ? { predigt: true, titel: p.titel } : {}) }); }
