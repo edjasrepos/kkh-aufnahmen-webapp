@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.2'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.3'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -251,22 +251,37 @@
   let tonDatei = null, tonAuftrag = null; const kannTeilen = f => { try { return !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } };
   // WhatsApp zeigt bei Audiodateien weder Dateiname noch Titel. Deshalb geht ein kurzer Text mit. Manche Apps lassen ihn bei Audiodateien weg, darum liegt er zusätzlich in der Zwischenablage.
   let tonText = ''; const kopiere = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
+  // Bild zum Lied: Es geht vor der Audiodatei mit, weil WhatsApp bei Audiodateien keinen Titel zeigt. Ohne Bild (null) geht nur die Audiodatei raus.
+  let tonBild = null;
+  async function baueBild(x, name) {
+    try {
+      const G = 1080, R = 76, c = el('canvas'), g = c.getContext('2d'), logo = new Image(), schrift = getComputedStyle(document.body).fontFamily; c.width = c.height = G; logo.src = 'logo-weiss.png'; await logo.decode(); g.fillStyle = '#81353b'; g.fillRect(0, 0, G, G);
+      const h = 230; g.drawImage(logo, R, R, logo.naturalWidth * h / logo.naturalHeight, h);
+      const umbruch = (t, stil) => { g.font = stil + ' ' + schrift; const l = []; for (const w of t.split(/\s+/)) { const z = l.length ? l[l.length - 1] + ' ' + w : w; if (l.length && g.measureText(z).width <= G - 2 * R) l[l.length - 1] = z; else l.push(w); } return l; };
+      const [tag, ...anlass] = x.info.split(', '); let px = 104, titel; do { px -= 6; titel = umbruch(x.titel, '700 ' + px + 'px'); } while (px > 50 && (titel.length > 4 || titel.some(z => g.measureText(z).width > G - 2 * R))); if (titel.length > 6) titel = [...titel.slice(0, 5), titel[5] + ' …'];
+      const zeilen = [...titel.map(t => [t, '700 ' + px + 'px', px * 1.18, '#fff']), [[x.art, x.ende > x.t && K.zeit(x.ende - x.t)].filter(Boolean).join(', '), '500 48px', 82, '#f0bf60'], ['Gottesdienst vom ' + tag, '400 48px', 72, '#fff'], ...umbruch(anlass.join(', '), '400 48px').slice(0, 3).map(t => [t, '400 48px', 62, '#fff'])].filter(z => z[0]);
+      let y = G - R; for (const [t, stil, hoch, farbe] of zeilen.reverse()) { g.font = stil + ' ' + schrift; g.fillStyle = farbe; g.fillText(t, R, y - 10, G - 2 * R); y -= hoch; }
+      const b = await new Promise(f => c.toBlob(f, 'image/jpeg', 0.92)); return b && new File([b], name.replace(/\.m4a$/, '.jpg'), { type: 'image/jpeg' });
+    } catch (e) { return null; }
+  }
+  const zuSenden = () => tonBild ? { files: [tonBild, tonDatei] } : { files: [tonDatei], text: tonText };
+  const hinweis = () => { $('toText').textContent = tonBild ? 'Ein Bild mit Titel und Datum geht mit. Fehlt es im Chat, füge dort den Text ein, er ist dann schon kopiert.' : 'WhatsApp zeigt Titel und Datum nicht an. Sie werden beim Senden kopiert: Füge sie danach im Chat ein.'; };
   function teileTon(s) {
     const v = daten.videos.find(x => x.id === s.video), k = v && v.kapitel.find(x => x.id === s.kid); if (!k || !K.darfTeilen(v.id, k)) return melde('Dieser Eintrag lässt sich erst teilen, wenn er freigegeben ist.');
     const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', '), x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join('\n'); $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
   }
   async function bereiteDatei(v, x) {
-    if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toText').hidden = !knoepfe.includes('toSenden'); $('toText').textContent = 'WhatsApp zeigt Titel und Datum nicht an. Sie werden beim Senden kopiert: Füge sie danach im Chat ein.'; }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
+    if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toText').hidden = !knoepfe.includes('toSenden'); hinweis(); }; tonDatei = tonBild = null; zeige('Wird vorbereitet …'); let neu = false;
     const lies = async (von, bis) => { // Bytes von bis bis - 1
       for (;;) { if (!tonAdressen.get(v.id)) await bereiteTon(); const r = await fetch(tonAdressen.get(v.id), { headers: { Range: 'bytes=' + von + '-' + (bis - 1) }, signal: a.signal, cache: 'no-store' }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (r.status !== 403 || neu) throw new Error('Fehler ' + r.status); neu = true; await bereiteTon(true); }
     };
     try {
       const b = await Schnitt.schneide(lies, x.t, x.ende, { titel: x.titel, von: 'Klosterkirche Hennef', album: 'Gottesdienst vom ' + x.info }, v.id); if (a.signal.aborted) return;
-      const name = K.dateiname(v, x.titel); tonDatei = ['audio/x-m4a', 'audio/mp4'].map(type => new File([b], name, { type })).reduce((p, q) => kannTeilen(p) ? p : kannTeilen(q) ? q : p); zeige('Fertig, ' + (b.length / 1e6).toFixed(1).replace('.', ',') + ' MB', kannTeilen(tonDatei) && 'toSenden', 'toLaden');
+      const name = K.dateiname(v, x.titel); tonDatei = ['audio/x-m4a', 'audio/mp4'].map(type => new File([b], name, { type })).reduce((p, q) => kannTeilen(p) ? p : kannTeilen(q) ? q : p); const bild = await baueBild(x, name); if (a.signal.aborted) return; try { tonBild = bild && navigator.canShare({ files: [bild, tonDatei] }) ? bild : null; } catch (e) { tonBild = null; } zeige('Fertig, ' + (b.length / 1e6).toFixed(1).replace('.', ',') + ' MB', kannTeilen(tonDatei) && 'toSenden', 'toLaden');
     } catch (e) { if (!a.signal.aborted) zeige('Der Abschnitt lässt sich gerade nicht laden. Bitte Internetverbindung prüfen.', 'toNochmal'); }
   }
-  $('dTon').addEventListener('close', () => { if (tonAuftrag) tonAuftrag.abort(); tonAuftrag = tonDatei = null; });
-  $('toSenden').onclick = async () => { const kopiert = kopiere(tonText); /* nicht abwarten: Das Teilen-Fenster geht nur direkt nach dem Tippen auf */ try { await navigator.share({ files: [tonDatei], text: tonText }); $('dTon').close(); if (await kopiert) melde('Fehlen Titel und Datum im Chat? Sie sind kopiert, du kannst sie dort einfügen.'); } catch (e) { if (e.name !== 'AbortError') { $('toSenden').hidden = $('toText').hidden = true; $('toStand').textContent = 'Senden geht hier nicht. Bitte herunterladen und die Datei von dort verschicken.'; } } };
+  $('dTon').addEventListener('close', () => { if (tonAuftrag) tonAuftrag.abort(); tonAuftrag = tonDatei = tonBild = null; });
+  $('toSenden').onclick = async () => { const kopiert = kopiere(tonText); /* nicht abwarten: Das Teilen-Fenster geht nur direkt nach dem Tippen auf */ try { await navigator.share(zuSenden()); $('dTon').close(); if (await kopiert) melde('Fehlen Titel und Datum im Chat? Füge sie dort ein, sie sind kopiert.'); } catch (e) { if (e.name === 'AbortError') return; if (tonBild) { tonBild = null; hinweis(); $('toStand').textContent = 'Zusammen mit dem Bild geht es hier nicht. Tippe noch einmal auf Senden, dann geht nur die Audiodatei raus.'; } else { $('toSenden').hidden = $('toText').hidden = true; $('toStand').textContent = 'Senden geht hier nicht. Bitte herunterladen und die Datei von dort verschicken.'; } } };
   $('toLaden').onclick = () => { const l = el('a'), u = URL.createObjectURL(tonDatei); l.href = u; l.download = tonDatei.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); $('dTon').close(); };
   const teileStueck = s => K.nurTon(s.video) ? teileTon(s) : teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? dauer(s.t, s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
   const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));

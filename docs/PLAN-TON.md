@@ -170,7 +170,7 @@ Entschieden: **Lieder werden als Audiodatei geteilt, alles andere als YouTube-Li
 - Die App lädt nur den Abschnitt des Liedes, schneidet auf dem Handy und wandelt nichts um. Bei Cloudflare wird nichts zusätzlich gespeichert.
 - Geschnitten wird wie beim Abspielen, mit 2 Sekunden Ruhe davor und danach.
 - Dateiname mit Anlass: `2026-12-25 1. Weihnachtstag - Das ist der Tag.m4a`. Ohne Titel steht dort die Art, zum Beispiel „Orchester“.
-- WhatsApp zeigt den Dateinamen nicht an (geprüft am 29.12.2026 auf Android). Seit 4.1 gehen Titel, Art, Datum und Anlass als Text mit und liegen zusätzlich in der Zwischenablage. WhatsApp auf Android lässt den mitgeschickten Text weg (geprüft am 29.12.2026), dort hilft nur Einfügen.
+- WhatsApp zeigt den Dateinamen nicht an (geprüft am 29.12.2026 auf Android). Seit 4.1 gehen Titel, Art, Datum und Anlass als Text mit und liegen zusätzlich in der Zwischenablage. WhatsApp auf Android lässt den mitgeschickten Text weg (geprüft am 29.12.2026), dort hilft nur Einfügen. Seit 4.3 geht stattdessen ein Bild mit Titel, Art, Dauer, Datum und Anlass vor der Audiodatei mit. Ob WhatsApp beides zusammen annimmt, ist noch am Handy zu prüfen.
 - Größe bei 128 kbit/s: ein Lied von 4:35 Minuten etwa 4,5 MB.
 - Weil das Laden dauern kann, zeigt die App erst „Wird vorbereitet“ und danach den Knopf „Senden“. Manche Browser öffnen das Teilen-Fenster nur direkt nach einem Tippen.
 - Kann ein Gerät keine Dateien teilen, wird die Datei stattdessen heruntergeladen.
