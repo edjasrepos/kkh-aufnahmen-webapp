@@ -96,20 +96,26 @@ function tabelleAus(t, g) {
   const erlaubt = ({ von, bis, kat, art, titel, notiz, unsicher }) => ({ von, ...(bis !== undefined && { bis }), kat, ...(art && { art }), titel: titel || '', ...(notiz && { notiz }), ...(unsicher === true && { unsicher }) }); return { kkhTabelle: 1, gottesdienste: [{ id: g.id, neu: true, name: g.name, datum: g.datum, dauer: g.dauer, kapitel: k.map(erlaubt) }] };
 }
 const zaehle = v => v && ['neu', 'speicher', 'aus', 'antworten'].every(n => Number.isFinite(v[n])) ? { neu: v.neu, speicher: v.speicher, aus: v.aus, antworten: v.antworten } : null;
-async function eintragen() {
-  const id = auftrag(), code = K.neuerCode(), api = 'https://api.github.com/repos/' + e.REPO + '/contents/tabellen/', kopf = { Authorization: 'Bearer ' + e.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'kkh-aufnahmen' };
+// Trägt eine geprüfte Tabelle ein und sieht nach. Liefert die Einträge, wie sie jetzt in der App stehen
+async function inDieApp(id, t) {
+  const code = K.neuerCode(), api = 'https://api.github.com/repos/' + e.REPO + '/contents/tabellen/', kopf = { Authorization: 'Bearer ' + e.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'kkh-aufnahmen' };
   const gh = async (n, opt = {}) => { for (let i = 1; ; i++) { let r = null; try { r = await fetch(api + n, { headers: kopf, signal: AbortSignal.timeout(25000), ...opt }); } catch (x) { /* unten */ } if (r && r.status < 500 && r.status !== 429) return r; if (i > 4) throw panne('GitHub antwortet nicht.'); await warte(Math.min(TAKT, 1000 * 2 ** i)); } };
-  await hole(weg(id) + 'ergebnis.tgz', path.join(TMP, 'e.tgz')); prog('tar', ['-xzf', path.join(TMP, 'e.tgz'), '-C', TMP, '--wildcards', '*gottesdienst.json']); const von = lies(path.join(TMP, 'tabelle.json')), t = tabelleAus(von, lies(path.join(TMP, 'gottesdienst.json'))), v = zaehle(von.verbrauch);
   const an = U.adresse(e.ZUGANGSCODE), text = Buffer.from(U.verschliesse({ ...t, offenAn: U.adresse(code), zeige: [id] }, an) + '\n').toString('base64');
   for (let n = 0; ; n++) { const r = await gh('eingang.txt'); if (r.status === 404 && (await gh('eingang.txt', { method: 'PUT', body: JSON.stringify({ message: 'Aktualisiert', content: text }) })).ok) break; if (n > 40) throw panne('Es liegt noch eine andere Tabelle da.'); await warte(TAKT); } // KKH Live geht vor
   // Speichert GitHub selbst, startet „Tabelle eintragen“ nicht: deshalb gleich hier
   const r = spawnSync(process.execPath, [path.join(__dirname, 'tabelle.js')], { env: e, stdio: 'inherit' }); if (r.status !== 0) throw panne('Das Eintragen ist gescheitert.');
   const soll = t.gottesdienste[0].kapitel.length; let ist = null; for (let n = 0; n < 8 && !ist; n++) { const x = await gh('offen.txt'); try { ist = U.oeffne(Buffer.from((await x.json()).content, 'base64').toString(), code)[0][2]; } catch (y) { await warte(Math.min(TAKT, 3000)); } }
   if (!ist || !(await ruf('HEAD', '/' + K.tonDatei(id))).ok) throw panne('Das Nachsehen in der App hat nicht geklappt. Das Video bleibt liegen.'); if (ist.length < soll) throw panne('In der App stehen weniger Einträge als in der Tabelle. Das Video bleibt liegen.');
+  return ist;
+}
+async function eintragen() {
+  const id = auftrag();
+  await hole(weg(id) + 'ergebnis.tgz', path.join(TMP, 'e.tgz')); prog('tar', ['-xzf', path.join(TMP, 'e.tgz'), '-C', TMP, '--wildcards', '*gottesdienst.json']); const von = lies(path.join(TMP, 'tabelle.json')), t = tabelleAus(von, lies(path.join(TMP, 'gottesdienst.json'))), v = zaehle(von.verbrauch);
+  const ist = await inDieApp(id, t);
   await ruf('PUT', weg(id) + 'eingetragen.json', JSON.stringify({ ...t, verbrauch: v })); if (v) console.log('Verbrauch in tausend Tokens: neu gelesen ' + Math.round(v.neu / 1000) + ', aus dem Zwischenspeicher ' + Math.round(v.speicher / 1000) + ', geschrieben ' + Math.round(v.aus / 1000) + ', in ' + v.antworten + ' Antworten'); console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length);
   // Das Original liegt auf der Festplatte. Übersicht und Tabelle bleiben noch 14 Tage; die Fertig-Datei geht zuletzt, daran sieht der Laptop, dass der nächste kommen kann
   for (const n of ['video/' + id + '.webm', ...['ton.flac', 'mess.tgz', 'paket.tgz', 'tabelle.json', ...Array.from({ length: O.TEILE }, (_, i) => 'teil-' + i + '.json')].map(n => weg(id) + n), 'video/' + id + '.fertig']) await ruf('DELETE', n); console.log('Video gelöscht');
 }
 const SCHRITTE = { nachsehen, fragen, warten, eintragen, probe };
-module.exports = { imFenster, waehle, tabelleAus, liste, gibVerzeichnis };
+module.exports = { imFenster, waehle, tabelleAus, liste, gibVerzeichnis, auftrag, inDieApp };
 if (require.main === module) (SCHRITTE[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });

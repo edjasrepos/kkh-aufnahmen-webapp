@@ -181,7 +181,7 @@ function NurDieses {
 function LiegtDa([string]$pfad) { $r = Rclone @('lsf', '-R', '--files-only', ('kkh:' + $BUCKET), '--include', ('/' + $pfad)); if ($r.Code -ne 0) { throw ('Cloudflare antwortet nicht. ' + @($r.Fehler.Trim() -split "`n")[-1]) }; return $r.Aus.Trim() -eq $pfad }
 function GanzesVideo {
   if ($Als -notmatch '^(ton|to[2-9])\d{8}$') { throw 'Die Kennung ist ungültig.' }; if (-not $NETZ) { throw 'Kein Cloudflare-Schlüssel eingerichtet.' }
-  $f = 'video/' + $Als + '.fertig'; if ($Nachsehen) { if (LiegtDa $f) { Write-Host 'DA' } else { Write-Host 'FORT' }; return }
+  $f = 'video/' + $Als + '.zwei'; if ($Nachsehen) { if (LiegtDa $f) { Write-Host 'DA' } else { Write-Host 'FORT' }; return }
   $g = (Get-Item -LiteralPath $Datei).Length; if ($g -gt 3GB) { throw 'Das Video ist über 3 GB groß.' }; $ziel = 'kkh:' + $BUCKET + '/video/' + $Als + '.webm'
   $r = Rclone @('copyto', $Datei, $ziel); $da_ = -1; if ($r.Code -eq 0) { $r = Rclone @('lsjson', '--stat', $ziel); if ($r.Code -eq 0) { try { $da_ = [long]($r.Aus | ConvertFrom-Json).Size } catch { } } }
   if ($da_ -ne $g) { throw ('Das Hochladen hat nicht geklappt. ' + @($r.Fehler.Trim() -split "`n")[-1]) }

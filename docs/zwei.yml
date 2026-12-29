@@ -1,0 +1,67 @@
+name: Zwei Durchläufe
+# Abschrift. Es gilt .github/workflows/zwei.yml im Daten-Repo.
+# Test des neuen Wegs ohne Claude, neben „Gottesdienst auswerten“. Er sieht nur Videos mit dem Zeichen .zwei, der bisherige Ablauf nur solche mit .fertig.
+# Durchlauf 1 trägt schnell die Lieder ein, alles unsicher. Durchlauf 2 beginnt erst nach der Freigabe. Programm: pruefer/zwei.js.
+# Das Protokoll ist öffentlich: nur Zahlen, nie Text, Kennungen, Titel oder Zeiten.
+on:
+  push: # der Laptop hat ein Video hochgeladen
+    branches: [main]
+    paths: [tabellen/anstoss2.txt]
+  workflow_dispatch:
+    inputs:
+      schritt:
+        description: lauf1, freigeben (startet Durchlauf 2), lauf2 (nach einem Fehler noch einmal) oder zeigen (Einzelheiten verschlossen ausgeben)
+        default: lauf1
+      auftrag:
+        description: Verschlossener Auftrag, bei freigeben mit Berichtigungen
+        default: ''
+permissions:
+  contents: write # nur zum Eintragen der verschlossenen Tabelle
+concurrency: zwei
+env:
+  SCHRITT: ${{ inputs.schritt || 'lauf1' }}
+  KKH_OFFLINE: /tmp/haus
+jobs:
+  zwei:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: edjasrepos/kkh-aufnahmen-webapp, ref: claude/zwei-durchlaeufe, persist-credentials: false }
+      - id: n
+        if: env.SCHRITT == 'lauf1'
+        run: node pruefer/zwei.js nachsehen
+        env: &geheim
+          REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AUFTRAG: ${{ inputs.auftrag }}
+          ZUGANGSCODE: ${{ secrets.ZUGANGSCODE }}
+          PUSH_SCHLUESSEL: ${{ secrets.PUSH_SCHLUESSEL }}
+          R2_KONTO: ${{ secrets.R2_KONTO }}
+          R2_SCHLUESSEL_ID: ${{ secrets.R2_SCHLUESSEL_ID }}
+          R2_SCHLUESSEL: ${{ secrets.R2_SCHLUESSEL }}
+          R2_LESEN_ID: ${{ secrets.R2_LESEN_ID }}
+          R2_LESEN: ${{ secrets.R2_LESEN }}
+      - if: env.SCHRITT == 'freigeben' || env.SCHRITT == 'zeigen'
+        run: node pruefer/zwei.js "$SCHRITT"
+        env: *geheim
+      - if: steps.n.outputs.auftrag != '' || env.SCHRITT == 'freigeben' || env.SCHRITT == 'lauf2'
+        uses: edjasrepos/kkh-aufnahmen-daten/.github/actions/werkzeug@main
+        timeout-minutes: 25
+        with: { folien: ja, sprache: ja }
+      - if: steps.n.outputs.auftrag != ''
+        run: node pruefer/offline.js messen && node pruefer/zwei.js lauf1
+        env:
+          REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AUFTRAG: ${{ steps.n.outputs.auftrag }}
+          ZUGANGSCODE: ${{ secrets.ZUGANGSCODE }}
+          PUSH_SCHLUESSEL: ${{ secrets.PUSH_SCHLUESSEL }}
+          R2_KONTO: ${{ secrets.R2_KONTO }}
+          R2_SCHLUESSEL_ID: ${{ secrets.R2_SCHLUESSEL_ID }}
+          R2_SCHLUESSEL: ${{ secrets.R2_SCHLUESSEL }}
+          R2_LESEN_ID: ${{ secrets.R2_LESEN_ID }}
+          R2_LESEN: ${{ secrets.R2_LESEN }}
+      - if: env.SCHRITT == 'freigeben' || env.SCHRITT == 'lauf2' || steps.n.outputs.vergleich == 'ja'
+        run: node pruefer/zwei.js lauf2
+        env: *geheim

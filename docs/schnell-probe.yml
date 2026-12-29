@@ -1,5 +1,5 @@
 name: Schnellen Lauf testen
-# Entwurf, noch nicht im Daten-Repo. Gehört dort nach .github/workflows/schnell-probe.yml.
+# Abschrift. Es gilt .github/workflows/schnell-probe.yml im Daten-Repo.
 # Vergleicht den schnellen Lauf (pruefer/schnell.js) mit den fertigen Kapiteln. Trägt nichts ein, löscht nichts, startet Claude nicht und läuft neben „Gottesdienst auswerten“.
 # Das Protokoll ist öffentlich: nur Zahlen.
 on:
@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { repository: edjasrepos/kkh-aufnahmen-webapp, ref: claude/keen-einstein-bas8oz, persist-credentials: false }
-      - run: sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq ffmpeg tesseract-ocr tesseract-ocr-deu tesseract-ocr-rus >/dev/null 2>&1
+      - uses: edjasrepos/kkh-aufnahmen-daten/.github/actions/werkzeug@main
+        timeout-minutes: 25
+        with: { folien: ja }
       - run: node pruefer/schnell.js test "$ANZAHL"
         env:
           ANZAHL: ${{ inputs.anzahl }}

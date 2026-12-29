@@ -42,7 +42,7 @@ async function haupt(was, teil) {
   const OFF = require('../laptop/offline.js'), o = OFF.ordner(id), f = n => path.join(o, n), weg = 'arbeit/' + id + '/'; fs.mkdirSync(o, { recursive: true });
   if (was === 'messen') {
     const [, zwei, j, m, t] = /^to(?:n|(\d))(\d{4})(\d\d)(\d\d)$/.exec(id), video = path.join(o, `Aufnahme ${t}.${m}.${j}${zwei ? ' (' + zwei + ')' : ''}.webm`);
-    const da = await ruf('GET', 'video/' + id + '.fertig'); if (!da.ok) throw panne('Das Video ist noch nicht vollständig da.'); const g = angaben(id, await da.text());
+    let da = await ruf('GET', 'video/' + id + '.zwei'); if (!da.ok) da = await ruf('GET', 'video/' + id + '.fertig'); if (!da.ok) throw panne('Das Video ist noch nicht vollständig da.'); const g = angaben(id, await da.text());
     await hole('video/' + id + '.webm', video); console.log('Video geholt: ' + Math.round(fs.statSync(video).size / 1e6) + ' MB'); if (g.bytes && fs.statSync(video).size !== g.bytes) throw panne('Das Video ist nicht vollständig angekommen.');
     // Ton für die App, wie bei ton/ordner.ps1: AAC bleibt unverändert, anderes wird umgewandelt. In die App kommt er erst mit den Kapiteln (ton.js)
     const m4a = f('app.m4a'), aac = prog('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', video]).trim() === 'aac';

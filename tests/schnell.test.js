@@ -57,3 +57,8 @@ test('ganzer Test bei GitHub: liest nur, verrät nichts', { skip: hat('ffmpeg') 
   let r = los({}); a.equal(r.code, 0, r.aus); a.match(r.aus, /\ngefunden: 1\n/); a.match(r.aus, /zu spät: 0\n/); if (bild) a.match(r.aus, /Titel gleich: 1\n/); a.deepEqual(fs.readdirSync(p('s3')), vorher, 'ohne Auftrag wird nichts geschrieben'); a.ok(!/221002|Morgenstern|konto|0:10/.test(r.aus)); a.deepEqual(fs.readdirSync(p('tmp')), []);
   r = los({ AUFTRAG: U.verschliesse({ offenAn: U.adresse(mein) }, U.adresse(code)) }); a.equal(r.code, 0, r.aus); a.match(U.oeffne(/VERSCHLOSSEN (\S+)/.exec(r.aus)[1], mein).url, /probe\/schnell\.json/); a.equal(JSON.parse(fs.readFileSync(p('s3', 'kkh-eingang~probe~schnell.json')))[0].ist.length, 1); a.ok(!/221002|Morgenstern/.test(r.aus)); r = los({}, '99'); a.equal(r.code, 1); a.match(r.aus, /zwischen 1 und 20/);
 });
+test('Rest: grobe Kapitel zwischen den Liedern, immer unsicher, ohne Überschneidung', () => {
+  const still = Array(3000).fill(false); for (let i = 0; i < 10; i++) still[i] = still[2999 - i] = true; const F = { folien: [{ von: 700, bis: 760, bild: 1 }] }, je = new Map([[1, { kat: 'Predigt', titel: 'Römer 8' }]]);
+  const r = S.rest([{ von: 200, bis: 400 }, { von: 2500, bis: 2700 }], F, je, still, 3000); a.deepEqual(r.map(x => [x.von, x.bis, x.kat, x.titel]), [[10, 200, 'Begrüßung/Einleitung', ''], [400, 2500, 'Predigt', 'Römer 8'], [2700, 2990, 'Gebet/Abschluss', 'Schlussgebet, Vaterunser und Segen']]); a.ok(r.every(x => x.unsicher && K.KATEGORIEN.includes(x.kat)));
+  a.deepEqual(S.rest([], F, je, Array(3000).fill(true), 3000), []); a.deepEqual(S.zeilen([{ von: 65, bis: 70, kat: 'Chorlied', titel: 'T' }]), [{ von: '1:05', bis: '1:10', kat: 'Chorlied', art: 'Chorlied', titel: 'T' }]);
+});

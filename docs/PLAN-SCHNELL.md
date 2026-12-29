@@ -15,14 +15,14 @@ Stand 29.12.2026. Ergänzt `PLAN-OFFLINE-GIT.md`. **Gebaut ist nur der Trockente
 - **Folien:** „Liederschatz 141“ ist GL 141, „Wolga Gesangbuch 10, 1-5“ ist GB 10 (Str. 1-5), „Песнь Возрождения 851“. „Gruppenlied“ steht mit oder ohne Titel. Zwischen den Teilen steht eine neutrale Folie („Gottesdienst“ und Datum). Jeder Folienabschnitt wird einzeln gelesen: In unruhigen Videos gelten Folien, die nur in der Nummer abweichen, sonst als dieselbe.
 - **Titel:** Folie, sonst die ersten gesungenen Worte (`unsicher`), sonst leer.
 - **Gemeindelieder gehören nicht zu „Nur Lieder“** (Edja). Ohne Folie entscheidet die Ansage: eine Nummer heißt Gemeinde, „Wir hören ein Gruppenlied“ heißt Nur Lieder. Fehlt beides, gelten das Lied ganz am Anfang und der kurze Schlussvers als Gemeinsamer Gesang, alles andere als „Weitere Lieder“, `unsicher`.
-- Der Test nutzt den Text, den „Gottesdienst auswerten“ schon erkannt hat. Im echten Lauf muss Whisper dafür die Lieder ohne Folie oder Titel kurz hören: noch nicht gebaut.
+- Der Test nutzt den Text, den „Gottesdienst auswerten“ schon erkannt hat. In Durchlauf 1 hört Whisper dafür nur die Lieder ohne Folie oder Titel kurz an.
 - Die Werte stehen in `REGEL` in `pruefer/schnell.js` und sind an 8 Gottesdiensten eingestellt (29.12.2026). Neue Gottesdienste sind die eigentliche Probe.
 
 ## Trockentest
 `node pruefer/schnell.js test 3` bei GitHub, Entwurf des Ablaufs: `docs/schnell-probe.yml`. Liest nur Fertiges, trägt nichts ein. Messwerte alter Gottesdienste werden 14 Tage nach dem Eintragen gelöscht.
 
 ## Lernen aus dem Altbestand (Wunsch von Edja, 29.12.2026)
-Nur Lauf 1. Lauf 2 kommt danach dran. Täglich, sofern neue Gottesdienste fertig sind:
+Täglich, sofern neue Gottesdienste fertig sind:
 1. `pruefer/schnell-holen.sh starten 20 ORDNER`, nach einigen Minuten `holen ORDNER`. Zuerst die **neuen** Gottesdienste mit unverändertem Programm bewerten und unten eintragen. Nur das ist eine ehrliche Probe.
 2. `node pruefer/schnell.js nachrechnen ORDNER/genau.json` zeigt die Fehler. Ursache suchen, allgemein beheben (keine Sonderfälle für einen Gottesdienst), Test ergänzen, an allen nachrechnen: Es darf nichts schlechter werden. Bei Bedarf `pruefer/schnell-lernen.py` für neue Gewichte.
 3. Auf den Arbeitszweig, nie auf `main`. Nichts eintragen, „Gottesdienst auswerten“ nicht anfassen. Protokolle und Repo nennen nur Zahlen.
@@ -37,6 +37,24 @@ Nur Lauf 1. Lauf 2 kommt danach dran. Täglich, sofern neue Gottesdienste fertig
 | Datum | Gottesdienste | neu? | im Filter | abgeschnitten | fälschlich im Filter | Titel gleich |
 |---|---|---|---|---|---|---|
 | 29.12.2026 | 8 | nein, daran eingestellt | 6 von 7 | 0 | 0 | 5 von 7 |
+
+## Zwei Durchläufe ohne Claude (Wunsch von Edja, 29.12.2026)
+Zweig `claude/zwei-durchlaeufe`, Programme `pruefer/zwei.js` (Ablauf), `schnell.js` (Durchlauf 1), `gruendlich.js` (Durchlauf 2), Entwurf für das Daten-Repo: `docs/zwei.yml`.
+1. **Durchlauf 1:** messen, Folien lesen, Lieder finden, zuletzt kurz hören. Trägt Lieder und grobe Kapitel ein, **alles `unsicher`**. Messwerte, gelesene Folien und Gehörtes bleiben für Durchlauf 2 liegen.
+2. **Edja** prüft in der App und sagt im Chat, was falsch war. Claude im Chat macht daraus Berichtigungen (`frei.json`), verbessert das Programm und gibt frei.
+3. **Durchlauf 2** misst nichts neu: Bibeltextfolie = Predigt, sie beginnt nach der Pause am Folienwechsel; davor Gebet; nach der letzten Predigt Beiträge, am Ende Schlussgebet. Ruhe ab 15 s fällt überall heraus, außer in Liedern. Unlesbare Bibelstellen werden größer nachgelesen. Gehört wird ganz zuletzt und nur, wo Art oder Titel unklar sind. `unsicher` bleibt nur, was dann noch offen ist. Berichtigungen gehen vor, Gelöschtes kommt nicht wieder. Danach wird das Video bei Cloudflare gelöscht.
+
+Der Test läuft neben dem bisherigen Ablauf: eigenes Zeichen `.zwei` im Eingang, eigener Anstoß `tabellen/anstoss2.txt`. `main`, `auswerten.yml` und der Weg mit Claude bleiben unverändert. Hochladen auf dem Laptop mit `ton/4 Zwei Durchläufe.cmd` aus diesem Zweig, ab dem 04.01.2023 rückwärts. Auf `main` kommt es erst nach dem Test und mit Edjas Ja.
+
+**Zuerst nur vergleichen (Wunsch vom 29.12.2026):** `ton/5 Vergleich.cmd` lädt einen Gottesdienst hoch, der mit Kapiteln von YouTube schon in der App ist. Beide Durchläufe laufen gleich nacheinander, in die App kommt nichts, die Unterschiede holt Claude im Chat verschlossen ab (`zwei.js zeigen`). Erst einer, den sieht Edja an, dann vier weitere. Aus dreien wird gelernt, zwei bleiben bis zum Schluss unberührt. „Gottesdienst auswerten“ ist so lange pausiert (`gh api -X PUT …/workflows/auswerten.yml/enable` schaltet es wieder ein).
+
+| Durchlauf 2, 8 Gottesdienste (daran eingestellt) | |
+|---|---|
+| Predigt erkannt / Titel richtig | 16 von 16 / 13 von 16 |
+| Gebet, Art richtig | 26 von 33, 8 Gebete sind fast nur Ruhe |
+| Beiträge, Art richtig | 7 von 8 |
+| lange Ruhe in Kapiteln | 0 |
+| gehört je Gottesdienst | rund 95 s |
 
 ## Danach
 1. Werte einstellen, etwa zehn Anfänge von Edja anhören lassen.

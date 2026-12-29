@@ -1,4 +1,5 @@
-// Schneller erster Lauf ohne Claude: findet die Lieder eines Gottesdienstes aus Lautstärke und Folien, mit genauem Anfang und Ende. Noch im Test, trägt nichts ein.
+// Durchlauf 1, ohne Claude: findet die Lieder eines Gottesdienstes aus Lautstärke und Folien, mit genauem Anfang und Ende, dazu grobe Kapitel für den Rest. Läuft bei GitHub im Daten-Repo („Durchlauf 1“).
+// Aufgerufen wird es von zwei.js.
 // node schnell.js test [ANZAHL]   läuft bei GitHub im Daten-Repo: vergleicht mit den fertigen Kapiteln schon eingetragener Gottesdienste, die jüngsten zuerst
 // node schnell.js nachrechnen DATEI   rechnet mit geholten Einzelheiten nach (schnell-holen.sh), nie bei GitHub: nennt Titel und Zeiten
 // Gelesen werden nur arbeit/ID/ergebnis.tgz, arbeit/ID/eingetragen.json und der Ton. Geschrieben wird nur mit einem AUFTRAG { offenAn }: probe/schnell.json mit den Einzelheiten; die Adressen zum Abholen und Löschen gibt es nur verschlossen.
@@ -155,6 +156,17 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map()) {
   }); return r;
 }
 
+// Grobe Kapitel für alles zwischen den Liedern, immer unsicher. Durchlauf 2 macht es sauber
+function rest(l, F, je, still, dauer) {
+  const r = []; let predigt = false; for (let i = 0; i <= l.length; i++) {
+    let a = i ? l[i - 1].bis : 0, e = i < l.length ? l[i].von : dauer; while (a < e && still[a] !== false) a++; while (e > a && still[e - 1] !== false) e--; const n = e - a; if (n < 40) continue;
+    const f = F.folien.map(q => ({ d: je.get(q.bild), n: Math.min(q.bis, e) - Math.max(q.von, a) })).filter(x => x.n > 0 && x.d && x.d.kat === 'Predigt').sort((x, y) => y.n - x.n)[0], schluss = i >= l.length - 1 && n <= 600 && (predigt || dauer - e < 180); let k;
+    if (n >= 480 || f && n >= 240) { k = ['Predigt', 'Predigt', f ? f.d.titel : '']; predigt = true; } else if (f) k = ['Psalm/Lesung', 'Lesung', f.d.titel]; else if (schluss) k = ['Gebet/Abschluss', 'Gebet', 'Schlussgebet, Vaterunser und Segen']; else if (!predigt && !r.some(x => x.kat === 'Begrüßung/Einleitung')) k = ['Begrüßung/Einleitung', 'Begrüßung', '']; else k = n <= 180 ? ['Gebet/Abschluss', 'Gebet', ''] : ['Berichte/Beiträge', 'Berichte/Beiträge', ''];
+    r.push({ von: a, bis: e, kat: k[0], art: k[1], titel: k[2], unsicher: true });
+  } return r;
+}
+const zeilen = l => [...l].sort((a, b) => a.von - b.von).map(k => ({ von: K.zeit(k.von), bis: K.zeit(k.bis), kat: k.kat, art: k.art || k.kat, titel: k.titel || '', ...(k.unsicher && { unsicher: true }) }));
+
 // ---------- Vergleich ----------
 const sek = x => typeof x === 'number' ? x : K.sekunden(String(x));
 // soll: fertige Kapitel. Es zählt, was „Nur Lieder“ in der App zeigt, also Musik ohne Gemeinsamen Gesang
@@ -168,6 +180,8 @@ function vergleiche(ist, soll) {
 const TEXT = [['lieder', '„Nur Lieder“ nach den fertigen Kapiteln'], ['gefunden', 'gefunden'], ['sichtbar', 'im Filter zu sehen'], ['vorspielWeg', 'Anfang mehr als 2 s zu spät'], ['ruheDavor', 'Anfang mehr als 3 s zu früh'], ['endeWeg', 'Ende mehr als 2 s zu früh'], ['ruheDanach', 'Ende mehr als 3 s zu spät'], ['artGleich', 'Art gleich'], ['titelGleich', 'Titel gleich'], ['titelLeer', 'ohne Titel'], ['titelFalsch', 'als sicher markiert, aber anderer Titel'], ['gemeinsamDrin', 'fälschlich im Filter: Gemeindelieder'], ['zuviel', 'fälschlich im Filter: anderes'], ['musik', 'Ränder zur Kontrolle an allen Liedern'], ['musikDa', 'alle: gefunden'], ['musikVorspielWeg', 'alle: Anfang mehr als 2 s zu spät'], ['musikEndeWeg', 'alle: Ende mehr als 2 s zu früh']];
 const summe = l => Object.fromEntries(TEXT.map(([n]) => [n, l.reduce((s, x) => s + x[n], 0)]));
 
+const tonAus = datei => ruf('ffmpeg', ['-v', 'error', '-nostdin', '-i', datei, '-map', '0:a:0', '-af', 'aresample=async=1:first_pts=0', '-ar', String(RATE), '-ac', '1', '-f', 's16le', 'pipe:1']).then(klang);
+
 // ---------- Test bei GitHub ----------
 async function test(anzahl) {
   const e = process.env, O = require('./offline.js'), C = require('./kapitel.js'), U = require('./umschlag.js'), offenAn = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').offenAn : '', l = await C.liste('kkh-eingang', 'arbeit/');
@@ -178,7 +192,7 @@ async function test(anzahl) {
     try {
       await O.hole('arbeit/' + id + '/ergebnis.tgz', f('e.tgz')); O.prog('tar', ['-xzf', f('e.tgz'), '-C', o]); await O.hole('arbeit/' + id + '/eingetragen.json', f('soll.json')); await O.hole('/' + K.tonDatei(id), f('ton.m4a'));
       let uhr = Date.now(); const dauer = () => { const s = Math.round((Date.now() - uhr) / 1000); uhr = Date.now(); return s; }, F = O.lies(f('folien.json')), T = O.lies(f('text.json'));
-      const ton = klang(await ruf('ffmpeg', ['-v', 'error', '-nostdin', '-i', f('ton.m4a'), '-map', '0:a:0', '-af', 'aresample=async=1:first_pts=0', '-ar', String(RATE), '-ac', '1', '-f', 's16le', 'pipe:1'])), { b, stet } = ton, t1 = dauer(), je = await liesFolien(F, o, V), t2 = dauer();
+      const ton = await tonAus(f('ton.m4a')), { b, stet } = ton, t1 = dauer(), je = await liesFolien(F, o, V), t2 = dauer();
       const ist = kapitel(lieder(ton, folge(F, je)), F, je, T.teile, V), t3 = dauer(), v = vergleiche(ist, O.lies(f('soll.json')).gottesdienste[0].kapitel); alle.push(v.zahlen); const grenze = anteil(b, .1) + REGEL.still; for (const k of O.lies(f('soll.json')).gottesdienste[0].kapitel) { const w = K.istMusik(k) ? stetMusik : k.kat === 'Predigt' ? stetRede : null; if (w && k.bis) for (let i = sek(k.von) * JE; i < sek(k.bis) * JE && i < b.length; i++) if (b[i] < grenze) w.push(stet[i]); } genaues.push({ id, ist, soll: O.lies(f('soll.json')).gottesdienste[0].kapitel, folien: F.folien, gelesen: je.gelesen, text: T.teile, b, stet });
       const q = v.zahlen; console.log('Gottesdienst ' + alle.length + ': Nur Lieder ' + q.gefunden + ' von ' + q.lieder + ', fälschlich im Filter ' + (q.gemeinsamDrin + q.zuviel) + ', alle Lieder ' + q.musikDa + ' von ' + q.musik + ', Anfang oder Ende abgeschnitten ' + (q.musikVorspielWeg + q.musikEndeWeg) + '; Sekunden ' + (t1 + t2 + t3)); // die jüngsten zuerst
     } finally { fs.rmSync(o, { recursive: true, force: true }); }
@@ -197,5 +211,5 @@ async function nachrechnen(datei) {
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
 }
-module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, folge, kapitel, vergleiche, summe };
+module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, folge, kapitel, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
 if (require.main === module) (async () => { if (process.argv[2] === 'nachrechnen' && process.argv[3]) return nachrechnen(process.argv[3]); if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });
