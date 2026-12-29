@@ -46,4 +46,4 @@ if (require.main === module) (async () => {
   if (!lokal) { git(ARCHIV, 'add', 'gesamt'); if (git(ARCHIV, 'status', '--porcelain', 'gesamt')) git(ARCHIV, 'commit', '-q', '-m', 'Gesamtdatei aktualisiert', '--', 'gesamt'); git(ARCHIV, 'push', '-q'); }
   console.log('GESAMTDATEI: ' + x.zahl[0] + ' Gottesdienste, ' + x.zahl[1] + ' Einträge' + (lokal ? ', nur lokal.' : ', hochgeladen.'));
 })().catch(e => { console.log('FEHLER: ' + String(e.stderr || e.message).trim().split('\n').pop()); process.exit(1); });
-module.exports = { baue };
+module.exports = { baue, hole };

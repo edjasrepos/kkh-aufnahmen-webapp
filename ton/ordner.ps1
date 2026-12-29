@@ -5,6 +5,8 @@ param(
   [string]$Einstellungen = '',   # Datei von einrichten.ps1; leer: die übliche Stelle
   [string]$Datei = '',           # nur dieses eine Video, das Original bleibt, wo es ist; zusammen mit -Als (von gottesdienst.js)
   [string]$Als = '',             # Kennung, zum Beispiel ton20230319
+  [string]$Zeichen = '',          # von block.js: das ganze Video -Datei hochladen, danach diese kleine Datei als Zeichen, dass es vollständig ist
+  [switch]$Nachsehen,            # von block.js: liegt das Video -Als noch im Eingang? Antwort: DA oder FORT
   [switch]$Einmal,               # einmal durchgehen und aufhören
   [int]$RuheSekunden = 120,      # so lange muss eine Datei unverändert sein
   [int]$TaktSekunden = 30
@@ -174,6 +176,18 @@ function NurDieses {
   LadeHoch $name; if (-not @($script:liste | Where-Object { $_.ton -eq $name -and $_.hochgeladen }).Count) { return $false }
   Write-Host ('LAENGE ' + [Math]::Floor((Ansehen $ziel).Dauer)); return $true
 }
+
+# Für laptop/block.js: Das Video wird nur gelesen. Letzte Zeile: HOCHGELADEN, DA oder FORT
+function LiegtDa([string]$pfad) { $r = Rclone @('lsf', '-R', '--files-only', ('kkh:' + $BUCKET), '--include', ('/' + $pfad)); if ($r.Code -ne 0) { throw ('Cloudflare antwortet nicht. ' + @($r.Fehler.Trim() -split "`n")[-1]) }; return $r.Aus.Trim() -eq $pfad }
+function GanzesVideo {
+  if ($Als -notmatch '^(ton|to[2-9])\d{8}$') { throw 'Die Kennung ist ungültig.' }; if (-not $NETZ) { throw 'Kein Cloudflare-Schlüssel eingerichtet.' }
+  $f = 'video/' + $Als + '.fertig'; if ($Nachsehen) { if (LiegtDa $f) { Write-Host 'DA' } else { Write-Host 'FORT' }; return }
+  $g = (Get-Item -LiteralPath $Datei).Length; if ($g -gt 3GB) { throw 'Das Video ist über 3 GB groß.' }; $ziel = 'kkh:' + $BUCKET + '/video/' + $Als + '.webm'
+  $r = Rclone @('copyto', $Datei, $ziel); $da_ = -1; if ($r.Code -eq 0) { $r = Rclone @('lsjson', '--stat', $ziel); if ($r.Code -eq 0) { try { $da_ = [long]($r.Aus | ConvertFrom-Json).Size } catch { } } }
+  if ($da_ -ne $g) { throw ('Das Hochladen hat nicht geklappt. ' + @($r.Fehler.Trim() -split "`n")[-1]) }
+  $r = Rclone @('copyto', '--ignore-times', $Zeichen, ('kkh:' + $BUCKET + '/' + $f)); if ($r.Code -ne 0) { throw ('Das Hochladen hat nicht geklappt. ' + @($r.Fehler.Trim() -split "`n")[-1]) }; Write-Host 'HOCHGELADEN'
+}
+if ($Nachsehen -or $Zeichen) { try { GanzesVideo; exit 0 } catch { Write-Host ('FEHLER: ' + $_.Exception.Message); exit 2 } }
 
 # ---------- Los ----------
 $script:fehlgeschlagen = $false; $sperre = $null

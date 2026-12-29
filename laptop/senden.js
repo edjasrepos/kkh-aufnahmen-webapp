@@ -25,7 +25,8 @@ function pruefe(t) {
   return f;
 }
 async function hole() { for (let n = 0; ; n++) try { git('fetch', '-q', 'origin', 'main'); return; } catch (e) { if (n > 3) throw e; await warte(TAKT * (n + 1)); } }
-(async () => {
+module.exports = { pruefe };
+if (require.main === module) (async () => {
   const [datei, ...wahl] = process.argv.slice(2); if (!datei) ende('Aufruf: node senden.js tabelle.json [--nur-pruefen | --nachsehen]');
   const t = JSON.parse(fs.readFileSync(datei, 'utf8').replace(/^\uFEFF/, '')), f = pruefe(t); if (f.length) ende('NICHT GESENDET:\n' + f.join('\n'));
   const zahl = t.gottesdienste.reduce((n, g) => n + g.kapitel.length, 0); if (wahl.includes('--nur-pruefen')) ende('Tabelle in Ordnung, ' + zahl + ' Einträge.', 0);
