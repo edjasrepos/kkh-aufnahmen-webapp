@@ -75,6 +75,7 @@ Erst, wenn die Bedingung erfüllt ist, und jeweils vorher hineinsehen und Edja f
 - **Nachhören:** Claude darf GitHub bis zu dreimal Stellen noch einmal erkennen lassen, auch auf Russisch.
 - **Eintragen:** Von Claude kommen nur die Kapitel. GitHub prüft sie, trägt sie ein, sieht nach und löscht erst dann das Video.
 - **Fehler:** höchstens 3 Versuche je Video, dann Warnung im Ablauf. Speicher: Warnung ab 40 GB, Schluss bei 50 GB.
+- **Werkzeug:** ffmpeg, Texterkennung (Tesseract, Deutsch und Russisch) und Spracherkennung (Whisper mit Modell) kommen aus dem Zwischenspeicher von GitHub, zusammen rund 0,7 GB. Eingebaut als `.github/actions/werkzeug` im Daten-Repo, mit `folien: ja` und `sprache: ja` wählbar. GitHub löscht ihn nach 7 Tagen ohne Benutzung; „Werkzeug prüfen“ läuft deshalb montags, mittwochs und samstags. Fehlt er doch, wird alles mit Zeitgrenze neu geholt (4 bis 5 Minuten).
 - **Verzeichnis:** `tabellen/verzeichnis.txt` im Daten-Repo ist `VERZEICHNIS.md` aus dem Archiv, verschlossen. Nach Änderungen dort neu verschließen.
 
 ---
