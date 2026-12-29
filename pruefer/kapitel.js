@@ -3,6 +3,7 @@
 // node kapitel.js fragen      packt alles für Claude zusammen und startet die Claude-Aufgabe
 // node kapitel.js warten      wartet auf die Tabelle, erkennt zwischendurch Stellen noch einmal, wenn Claude darum bittet
 // node kapitel.js eintragen   prüft die Tabelle, trägt sie mit tabelle.js ein, sieht nach und löscht danach das Video
+// node kapitel.js probe       prüft nur, ob sich die Claude-Aufgabe starten lässt
 // Was fertig ist, zeigt der Eingang selbst: arbeit/ID/ergebnis.tgz (ausgewertet) und arbeit/ID/eingetragen.json. Beides gilt nur, wenn es jünger ist als video/ID.fertig; wer neu hochlädt, fängt also von vorn an.
 // Claude bekommt weder Zugangscode noch Schlüssel, nur Adressen, die nach einigen Stunden ablaufen. Die Ausgaben sind öffentlich: nur Zahlen, nie Kennungen, Titel, Zeiten, Adressen oder Text.
 'use strict';
@@ -49,6 +50,14 @@ const PROGRAMM = ['kern.js', 'pruefer/abgeben.js', 'pruefer/umschlag.js', ...['l
 async function gibVerzeichnis() { // Liederverzeichnis, verschlossen im Daten-Repo; ohne geht es auch, nur schlechter
   try { const r = await fetch('https://api.github.com/repos/' + e.REPO + '/contents/tabellen/verzeichnis.txt', { headers: { Authorization: 'Bearer ' + e.GITHUB_TOKEN, Accept: 'application/vnd.github.raw+json', 'User-Agent': 'kkh-aufnahmen' }, signal: AbortSignal.timeout(25000) }); return U.oeffne(await r.text(), e.ZUGANGSCODE).text; } catch (x) { console.log('::warning::Das Liederverzeichnis fehlt.'); return 'Kein Verzeichnis da: Titel zu Nummern leer lassen, nur die Nummer nennen.\n'; }
 }
+async function starteClaude(text) {
+  for (let n = 1; ; n++) { // nur neu versuchen, wenn sicher noch keine Sitzung entstanden ist: Jeder Erfolg startet eine eigene
+    let r; try { r = await fetch(e.CLAUDE_AUFGABE, { method: 'POST', headers: { Authorization: 'Bearer ' + e.CLAUDE_SCHLUESSEL, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(120000) }); } catch (x) { console.log('::warning::Unklar, ob Claude gestartet ist.'); return; }
+    if (r.ok) return console.log('Claude ist gestartet.'); if (r.status === 401) throw panne('Claude lehnt den Schlüssel ab. Bitte CLAUDE_SCHLUESSEL erneuern.'); if ((r.status !== 429 && r.status !== 503) || n > 4) throw panne('Claude ließ sich nicht starten (Fehler ' + r.status + ').'); await warte(TAKT * 4 * n);
+  }
+}
+// Prüft nur den Schlüssel: Claude antwortet kurz, dass das Paket noch fehlt
+async function probe() { if (!e.CLAUDE_AUFGABE || !e.CLAUDE_SCHLUESSEL) throw panne('Das Secret CLAUDE_SCHLUESSEL fehlt.'); await starteClaude('Probe des Schlüssels, es kommt kein Paket. Nur „Schlüssel geht.“ antworten.'); }
 async function fragen() {
   const { id, offenAn } = auftrag(true), p = path.join(TMP, 'paket'), haus = path.join(p, 'haus', id); fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(haus, { recursive: true });
   if (!offenAn && (!e.CLAUDE_AUFGABE || !e.CLAUDE_SCHLUESSEL)) throw panne('Das Secret CLAUDE_SCHLUESSEL fehlt.');
@@ -63,10 +72,7 @@ async function fragen() {
   fs.writeFileSync(path.join(p, 'auftrag.json'), JSON.stringify({ kennung: id, tabelle: await adresse(weg(id) + 'tabelle.json', 'PUT', S), hoeren }, null, 1)); prog('tar', ['-czf', path.join(TMP, 'paket.tgz'), '-C', p, '.']); await bringe(weg(id) + 'paket.tgz', path.join(TMP, 'paket.tgz'));
   const text = 'Paket: ' + await adresse(weg(id) + 'paket.tgz', 'GET', S);
   if (offenAn) return console.log('VERSCHLOSSEN ' + U.verschliesse({ text }, offenAn)); // von Hand mit offenAn im Auftrag: Wer den Auftrag gab, startet Claude selbst
-  for (let n = 1; ; n++) { // nur neu versuchen, wenn sicher noch keine Sitzung entstanden ist: Jeder Erfolg startet eine eigene
-    let r; try { r = await fetch(e.CLAUDE_AUFGABE, { method: 'POST', headers: { Authorization: 'Bearer ' + e.CLAUDE_SCHLUESSEL, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(120000) }); } catch (x) { console.log('::warning::Unklar, ob Claude gestartet ist.'); return; }
-    if (r.ok) return console.log('Claude ist gestartet.'); if (r.status === 401) throw panne('Claude lehnt den Schlüssel ab. Bitte CLAUDE_SCHLUESSEL erneuern.'); if ((r.status !== 429 && r.status !== 503) || n > 4) throw panne('Claude ließ sich nicht starten (Fehler ' + r.status + ').'); await warte(TAKT * 4 * n);
-  }
+  await starteClaude(text);
 }
 async function warten() {
   const id = auftrag(), OFF = require('../laptop/offline.js'), bis = Date.now() + GEDULD, flac = path.join(TMP, 'ton.flac'), uhr = Date.now(); let runde = 0; fs.mkdirSync(TMP, { recursive: true });
@@ -89,20 +95,21 @@ function tabelleAus(t, g) {
   if (k.some(x => (K.sekunden(String(x.bis === undefined ? x.von : x.bis))) > g.dauer + 5)) throw panne('Die Tabelle von Claude geht über das Ende hinaus.');
   const erlaubt = ({ von, bis, kat, art, titel, notiz, unsicher }) => ({ von, ...(bis !== undefined && { bis }), kat, ...(art && { art }), titel: titel || '', ...(notiz && { notiz }), ...(unsicher === true && { unsicher }) }); return { kkhTabelle: 1, gottesdienste: [{ id: g.id, neu: true, name: g.name, datum: g.datum, dauer: g.dauer, kapitel: k.map(erlaubt) }] };
 }
+const zaehle = v => v && ['neu', 'speicher', 'aus', 'antworten'].every(n => Number.isFinite(v[n])) ? { neu: v.neu, speicher: v.speicher, aus: v.aus, antworten: v.antworten } : null;
 async function eintragen() {
   const id = auftrag(), code = K.neuerCode(), api = 'https://api.github.com/repos/' + e.REPO + '/contents/tabellen/', kopf = { Authorization: 'Bearer ' + e.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'kkh-aufnahmen' };
   const gh = async (n, opt = {}) => { for (let i = 1; ; i++) { let r = null; try { r = await fetch(api + n, { headers: kopf, signal: AbortSignal.timeout(25000), ...opt }); } catch (x) { /* unten */ } if (r && r.status < 500 && r.status !== 429) return r; if (i > 4) throw panne('GitHub antwortet nicht.'); await warte(Math.min(TAKT, 1000 * 2 ** i)); } };
-  await hole(weg(id) + 'ergebnis.tgz', path.join(TMP, 'e.tgz')); prog('tar', ['-xzf', path.join(TMP, 'e.tgz'), '-C', TMP, '--wildcards', '*gottesdienst.json']); const t = tabelleAus(lies(path.join(TMP, 'tabelle.json')), lies(path.join(TMP, 'gottesdienst.json')));
+  await hole(weg(id) + 'ergebnis.tgz', path.join(TMP, 'e.tgz')); prog('tar', ['-xzf', path.join(TMP, 'e.tgz'), '-C', TMP, '--wildcards', '*gottesdienst.json']); const von = lies(path.join(TMP, 'tabelle.json')), t = tabelleAus(von, lies(path.join(TMP, 'gottesdienst.json'))), v = zaehle(von.verbrauch);
   const an = U.adresse(e.ZUGANGSCODE), text = Buffer.from(U.verschliesse({ ...t, offenAn: U.adresse(code), zeige: [id] }, an) + '\n').toString('base64');
   for (let n = 0; ; n++) { const r = await gh('eingang.txt'); if (r.status === 404 && (await gh('eingang.txt', { method: 'PUT', body: JSON.stringify({ message: 'Aktualisiert', content: text }) })).ok) break; if (n > 40) throw panne('Es liegt noch eine andere Tabelle da.'); await warte(TAKT); } // KKH Live geht vor
   // Speichert GitHub selbst, startet „Tabelle eintragen“ nicht: deshalb gleich hier
   const r = spawnSync(process.execPath, [path.join(__dirname, 'tabelle.js')], { env: e, stdio: 'inherit' }); if (r.status !== 0) throw panne('Das Eintragen ist gescheitert.');
   const soll = t.gottesdienste[0].kapitel.length; let ist = null; for (let n = 0; n < 8 && !ist; n++) { const x = await gh('offen.txt'); try { ist = U.oeffne(Buffer.from((await x.json()).content, 'base64').toString(), code)[0][2]; } catch (y) { await warte(Math.min(TAKT, 3000)); } }
   if (!ist || !(await ruf('HEAD', '/' + K.tonDatei(id))).ok) throw panne('Das Nachsehen in der App hat nicht geklappt. Das Video bleibt liegen.'); if (ist.length < soll) throw panne('In der App stehen weniger Einträge als in der Tabelle. Das Video bleibt liegen.');
-  await ruf('PUT', weg(id) + 'eingetragen.json', JSON.stringify(t)); console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length);
+  await ruf('PUT', weg(id) + 'eingetragen.json', JSON.stringify({ ...t, verbrauch: v })); if (v) console.log('Verbrauch in tausend Tokens: neu gelesen ' + Math.round(v.neu / 1000) + ', aus dem Zwischenspeicher ' + Math.round(v.speicher / 1000) + ', geschrieben ' + Math.round(v.aus / 1000) + ', in ' + v.antworten + ' Antworten'); console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length);
   // Das Original liegt auf der Festplatte. Übersicht und Tabelle bleiben noch 14 Tage; die Fertig-Datei geht zuletzt, daran sieht der Laptop, dass der nächste kommen kann
   for (const n of ['video/' + id + '.webm', ...['ton.flac', 'mess.tgz', 'paket.tgz', 'tabelle.json', ...Array.from({ length: O.TEILE }, (_, i) => 'teil-' + i + '.json')].map(n => weg(id) + n), 'video/' + id + '.fertig']) await ruf('DELETE', n); console.log('Video gelöscht');
 }
-const SCHRITTE = { nachsehen, fragen, warten, eintragen };
+const SCHRITTE = { nachsehen, fragen, warten, eintragen, probe };
 module.exports = { imFenster, waehle, tabelleAus };
 if (require.main === module) (SCHRITTE[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });
