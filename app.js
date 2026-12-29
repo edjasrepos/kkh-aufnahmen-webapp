@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.1'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.2'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -253,10 +253,10 @@
   let tonText = ''; const kopiere = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
   function teileTon(s) {
     const v = daten.videos.find(x => x.id === s.video), k = v && v.kapitel.find(x => x.id === s.kid); if (!k || !K.darfTeilen(v.id, k)) return melde('Dieser Eintrag lässt sich erst teilen, wenn er freigegeben ist.');
-    const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', ')].join('\n'); $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
+    const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', '), x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join('\n'); $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
   }
   async function bereiteDatei(v, x) {
-    if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toText').hidden = !knoepfe.includes('toSenden'); $('toText').textContent = 'Titel und Datum werden mitgeschickt. Fehlen sie im Chat, füge sie dort ein, sie sind schon kopiert.'; }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
+    if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toText').hidden = !knoepfe.includes('toSenden'); $('toText').textContent = 'WhatsApp zeigt Titel und Datum nicht an. Sie werden beim Senden kopiert: Füge sie danach im Chat ein.'; }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
     const lies = async (von, bis) => { // Bytes von bis bis - 1
       for (;;) { if (!tonAdressen.get(v.id)) await bereiteTon(); const r = await fetch(tonAdressen.get(v.id), { headers: { Range: 'bytes=' + von + '-' + (bis - 1) }, signal: a.signal, cache: 'no-store' }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (r.status !== 403 || neu) throw new Error('Fehler ' + r.status); neu = true; await bereiteTon(true); }
     };
@@ -268,7 +268,7 @@
   $('dTon').addEventListener('close', () => { if (tonAuftrag) tonAuftrag.abort(); tonAuftrag = tonDatei = null; });
   $('toSenden').onclick = async () => { const kopiert = kopiere(tonText); /* nicht abwarten: Das Teilen-Fenster geht nur direkt nach dem Tippen auf */ try { await navigator.share({ files: [tonDatei], text: tonText }); $('dTon').close(); if (await kopiert) melde('Fehlen Titel und Datum im Chat? Sie sind kopiert, du kannst sie dort einfügen.'); } catch (e) { if (e.name !== 'AbortError') { $('toSenden').hidden = $('toText').hidden = true; $('toStand').textContent = 'Senden geht hier nicht. Bitte herunterladen und die Datei von dort verschicken.'; } } };
   $('toLaden').onclick = () => { const l = el('a'), u = URL.createObjectURL(tonDatei); l.href = u; l.download = tonDatei.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); $('dTon').close(); };
-  const teileStueck = s => K.nurTon(s.video) ? teileTon(s) : teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? K.zeit(s.t) + ' bis ' + K.zeit(s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
+  const teileStueck = s => K.nurTon(s.video) ? teileTon(s) : teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? dauer(s.t, s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
   const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
   let gefunden = [], uebrige = []; // gefunden: was der große Play-Knopf und Zufall spielen, nur VORTRAG; uebrige Musik nur, wenn davon nichts in der Liste ist
   const VORTRAG = ['Chorlied', 'Gruppenlied', 'Kinderchor', 'Orchester'];
