@@ -86,13 +86,15 @@ async function erkenne(wav, a, b, sprache, welches, ordner) {
   } finally { for (const e of ['.wav', '.json']) fs.rmSync(stueck + e, { force: true }); }
 }
 // Nur hier lohnt sich die langsame Spracherkennung: um Pausen, um Wechsel zwischen Gesang (laut und gleichmäßig) und Rede und um Folienwechsel. Lange Reden bleiben aus, von Liedern werden nur die Ränder gehört: Titel stehen meist auf der Folie, sonst hilft hoere.
-function hoerstellen(werte, folien, dauer) {
+// gruendlich (bei GitHub): auch die letzten 2½ Minuten langer Reden, dort folgt auf die Predigt oft noch ein Gebet
+function hoerstellen(werte, folien, dauer, gruendlich) {
   const mitte = l => [...l].sort((x, y) => x - y)[l.length >> 1], r = [], dazu = (a, b) => { a = Math.max(0, a); b = Math.min(dauer, b); if (b - a >= 2) r.push([a, b]); }; let pause = null;
   const art = werte.map((_, i) => { const l = werte.slice(Math.max(0, i - 10), i + 11).filter(w => w !== null); if (!l.length) return '-'; const m = mitte(l); return m >= 60 ? '-' : m <= 29 && mitte(l.map(w => Math.abs(w - m))) <= 4 ? 'G' : 'R'; });
   for (let i = 0; i <= werte.length; i++) { const still = i < werte.length && (werte[i] === null || werte[i] >= 60); if (still) { if (pause === null) pause = i; } else if (pause !== null) { if (i - pause >= 4) { if (pause) dazu(pause * 2 - 25, pause * 2 + 4); if (i < werte.length) dazu(i * 2 - 4, i * 2 + 40); } pause = null; } }
   const laeufe = []; art.forEach((x, i) => { const l = laeufe[laeufe.length - 1]; if (l && l.x === x) l.n++; else laeufe.push({ x, a: i, n: 1 }); });
   let vor = null; for (const l of laeufe) { if (l.n < 10) continue; if (vor && vor !== l.x && l.x !== '-' && vor !== '-') dazu(l.a * 2 - 30, l.a * 2 + 35); vor = l.x; } // kurze Läufe sind Schwankungen
   folien.slice(1).forEach(q => dazu(q.von - 25, q.von + 20));
+  if (gruendlich) { let a = null, still = 0; for (let i = 0; i <= art.length; i++) { if (i < art.length && art[i] === 'R') { if (a === null) a = i; still = 0; } else if (a !== null && (++still > 8 || i === art.length)) { const e = i - still + 1; if (e - a >= 150) dazu(e * 2 - 150, e * 2); a = null; still = 0; } } }
   const z = [], innen = []; for (const l of laeufe) if (l.x === 'G' && l.n >= 20) innen.push([l.a * 2 + 8, (l.a + l.n) * 2 - 8]);
   for (const [a, b] of r.sort((x, y) => x[0] - y[0])) { const v = z[z.length - 1]; if (v && a <= v[1] + 5) v[1] = Math.max(v[1], b); else z.push([a, b]); }
   return innen.reduce((l, [a, b]) => l.flatMap(([c, d]) => d <= a || c >= b ? [[c, d]] : [[c, Math.min(d, a)], [Math.max(c, b), d]].filter(q => q[1] - q[0] >= 4)), z);
@@ -101,13 +103,13 @@ function sperre(ordner) { // nie zweimal zugleich
   const f = path.join(ordner, 'laeuft'), p = +(da(f) && fs.readFileSync(f, 'utf8')); if (p && p !== process.pid) { let lebt = true; try { process.kill(p, 0); } catch (e) { lebt = e.code === 'EPERM'; } if (lebt) throw panne('Läuft schon.'); }
   fs.writeFileSync(f, String(process.pid)); process.on('exit', () => fs.rmSync(f, { force: true }));
 }
-async function starte(video) {
+async function starte(video, nurMessen) {
   const g = lies(video); if (!g) throw panne('Im Dateinamen fehlt das Datum (TT.MM.JJJJ).'); if (!da(video)) throw panne('Nicht gefunden: ' + video);
   const o = path.join(HAUS, g.id), f = n => path.join(o, n), wav = f('ton.wav'); fs.mkdirSync(o, { recursive: true }); sperre(o); console.log(g.id + ' | ' + g.datum + ' | ' + g.titel); const uhr = Date.now(), min = () => Math.round((Date.now() - uhr) / 6000) / 10 + ' min';
   const ton = async () => { if (!da(wav)) { await lauf(finde('ffmpeg'), ['-v', 'error', '-nostdin', '-y', '-i', video, '-map', '0:a:0', '-vn', '-af', 'aresample=async=1:first_pts=0', '-ar', String(RATE), '-ac', '1', '-c:a', 'pcm_s16le', '-f', 'wav', f('ton.teil')]); fs.renameSync(f('ton.teil'), wav); } if (!da(f('pegel.json'))) sichere(f('pegel.json'), await pegel(wav)); console.log('Ton gemessen nach ' + min()); };
   const bild = async () => { if (da(f('folien.json')) && da(f('bilder'))) return; try { sichere(f('folien.json'), await bilder(video, o)); } catch (e) { sichere(f('folien.json'), { folien: [], fehler: e.message }); console.log('Keine Bilder: ' + e.message); } console.log('Folien erfasst nach ' + min()); };
-  await Promise.all([ton(), bild()]); const werte = json(f('pegel.json')), t = json(f('text.json'), { fertig: [], teile: [] }), alle = hoerstellen(werte, json(f('folien.json')).folien, werte.length * 2), offen = alle.filter(x => !t.fertig.some(y => y[0] <= x[0] && y[1] >= x[1]));
-  t.stellen = alle; sichere(f('text.json'), t); console.log('Text an ' + alle.length + ' Stellen, zusammen ' + K.zeit(alle.reduce((n, x) => n + x[1] - x[0], 0)) + ' von ' + K.zeit(werte.length * 2) + (offen.length < alle.length ? ', noch offen: ' + offen.length : ''));
+  await Promise.all([ton(), bild()]); const werte = json(f('pegel.json')), t = json(f('text.json'), { fertig: [], teile: [] }), alle = hoerstellen(werte, json(f('folien.json')).folien, werte.length * 2, nurMessen), offen = alle.filter(x => !t.fertig.some(y => y[0] <= x[0] && y[1] >= x[1]));
+  t.stellen = alle; sichere(f('text.json'), t); console.log('Text an ' + alle.length + ' Stellen, zusammen ' + K.zeit(alle.reduce((n, x) => n + x[1] - x[0], 0)) + ' von ' + K.zeit(werte.length * 2) + (offen.length < alle.length ? ', noch offen: ' + offen.length : '')); if (nurMessen) return;
   for (const [a, b] of offen) { t.teile.push(...await erkenne(wav, a, b, 'de', 'text', o)); t.teile.sort((x, y) => x[0] - y[0]); t.fertig.push([a, b]); sichere(f('text.json'), t); console.log('Text ' + K.zeit(a) + '–' + K.zeit(b) + ' nach ' + min()); }
   console.log('FERTIG nach ' + min());
 }
@@ -170,4 +172,4 @@ async function los([a, was, ...r]) {
   throw panne('Unbekannter Aufruf.');
 }
 if (require.main === module) los(process.argv.slice(2)).then(t => { if (t) console.log(t); }).catch(e => { console.log('FEHLER: ' + (e.eigen ? e.message : e.stack)); process.exitCode = 1; });
-module.exports = { folien, dicht, bilder, hoerstellen, messwerk, naechster };
+module.exports = { folien, dicht, bilder, hoerstellen, messwerk, naechster, starte, erkenne, ordner: id => path.join(HAUS, id) };
