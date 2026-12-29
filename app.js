@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.6'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.7'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -251,9 +251,16 @@
   let tonDatei = null, tonAuftrag = null; const kannTeilen = f => { try { return !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } };
   // WhatsApp zeigt bei Audiodateien weder Dateiname noch Titel. Deshalb geht ein kurzer Text mit. Manche Apps lassen ihn bei Audiodateien weg, darum liegt er zusätzlich in der Zwischenablage.
   let tonText = '', tonLink = ''; const kopiere = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
+  const appLink = (text, video, kid) => text + '\n\nIn der App öffnen (nur mit Zugang):\n' + heim() + '#g=' + video + (kid ? '.' + kid : '');
+  // Bei YouTube zwei Links zur Wahl: zum Video oder zur App. Den Link zur App gibt es nur, wenn der Eintrag freigegeben ist, sonst finden ihn die anderen nicht
+  let ytText = ''; const zeigeYt = an => { $('toYt').hidden = $('toYtInfo').hidden = !an; $('toStand').hidden = an; };
+  function teileYt(titel, info, text, link, app) {
+    zeigeYt(true); for (const b of ['toSenden', 'toText', 'toLaden', 'toNochmal']) $(b).hidden = true; $('toLink').hidden = $('toLinkInfo').hidden = !app;
+    $('toTitel').textContent = titel; $('toInfo').textContent = info; ytText = [text, link].join('\n'); tonLink = app; if (!$('dTon').open) $('dTon').showModal();
+  }
   function teileTon(s) {
     const v = daten.videos.find(x => x.id === s.video), k = v && v.kapitel.find(x => x.id === s.kid); if (!k || !K.darfTeilen(v.id, k)) return melde('Dieser Eintrag lässt sich erst teilen, wenn er freigegeben ist.');
-    const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', '), x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join('\n'); tonLink = tonText + '\n\nIn der App öffnen (nur mit Zugang):\n' + heim() + '#g=' + v.id + '.' + k.id; $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
+    const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', '), x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join('\n'); tonLink = appLink(tonText, v.id, k.id); zeigeYt(false); $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
   }
   async function bereiteDatei(v, x) {
     if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toLink').hidden = $('toLinkInfo').hidden = !knoepfe.length; /* erst zeigen, wenn auch die Audiodatei fertig ist */ $('toText').hidden = !knoepfe.includes('toSenden'); $('toText').textContent = 'WhatsApp zeigt Titel und Datum nicht an. Sie werden beim Senden kopiert: Füge sie danach im Chat ein.'; }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
@@ -267,10 +274,14 @@
   }
   $('dTon').addEventListener('close', () => { if (tonAuftrag) tonAuftrag.abort(); tonAuftrag = tonDatei = null; });
   $('toSenden').onclick = async () => { const kopiert = kopiere(tonText); /* nicht abwarten: Das Teilen-Fenster geht nur direkt nach dem Tippen auf */ try { await navigator.share({ files: [tonDatei], text: tonText }); $('dTon').close(); if (await kopiert) melde('Fehlen Titel und Datum im Chat? Sie sind kopiert, du kannst sie dort einfügen.'); } catch (e) { if (e.name !== 'AbortError') { $('toSenden').hidden = $('toText').hidden = true; $('toStand').textContent = 'Senden geht hier nicht. Bitte herunterladen und die Datei von dort verschicken.'; } } };
+  $('toYt').onclick = () => { $('dTon').close(); teile(ytText); };
   $('toLink').onclick = () => { $('dTon').close(); teile(tonLink); };
   $('toLaden').onclick = () => { const l = el('a'), u = URL.createObjectURL(tonDatei); l.href = u; l.download = tonDatei.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); $('dTon').close(); };
-  const teileStueck = s => K.nurTon(s.video) ? teileTon(s) : teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? dauer(s.t, s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
-  const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
+  const teileStueck = s => {
+    if (K.nurTon(s.video)) return teileTon(s); const lang = s.ende > s.t ? dauer(s.t, s.ende) : 'ab ' + K.zeit(s.t), text = [s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), lang].filter(Boolean).join('\n'), v = daten.videos.find(x => x.id === s.video);
+    const ganz = s.kid === 'ganz', da = ganz ? sichtbare().some(x => x.id === s.video) : v && v.kapitel.some(x => x.id === s.kid); teileYt(s.titel, [s.info, lang].filter(Boolean).join(', '), text, kurzlink(s.video, s.t), da ? appLink(text, s.video, ganz ? '' : s.kid) : '');
+  };
+  const teileVideo = v => { const titel = v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, text = titel + '\nKlosterkirche Hennef'; teileYt(titel, 'Klosterkirche Hennef', text, kurzlink(v.id, 0), appLink(text, v.id)); };
   let gefunden = [], uebrige = []; // gefunden: was der große Play-Knopf und Zufall spielen, nur VORTRAG; uebrige Musik nur, wenn davon nichts in der Liste ist
   const VORTRAG = ['Chorlied', 'Gruppenlied', 'Kinderchor', 'Orchester'];
   function symbol(pfad, klasse) { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (klasse) s.setAttribute('class', klasse); p.setAttribute('d', pfad); s.append(p); return s; }
