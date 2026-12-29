@@ -22,6 +22,7 @@ function bibelstelle(texte) {
 // { bibel, titel } je Bild: Bibeltext hat viele Versnummern; einzelne Sprüche an der Wand nicht
 function bibelfolie(g, d) {
   const texte = ['deu6', 'deu3'].map(n => (g && g[n]) || ''), titel = bibelstelle(texte), v = Math.max(...texte.map(t => new Set(verse(t)).size)), lang = Math.max(...texte.map(t => (t.match(/\p{L}{3,}/gu) || []).length)); if (d && K.MUSIK.includes(d.kat)) return null;
+  const psalm = titel ? null : texte.map(t => /(?:^|\n)[^\p{L}\d\n]*Psalm (\d{1,3})[^\p{L}\d\n]*\n/u.exec(t)).find(Boolean); if (psalm && v >= 3) return { titel: 'Psalm ' + psalm[1] }; // ganzer Psalm, ohne Verse genannt
   if (titel && !titel.includes('-') && !v && !(d && d.kat === 'Predigt')) return null; // ein einzelner Spruch ohne Versnummern im Text steht auf der neutralen Folie dazwischen
   return d && d.kat === 'Predigt' || titel || v >= 3 && lang >= 40 ? { titel: titel || (d && d.titel) || '' } : null;
 }
@@ -47,6 +48,8 @@ function ablauf(lieder, ton, folien, dauer) {
   const w = S.deutlich(ton), B = folien.filter(f => f.bibel), luecken = [], m = [...lieder].sort((x, y) => x.von - y.von); let a = 0; for (const k of [...m, { von: dauer, bis: dauer }]) { if (k.von - a > KURZ) luecken.push({ a, e: k.von, stuecke: hoerbar(ton.b, w.grenze, a, k.von) }); a = Math.max(a, k.bis); }
   const mitFolie = B.length > 0; for (const g of luecken) {
     g.predigt = []; for (const f of B) { if (f.von >= g.e - 60 || f.bis <= g.a + 20 || Math.min(f.bis, g.e) - Math.max(f.von, g.a) < 45) continue; const v = g.predigt[g.predigt.length - 1]; if (v && f.von - v.bis < 60) { v.bis = f.bis; v.titel = v.titel || f.bibel.titel; } else g.predigt.push({ von: f.von, bis: f.bis, titel: f.bibel.titel }); }
+    // Kurze Bibelfolie vor der ersten Predigt, mit einem Psalm oder ohne lesbare Stelle: Eröffnung mit Psalm, Gebet und Glaubensbekenntnis
+    const p1 = g.predigt[0]; if (g.predigt.length === 1 && g.e - g.a <= 480 && p1.bis - p1.von <= 360 && /^(?:Psalm|$)/.test(p1.titel) && !luecken.some(x => x.e < g.a + 1 && x !== g && x.predigt && x.predigt.length) && B.some(f => f.von > g.e - 60)) { g.predigt = []; g.psalm = p1; }
     // Kein Bibeltext, aber eine lange Rede mit Folienwechsel nach dem Gebet: Dort beginnt die Predigt
     if (mitFolie && !g.predigt.length && g.e - g.a > PREDIGT) { const f = folien.find(f => f.von >= g.a + 40 && f.von <= g.a + 300 && Math.min(f.bis, g.e) - f.von >= 240); if (f) g.predigt.push({ von: f.von, bis: f.bis, titel: '' }); }
     // Folie da: Die Predigt beginnt nach der längsten Pause um den Wechsel
@@ -72,7 +75,7 @@ function ablauf(lieder, ton, folien, dauer) {
     if (!t.predigt && S.unterKinder(folien, t.von, t.bis)) return r.push({ von: t.von, bis: t.bis, kat: GEDICHT, art: 'Gedichte', titel: 'Kindergedichte', unsicher: true }); // die Folie sagt genug, kein Hören
     if (!t.predigt && !t.lang && i < schluss && i > 0 && !g.teile.slice(j + 1).some(x => x.predigt) && S.wechselnd({ b: ton.b, grenze: w.grenze }, t.von, t.bis)) return neu(GEDICHT, 'Gedichte', 'Gedichte', true);
     if (!t.predigt && (nachPredigt || i > 0 && zuletzt === i - 1) && i <= letzte && n >= 240) { neu(BEITRAG, BEITRAG, '', true); r[r.length - 1].feier = true; return; } // so lange nach der Predigt: oft Taufe
-    if (!t.predigt && !t.lang && i <= erste && n >= 100 && n <= 420 && !r.some(x => x.kat === 'Predigt') && (i < erste || g.teile.slice(j + 1).some(x => x.predigt || x.lang))) { neu(n > 150 || i === erste ? GEBET : ANFANG, n > 150 || i === erste ? 'Gebet' : 'Begrüßung', '', true); r[r.length - 1].eroeffnung = true; return; }
+    if (!t.predigt && !t.lang && i <= erste && n >= 100 && n <= 420 && !r.some(x => x.kat === 'Predigt') && (i < erste || g.teile.slice(j + 1).some(x => x.predigt || x.lang))) { neu(n > 150 || i === erste ? GEBET : ANFANG, n > 150 || i === erste ? 'Gebet' : 'Begrüßung', '', true); r[r.length - 1].eroeffnung = true; if (g.psalm && g.psalm.titel && g.psalm.von < t.bis && g.psalm.bis > t.von) r[r.length - 1].psalm = g.psalm.titel; return; }
     if (t.beichte) { neu(FEIER, 'Beichte', 'Beichte und Absolution', true); return; }
     if (t.bericht) { neu(BEITRAG, 'Bericht', '', true); return; } if (i > danach) { neu(n >= 45 ? GEBET : BEITRAG, n >= 45 ? 'Gebet' : BEITRAG, '', true); return; }
     if (t.predigt) { neu('Predigt', 'Predigt', t.titel || '', !t.titel); if (!t.titel && i > erste && t.von <= g.a + 15 && n > PREDIGT) r[r.length - 1].gebetDavor = true; nachPredigt = true; zuletzt = i; }
@@ -146,14 +149,14 @@ function deuteGehoertes(k, text) {
 // hoere(von, bis) liefert [[von, bis, text], …]. Fortsetzungen derselben Predigt werden benannt
 async function nachhoeren(l, hoere, ton = null, datum = '') {
   const r = [], sagt = x => x.map(y => y[2]).join(' '); for (const k of l) {
-    if (!k.kritisch) { r.push(k); continue; } const { nurWenn, eroeffnung: auf, gebetDavor, gebetFraglich, feier, abendmahl, ...x } = k;
+    if (!k.kritisch) { r.push(k); continue; } const { nurWenn, eroeffnung: auf, gebetDavor, gebetFraglich, feier, abendmahl, psalm, ...x } = k;
     if (abendmahl && ton) { // Gebet, dann die Einsetzungsworte (60 bis 103 s)
       const g = await hoere(Math.max(0, Math.floor(k.von) - 2), Math.min(Math.ceil(k.bis), Math.floor(k.von) + 260)), e = g.find(z => EINSETZUNG.test(z[2]) || /einsetzungsworte/i.test(z[2])), worte = { kat: FEIER, art: 'Abendmahl', titel: 'Abendmahl: Einsetzungsworte' };
       if (e && e[0] - k.von > 25) { const q = schnitt(ton, e[0], 8, 3); r.push({ ...x, bis: q[0], kat: GEBET, art: 'Gebet', titel: '', unsicher: false }, { ...x, ...worte, von: q[1], unsicher: false }); continue; } if (e) { r.push({ ...x, ...worte, unsicher: false }); continue; }
       if (!g.length && k.bis - k.von >= 105 && k.bis - k.von <= 240) { const q = schnitt(ton, k.bis - 72, 15, 12); r.push({ ...x, bis: q[0], kat: GEBET, art: 'Gebet', titel: '' }, { ...x, ...worte, von: q[1] }); continue; } r.push(deuteGehoertes(x, sagt(g))); continue;
     }
     if (feier) { const a = Math.floor(k.von) - 2, g = await hoere(Math.max(0, a), Math.min(Math.ceil(k.bis), a + 85)); r.push(deuteGehoertes(x, sagt(g))); continue; }
-    if (auf && ton) { const g = await hoere(Math.max(0, Math.floor(k.von) - 2), Math.ceil(k.bis)), t = eroeffnung(x, g, ton, datum); if (t && t.length) { r.push(...t); continue; } r.push(deuteGehoertes(x, sagt(g))); continue; }
+    if (auf && ton) { const g = await hoere(Math.max(0, Math.floor(k.von) - 2), Math.ceil(k.bis)), t = eroeffnung(x, g, ton, datum); if (t && t.length) { r.push(...t.map(y => psalm && y.kat === 'Psalm/Lesung' && (!/\d/.test(y.titel) || y.unsicher) ? { ...y, titel: psalm } : y)); continue; } r.push(deuteGehoertes(x, sagt(g))); continue; }
     if (k.kat === 'Predigt' && ton) { // ohne Bibelfolie: zuerst 85 Sekunden, nur ohne Bibelstelle noch einmal so viel. Vor der zweiten und dritten Predigt wird fast immer gebetet
       const a = Math.max(0, Math.floor(k.von) - 2), m = Math.min(Math.ceil(k.bis), a + 85), e = Math.min(Math.ceil(k.bis), a + 170), g = await hoere(a, m); let y = deuteGehoertes(x, sagt(g)); if (!y.titel && e - m > 20) { g.push(...await hoere(m, e)); y = deuteGehoertes(x, sagt(g)); }
       const amen = ANREDE.test(sagt(g).slice(0, 260)) ? g.find(z => z[1] > k.von + 20 && /(?<!\p{L})amen/iu.test(z[2])) : null, q = amen ? schnitt(ton, amen[1], 2, 8) : !g.length && gebetDavor ? pause(ton.b, S.deutlich(ton).grenze, k.von + UEBLICH.vorPredigt, 40, 40) : null;

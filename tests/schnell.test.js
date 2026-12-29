@@ -112,3 +112,6 @@ test('Donnerstag: ein Lied ohne Folie singt die Gemeinde, außer eine Folie zeig
   a.equal(S.nurGemeinde('2025-01-09', F, je), true); a.equal(S.nurGemeinde('2025-01-12', F, je), false); a.equal(S.nurGemeinde('2025-01-09', F, chor), false); a.equal(S.nurGemeinde('', F, je), false); a.equal(S.nurGemeinde(undefined, F, je), false);
   const art = gemeinde => S.kapitel(l, { ...F, gemeinde }, je)[1]; a.deepEqual([art(true).kat, art(true).unsicher], [K.GESANG, true]); a.equal(art(false).kat, 'Weitere Lieder');
 });
+test('Erstes Lied kurz nach Beginn der Übertragung, ohne Folie: gemeinsamer Gesang', () => {
+  const k = von => S.kapitel([{ von, bis: von + 180 }, { von: 700, bis: 900 }], { folien: [] }, new Map(), [], new Map()).map(x => x.kat); a.deepEqual(k(56), [K.GESANG, 'Weitere Lieder']); a.equal(k(300)[0], 'Weitere Lieder');
+});
