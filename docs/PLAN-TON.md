@@ -81,7 +81,7 @@ Die Kapitelzeiten gelten für das YouTube-Video, die Aufnahme kann etwas früher
 
 ## Player
 
-- An der Stelle des YouTube-Bildes steht bei Ton das Kirchenlogo, in der App quadratisch.
+- An der Stelle des YouTube-Bildes steht bei Ton ein Motiv je Art (`motive/`, aus den Folien der Gottesdienste) mit dem Kirchenlogo in der Mitte, quadratisch. Ohne Motiv, etwa bei Berichten, das weiße Bild mit Logo.
 - Der Ton läuft bei gesperrtem Bildschirm weiter, mit Titel, Datum, Anlass und Tasten auf dem Sperrbildschirm.
 - Alle anderen Knöpfe, Balken, Geschwindigkeit und Kleinziehen bleiben. Teilen wird erweitert, siehe unten.
 

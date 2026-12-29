@@ -26,7 +26,7 @@ const Spieler = (() => {
   // Sperrbildschirm, Kopfhörer und Auto: Titel, Tasten und Stelle im Eintrag
   function sperrbild() {
     const m = navigator.mediaSession; if (!m) return; const an = rahmen && rahmen === ton, s = liste[nr], tu = (was, f) => { try { m.setActionHandler(was, an && f ? f : null); } catch (e) { /* kennt der Browser nicht */ } };
-    gemerkt = null; m.metadata = an && window.MediaMetadata ? new MediaMetadata({ title: s.titel, artist: [s.art, s.info].filter(Boolean).join(', '), album: 'Klosterkirche Hennef', artwork: [192, 512].map(g => ({ src: new URL('kirche-' + g + '.png', location.href).href, sizes: g + 'x' + g, type: 'image/png' })) }) : null;
+    gemerkt = null; m.metadata = an && window.MediaMetadata ? new MediaMetadata({ title: s.titel, artist: [s.art, s.info].filter(Boolean).join(', '), album: 'Klosterkirche Hennef', artwork: motiv(s) === WEISS ? [192, 512].map(g => ({ src: new URL('kirche-' + g + '.png', location.href).href, sizes: g + 'x' + g, type: 'image/png' })) : [{ src: new URL(motiv(s), location.href).href, sizes: '512x512', type: 'image/jpeg' }] }) : null;
     tu('play', () => { if (!laeuft) umschalten(); }); tu('pause', () => { if (laeuft) umschalten(); }); tu('seekto', e => geheZu(s.t + e.seekTime));
     const mehrere = liste.length > 1; tu('previoustrack', mehrere && (() => gehe(nr - 1))); tu('nexttrack', mehrere && (() => gehe(nr + 1))); tu('seekbackward', !mehrere && (() => springe(-10))); tu('seekforward', !mehrere && (() => springe(10))); if (an) stelle();
   }
@@ -54,7 +54,7 @@ const Spieler = (() => {
   function zeige() {
     if (!breit) { breit = new ResizeObserver(() => laufe()); breit.observe($('sTitel')); breit.observe($('spieler')); } document.dispatchEvent(new Event('spieler')); // Knöpfe in der Liste nachziehen
     const s = liste[nr]; if ($('sTitel').textContent !== s.titel || !$('sTitel').firstElementChild) { const lauf = document.createElement('span'); lauf.textContent = s.titel; $('sTitel').replaceChildren(lauf); } laufe(); const wann = document.createElement('span'); wann.textContent = s.info ? s.info.replace(/(\. )(?=[A-Z])/, '.\u00a0') : ''; $('sInfo').replaceChildren((s.art ? s.art + ', ' : '') + (nr + 1) + ' von ' + liste.length + (s.info ? '\n' : ''), wann); // zwei Zeilen: Gruppenlied, 19 von 272 / 06.12.2026, 2. Advent
-    $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1;
+    $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1; zeigeMotiv();
   }
   // halt: gemerkte Stelle nach dem Neuladen, solange YouTube noch nicht läuft; beginn: Stelle, ab der geladen wurde
   let halt = null, beginn = 0, seit = 0, geholt = 0;
@@ -77,7 +77,11 @@ const Spieler = (() => {
     } else befehl('loadVideoById', { videoId: s.video, ...(!s.jetzt && { startSeconds: beginn }) }) // jetzt: live ohne Startzeit, dann öffnet YouTube am aktuellen Punkt;
     $('spieler').hidden = false; zeige();
   }
-  const logo = () => { const b = document.createElement('img'); b.alt = ''; b.src = 'kirche-512.png'; return b; };
+  // Bild bei Ton: je Art ein Motiv aus den Folien der Gottesdienste, das Logo darin immer an derselben Stelle wie in kirche-512.png. Ohne Motiv oder wenn es sich nicht laden lässt: das weiße Bild
+  const WEISS = 'kirche-512.png', MOTIVE = { 'Chorlied': 'chorlied', 'Gruppenlied': 'gruppenlied', 'Gemeinsamer Gesang': 'gesang', 'Kinderchor': 'kinderchor', 'Orchester': 'orchester', 'Weitere Lieder': 'lieder', 'Predigt': 'predigt', 'Psalm/Lesung': 'lesung', 'Gedichte/Anspiele': 'gedicht', 'Abendmahl/Taufe/Segnung': 'abendmahl', 'Begrüßung/Einleitung': 'kirche', 'Gebet/Abschluss': 'kirche' }, kaputt = new Set();
+  const motiv = s => { const m = Object.hasOwn(MOTIVE, s.kat || '') && 'motive/' + MOTIVE[s.kat] + '.jpg'; return m && !kaputt.has(m) ? m : WEISS; };
+  const logo = () => { const b = document.createElement('img'); b.alt = ''; b.src = motiv(liste[nr]); b.onerror = () => { const m = b.getAttribute('src'); if (m === WEISS) return; kaputt.add(m); zeigeMotiv(); if (rahmen === ton) sperrbild(); }; return b; };
+  function zeigeMotiv() { const b = $('sBild').querySelector('img'), s = liste[nr]; if (b && K.nurTon(s.video) && b.getAttribute('src') !== motiv(s)) b.src = motiv(s); }
   // Zugang zum Ton war beim Tippen noch nicht da
   async function ladeTonNach(n, ab, nochmal) { if (!nochmal && await quelle.neu()) { if (rahmen === ton && nr === n) starte(n, ab, true); } else if (rahmen === ton && nr === n) tonPanne(ab); }
   function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { fertig = true; dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = liste[nr].ganz ? 'Gottesdienst zu Ende' : 'Playlist zu Ende'; } }
