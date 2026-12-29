@@ -21,6 +21,10 @@ test('Tabelle: nur die Kapitel kommen von Claude', () => {
   a.deepEqual(A.stelle('1:30:40-1:31:20:ru'), [5440, 5480, 'ru']); a.deepEqual(A.stelle('12:30-13:10'), [750, 790, 'de']); for (const x of ['12:30', '2:00-1:00', '1:00-9:00', 'x-y']) a.throws(() => A.stelle(x));
   a.deepEqual(O.angaben('to220230305', ''), { id: 'to220230305', datum: '2023-03-05', name: 'Klosterkirche Hennef 05.03.2023 Gottesdienst (2)', bytes: 0 }); a.equal(O.angaben('ton20230305', '{"name":"X","bytes":5}').bytes, 5);
 });
+test('Selbstkontrolle: Vorspiel und Ton ohne Eintrag', () => {
+  const w = [...Array(10).fill(75), 56, 42, 38, 38, 36, 38, 39, ...Array(60).fill(25), ...Array(20).fill(72), ...Array(20).fill(40), ...Array(10).fill(75), ...Array(30).fill(35)], k = (von, bis, kat = 'Gemeinsamer Gesang') => ({ von, bis, kat }); // Lied ab 0:22, Rede ab 3:14, Predigt ab 4:14
+  a.match(A.hinweise([k('0:34', '2:34')], w).join(), /^0:34: Schon ab 0:22 ist Ton da/); a.deepEqual(A.hinweise([k('0:22', '2:34')], w), []); a.deepEqual(A.hinweise([k('0:20', '2:34'), k('4:14', '5:14', 'Predigt')], w), ['3:14–3:54: 40 Sekunden Ton ohne Eintrag. Fehlt etwas?']); a.deepEqual(A.hinweise([k('0:34', '2:34', 'Predigt')], w), []);
+});
 test('Verbrauch: jede Antwort zählt einmal', () => {
   const w = fs.mkdtempSync(path.join(os.tmpdir(), 'kkh-vb-')), z = (id, a, b, c, d) => JSON.stringify({ type: 'assistant', message: { id, usage: { input_tokens: a, cache_creation_input_tokens: b, cache_read_input_tokens: c, output_tokens: d } } }); try {
     a.equal(A.verbrauch(w), null); fs.mkdirSync(path.join(w, 'x')); fs.writeFileSync(path.join(w, 'x/a.jsonl'), [z('m1', 1, 10, 100, 2), z('m1', 1, 10, 100, 5), '{"type":"user","message":{"content":"\\"usage\\""}}', 'kaputt "usage"', z('m2', 2, 20, 200, 7)].join('\n')); a.deepEqual(A.verbrauch(w), { neu: 33, speicher: 300, aus: 12, antworten: 2 }); a.equal(A.verbrauch(path.join(w, 'fehlt')), null);

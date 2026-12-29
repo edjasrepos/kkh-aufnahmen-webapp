@@ -32,5 +32,5 @@ Die Kennung steht in `auftrag.json` (`kennung`). Im Folgenden, vom Ordner des Pa
 
 ## 2. Abgeben
 1. Lücken über 60 Sekunden ohne Eintrag mit `O bei` prüfen. Jedes Lied, Gebet, Gedicht und jede Lesung drin? Hat jede Zeile ein `bis`?
-2. `tabelle.json` füllen, `A pruefen`, Fehler berichtigen, dann `A tabelle`. Erst „ABGEGEBEN“ heißt geschafft. Danach nichts mehr ändern: GitHub trägt sofort ein.
+2. `tabelle.json` füllen, `A pruefen`. Es nennt Fehler und Hinweise aus dem Pegel (vergessenes Vorspiel, Ton ohne Eintrag). Jeden Hinweis mit `O bei` nachprüfen: Stimmt er, die Tabelle berichtigen; ist es nur die Ansage, so lassen. Dann `A tabelle`. Erst „ABGEGEBEN“ heißt geschafft. Danach nichts mehr ändern: GitHub trägt sofort ein.
 3. Kurz auf Deutsch melden: Zahl der Einträge, unsichere und leere Titel mit Zeit. Dann aufhören.
