@@ -74,5 +74,8 @@ Die Auswertung läuft im **öffentlichen** Daten-Repo (Entscheidung vom 29.12.20
 
 Spracherkennung bei GitHub mit dem guten Modell (large-v3-turbo, 4 Kerne): 1,7 Minuten je Minute Ton, dazu gut 1 Minute Vorbereitung. 21,5 Minuten Übergänge brauchen also rund 40 Minuten. Die schnelle Suche spart nur 4 % und lohnt nicht. Der Laptop schaffte mit diesem Modell eine Minute Ton nicht in 7 Minuten und nutzt deshalb das kleine.
 
+**Derselbe Gottesdienst auf Laptop (kleines Modell) und GitHub (gutes Modell, „Sprache erkennen“ im Daten-Repo):** 28,5 Minuten Ton, auf drei Rechner verteilt, in 11 Minuten fertig. Alle angesagten Nummern sind bei beiden gleich und richtig. Rede und Liedanfänge versteht das gute Modell deutlich besser. Beide erfinden Sätze bei Musik und Stille. Das gute Modell hat einmal 30 Sekunden leises Gebet ausgelassen: Wo der Pegel Rede zeigt und Text fehlt, noch einmal hören.
+Auftrag und Ergebnis gehen verschlossen hin und her (`pruefer/umschlag.js`), im Protokoll stehen nur Zahlen.
+
 ## Offen
 1. Ob KKH Live später entfallen soll.
