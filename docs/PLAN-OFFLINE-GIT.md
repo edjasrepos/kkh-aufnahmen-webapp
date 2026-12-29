@@ -46,6 +46,22 @@ Die Auswertung startet immer sofort, wenn das Video da ist. Die Zahl der Kapitel
 | 5 | Kirchenrechner einrichten | offen |
 | 6 | KKH Offline als Ersatz für KKH Live, „+“ und Nachricht an die Creator | offen |
 
+## Später löschen
+Erst, wenn die Bedingung erfüllt ist, und jeweils vorher hineinsehen und Edja fragen.
+
+| Was | Wo | Ab wann |
+|---|---|---|
+| Chat „KKH Offline“ (archivieren) | Claude auf dem Laptop | der erste Block mit 3 Gottesdiensten ist durch |
+| Skill `kkh-offline` | Claude-Konto | wie oben. `CLOUD.md` im selben Ordner des Repos bleibt |
+| Ordner `C:\dev\ai\KKH-Offline` (Spracherkennung, Messwerte) | Laptop | Altbestand fertig |
+| Tondateien in `ton` von `ordner.ps1` | Laptop | Altbestand fertig (nach 14 Tagen auch von selbst) |
+| Video des 16.03.2023 im Eingang | Cloudflare | macht der Probelauf selbst nach dem Eintragen |
+| Abläufe „Sprache erkennen“ und `ton-probe.yml` | Daten-Repo | Altbestand fertig |
+| Pausierte Aufgabe „KKH: anderen Chat prüfen“ | Claude, geplante Aufgaben | jederzeit, wenn Edja zustimmt |
+| `gottesdienst.js` (nur der Teil zum Hochladen), `offline.js einrichten` und `naechster` | Web-App-Repo | Altbestand fertig |
+
+**Nie löschen:** die Videos auf der externen Festplatte, der Ordner `KKH-Live` mit den Programmen, der Chat für KKH Live, `kkh-aufnahmen` bei Cloudflare.
+
 ## So ist der automatische Weg gebaut
 - Ablauf „Gottesdienst auswerten“ im Daten-Repo. `pruefer/kapitel.js` (nachsehen, fragen, warten, eintragen) rund um `pruefer/offline.js` (messen, hören, sammeln).
 - **Eingang:** `video/ID.webm`, zuletzt `video/ID.fertig` mit Titel und Größe. Zwischenstände in `arbeit/ID/`. Sie gelten nur, wenn sie jünger sind als die Fertig-Datei: Neu hochladen heißt von vorn.
