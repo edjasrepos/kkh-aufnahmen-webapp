@@ -3,6 +3,7 @@
 // Zweig „Zwei Durchläufe“: hochladen und Durchlauf 1 anstoßen, dann ist der Laptop fertig. Das Zeichen .zwei und der eigene Anstoß halten den bisherigen Ablauf heraus.
 // Von neu nach alt, nur vor dem 05.01.2023 und nur, was in der App noch keine Kapitel hat. Die Videos werden nur gelesen, nie geändert, verschoben oder gelöscht.
 // node block.js "ORDNER" 1 vergleich   lädt Gottesdienste hoch, die mit Kapiteln von YouTube schon in der App sind: GitHub wertet sie aus und vergleicht nur, eingetragen wird nichts
+// node block.js "ORDNER" 4 vergleich TT.MM.JJJJ TT.MM.JJJJ …   genau diese Tage in dieser Reihenfolge; fehlt einer, wird nichts hochgeladen
 // Nach einer Unterbrechung einfach noch einmal starten. Bei einem Fehler bleibt der Block stehen.
 'use strict';
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawnSync, execFileSync } = require('node:child_process'), { lies } = require('./gottesdienst.js'), K = require('../kern.js');
@@ -42,13 +43,19 @@ async function einer(x, ordner) {
   }
   await stosseAn(); sage(x.app ? 'GitHub wertet aus und vergleicht mit der App. Eingetragen wird nichts. Das Ergebnis kommt im Claude-Chat.' : 'Durchlauf 1 ist angestoßen. Die Lieder stehen in einigen Minuten in der App. Durchlauf 2 beginnt nach der Freigabe im Claude-Chat.');
 }
-async function los([ordner, zahl = '1', was]) {
+// Genau die gewünschten Tage. fertig: schon verglichen, nach einer Unterbrechung geht es mit dem Rest weiter
+function tage(namen, videos, schon, wunsch) {
+  const l = paare(namen, videos, new Set(), Infinity), d = wunsch.map(t => { const m = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(t); return m ? m[3] + '-' + m[2] + '-' + m[1] : t; }), da = d.map(t => l.find(x => x.g.datum === t));
+  return { fehlt: wunsch.filter((t, i) => !da[i]), fertig: wunsch.filter((t, i) => da[i] && schon.has(da[i].g.id)), naechste: da.filter(x => x && !schon.has(x.g.id)) };
+}
+async function los([ordner, zahl = '1', was, ...wunsch]) {
   if (!ordner || !/^[1-9]\d?$/.test(zahl)) throw panne('Aufruf: node block.js "Ordner mit den Videos" [Anzahl]'); if (!fs.existsSync(ordner)) throw panne('Der Ordner fehlt. Ist die externe Festplatte angeschlossen? ' + ordner);
   sage('Die App wird gefragt …'); const { videos } = await require('./gesamt.js').hole();
-  if (was === 'vergleich') { const MERK = path.join(DATEN, '.git/kkh-vergleich'), schon = new Set(fs.existsSync(MERK) ? fs.readFileSync(MERK, 'utf8').split('\n') : []), p = paare(fs.readdirSync(ordner).filter(n => fs.statSync(path.join(ordner, n)).size < 2.9e9), videos, schon, +zahl); if (!p.length) throw panne('Kein passender Gottesdienst gefunden.'); for (const x of p) { await einer(x, ordner); fs.appendFileSync(MERK, x.g.id + '\n'); } return sage('FERTIG. Der Laptop wird nicht mehr gebraucht.'); }
+  if (was === 'vergleich') { const MERK = path.join(DATEN, '.git/kkh-vergleich'), schon = new Set(fs.existsSync(MERK) ? fs.readFileSync(MERK, 'utf8').split('\n') : []), namen = fs.readdirSync(ordner).filter(n => fs.statSync(path.join(ordner, n)).size < 2.9e9), t = wunsch.length ? tage(namen, videos, schon, wunsch) : null; if (t && t.fehlt.length) throw panne('Nicht geeignet oder nicht da: ' + t.fehlt.join(', ') + '. Es wurde nichts hochgeladen.'); if (t && t.fertig.length) sage('Schon verglichen: ' + t.fertig.join(', '));
+    const p = t ? t.naechste : paare(namen, videos, schon, +zahl); if (!p.length) throw panne('Kein passender Gottesdienst gefunden.'); for (const x of p) { await einer(x, ordner); fs.appendFileSync(MERK, x.g.id + '\n'); } return sage('FERTIG. Der Laptop wird nicht mehr gebraucht.'); }
   const w = auswahl(fs.readdirSync(ordner), new Set(videos.filter(v => v.kapitel.length).map(v => v.id)), +zahl);
   if (w.doppelt.length) sage('Übersprungen, weil es zwei Videos vom selben Tag gibt: ' + w.doppelt.join(', ')); sage('Noch offen: ' + w.offen + ' von ' + w.alle + '. In diesem Block: ' + w.naechste.length); for (const x of w.naechste) await einer(x, ordner);
   sage('BLOCK FERTIG. Noch offen: ' + (w.offen - w.naechste.length));
 }
-module.exports = { auswahl, paare, stosseAn };
+module.exports = { auswahl, paare, tage, stosseAn };
 if (require.main === module) los(process.argv.slice(2)).catch(e => { sage('ANGEHALTEN: ' + (e.eigen ? e.message : String(e.stderr || e.message).trim().split('\n').pop())); process.exitCode = 1; });

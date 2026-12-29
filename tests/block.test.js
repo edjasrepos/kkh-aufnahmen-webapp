@@ -9,6 +9,7 @@ test('Auswahl: neu nach alt, ohne Fertige, Doppelte und Neuere', () => {
 test('Vergleich: Datei und YouTube-Gottesdienst vom selben Tag, eindeutig, mit Predigt, die meisten Lieder zuerst', () => {
   const v = (id, datum, n, x = {}) => ({ id, datum, kapitel: [{ kat: 'Predigt', titel: 'P' }, ...Array(8).fill({ kat: 'Gemeinsamer Gesang', titel: 'G' }), ...Array(n).fill({ kat: 'Chorlied', titel: 'C' })], ...x }), f = d => N + d + ' Gottesdienst.webm';
   const l = [v('aaaaaaaaaaa', '2024-01-07', 2), v('bbbbbbbbbbb', '2024-01-14', 5), v('ccccccccccc', '2024-01-21', 9, { kapitel: [] }), v('ton20240128', '2024-01-28', 9), v('ddddddddddd', '2024-02-04', 9), v('eeeeeeeeeee', '2024-02-04', 9), v('fffffffffff', '2024-02-11', 7)], d = ['07.01.2024', '14.01.2024', '21.01.2024', '28.01.2024', '04.02.2024', '11.02.2024'].map(f);
+  const w = B.tage(d, l, new Set(['ton20240107']), ['14.01.2024', '07.01.2024', '01.01.1999']); a.deepEqual([w.fehlt, w.fertig, w.naechste.map(x => x.app)], [['01.01.1999'], ['07.01.2024'], ['bbbbbbbbbbb']]); // feste Tage
   a.deepEqual(B.paare(d, l, new Set(['ton20240211']), 3).map(x => [x.app, x.g.id]), [['bbbbbbbbbbb', 'ton20240114'], ['aaaaaaaaaaa', 'ton20240107']]);
 });
 test('Anstoß: ein Commit auf main, Arbeitsordner und andere Dateien bleiben', async () => {
