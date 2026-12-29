@@ -70,6 +70,9 @@ Die Auswertung läuft im **öffentlichen** Daten-Repo (Entscheidung vom 29.12.20
 | E | Kirchenrechner liefert Ton und Folienfilm der neuen Gottesdienste | zwei Sonntage vollständig angekommen und so gut wie KKH Live |
 | F | Texterkennung liest eindeutige Folien, Claude nur noch bei Unklarem | gleich gut bei weniger Verbrauch |
 
+## Gemessen am 29.12.2026
+
+Spracherkennung bei GitHub mit dem guten Modell (large-v3-turbo, 4 Kerne): 1,7 Minuten je Minute Ton, dazu gut 1 Minute Vorbereitung. 21,5 Minuten Übergänge brauchen also rund 40 Minuten. Die schnelle Suche spart nur 4 % und lohnt nicht. Der Laptop schaffte mit diesem Modell eine Minute Ton nicht in 7 Minuten und nutzt deshalb das kleine.
+
 ## Offen
-1. Geschwindigkeit der Spracherkennung bei GitHub (Messung „Spracherkennung messen“ im Daten-Repo).
-2. Ob KKH Live später entfallen soll.
+1. Ob KKH Live später entfallen soll.
