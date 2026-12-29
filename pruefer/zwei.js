@@ -50,6 +50,19 @@ function berichtige(l, aendern) {
 async function nachlesen(bild) {
   for (const f of ['scale=iw*2:-1', 'crop=iw/2:ih/4:iw/2:0,scale=iw*3:-1', 'crop=iw/2:ih/4:iw/2:ih*3/4,scale=iw*3:-1', 'crop=iw/2:ih/4:0:0,scale=iw*3:-1']) { const z = path.join(TMP, 'nachlesen.png'); O.prog('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', bild, '-vf', f, z]); const t = R.bibelstelle([await S.lesen(z, 'deu', '6')]); if (t) return t; } return '';
 }
+// Kurze Titel von der Folie („Lobe den Herren“) mit vollständigen aus der App anreichern. Falsch ist der kurze nicht: Ergänzt wird nur, was mit denselben Worten beginnt und eindeutig ist. Dieselbe Art zählt zuerst. Nur eine andere Art oder nur ein Wort: unsicher
+function reicher(k, alle) {
+  if (!K.istMusik(k) || k.kat === K.GESANG || !k.titel) return k; const w = t => K.woerter(t).join(' '), kurz = w(k.titel); if (kurz.length < 5) return k;
+  for (const selbe of [true, false]) {
+    const l = alle.filter(x => K.istMusik(x) && x.kat !== K.GESANG && !x.unsicher && x.titel && (x.kat === k.kat) === selbe), lang = new Map(); for (const x of l) if (w(x.titel).startsWith(kurz + ' ')) lang.set(w(x.titel), x.titel); if (!lang.size) continue;
+    const s = [...lang.keys()].sort((a, b) => a.length - b.length), voll = s[s.length - 1]; if (!s.every(x => voll === x || voll.startsWith(x + ' '))) return k; // zwei verschiedene Lieder beginnen so
+    return { ...k, titel: lang.get(voll), ...((!selbe || !kurz.includes(' ')) && { unsicher: true }) };
+  } return k;
+}
+const appDaten = async () => {
+  const r = await fetch('https://api.github.com/repos/' + e.REPO + '/contents/daten.txt', { headers: { Authorization: 'Bearer ' + e.GITHUB_TOKEN, Accept: 'application/vnd.github.raw+json', 'User-Agent': 'kkh-aufnahmen' }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw panne('Die App-Daten ließen sich nicht lesen.');
+  return K.sauberDaten(await K.entschluessle(await r.text(), e.ZUGANGSCODE)).videos;
+};
 async function lauf2() {
   const da = stand(await C.liste('kkh-eingang'), 'lauf2'); if (!da.length) throw panne('Kein Gottesdienst ist freigegeben.'); const id = da[0], uhr = Date.now(), d = await gib(weg(id) + 'einzelheiten.json'), frei = await gib(weg(id) + 'frei.json'); if (!d) throw panne('Die Einzelheiten von Durchlauf 1 fehlen.');
   const o = path.join(TMP, 'lauf2'); fs.mkdirSync(o, { recursive: true }); await O.hole(weg(id) + 'mess.tgz', path.join(o, 'mess.tgz')); O.prog('tar', ['-xzf', path.join(o, 'mess.tgz'), '-C', o]); const g = O.lies(path.join(o, 'gottesdienst.json')); let ton = '', sek = 0, gelesen = 0, mal = 0;
@@ -61,7 +74,8 @@ async function lauf2() {
   // Lieder ohne Titel sind oft russisch
   for (const k of r.kapitel) if (K.istMusik(k) && k.kat !== K.GESANG && !k.titel) { const x = await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'); k.unsicher = true; if ((x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []).length < 4) continue;
     const t = S.ausVerzeichnis(x, k.von, k.bis, V); if (t) Object.assign(k, { kat: K.GESANG, art: K.GESANG, titel: t }); else { k.titel = S.anfangsworte(x, k.von, k.bis) || ''; if (k.kat === 'Orchester') k.kat = k.art = 'Weitere Lieder'; } }
-  const { app } = await zeichen(id); console.log('Nachgelesen: ' + gelesen + ' Folien, gehört: ' + mal + ' Stellen mit ' + sek + ' s, nach ' + sekunden(uhr)); if (app) return vergleich(id, app, d, r.kapitel, g);
+  const { app } = await zeichen(id), andere = (await appDaten()).filter(v => v.id !== app && v.id !== id).flatMap(v => v.kapitel); let mehr = 0; // beim Vergleich zählt der Gottesdienst selbst nicht mit
+  r.kapitel = r.kapitel.map(k => { const n = reicher(k, andere); if (n !== k) mehr++; return n; }); console.log('Titel aus der App ergänzt: ' + mehr); console.log('Nachgelesen: ' + gelesen + ' Folien, gehört: ' + mal + ' Stellen mit ' + sek + ' s, nach ' + sekunden(uhr)); if (app) return vergleich(id, app, d, r.kapitel, g);
   const t = tabelle(id, g, berichtige(r.kapitel, (frei && frei.aendern) || [])), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf2.json', t); await lege(weg(id) + 'eingetragen.json', { eintraege: ist.length });
   for (const n of ['video/' + id + '.webm', weg(id) + 'ton.flac', 'video/' + id + '.zwei']) await O.ruf('DELETE', n);
   console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length + ', nach ' + sekunden(uhr) + '. Video gelöscht.');
@@ -73,8 +87,7 @@ function versatz(musik, app) {
   const ab = musik.flatMap(k => s.map(x => k.von - x).filter(x => Math.abs(x - best) <= 6)).sort((a, b) => a - b); return ab[ab.length >> 1];
 }
 async function vergleich(id, app, d, lauf2, g) {
-  const r = await fetch('https://api.github.com/repos/' + e.REPO + '/contents/daten.txt', { headers: { Authorization: 'Bearer ' + e.GITHUB_TOKEN, Accept: 'application/vnd.github.raw+json', 'User-Agent': 'kkh-aufnahmen' }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw panne('Die App-Daten ließen sich nicht lesen.');
-  const v = K.sauberDaten(await K.entschluessle(await r.text(), e.ZUGANGSCODE)).videos.find(x => x.id === app); if (!v) throw panne('Der Gottesdienst ist nicht in der App.'); const roh = ausApp(v, v.dauer || g.dauer), um = versatz(d.ist, roh), soll = roh.map(({ a, e: ende, ...k }) => ({ von: Math.max(0, a + um), bis: ende + um, ...k })).filter(k => k.bis > k.von);
+  const v = (await appDaten()).find(x => x.id === app); if (!v) throw panne('Der Gottesdienst ist nicht in der App.'); const roh = ausApp(v, v.dauer || g.dauer), um = versatz(d.ist, roh), soll = roh.map(({ a, e: ende, ...k }) => ({ von: Math.max(0, a + um), bis: ende + um, ...k })).filter(k => k.bis > k.von);
   const eins = await gib(weg(id) + 'lauf1.json'), l1 = eins.gottesdienste[0].kapitel.map(k => ({ ...k, von: K.sekunden(k.von), bis: K.sekunden(k.bis) })); console.log('Versatz zur App: ' + um + ' s, Kapitel in der App: ' + soll.length + ', davon Ende offen: ' + soll.filter(k => k.ende).length + ', unsicher: ' + soll.filter(k => k.unsicher).length);
   for (const [n, l] of [['Durchlauf 1', l1], ['Durchlauf 2', lauf2]]) { const s = S.summe([S.vergleiche(l, soll).zahlen]); console.log(n + ', Lieder:'); for (const [k, t] of S.TEXT) console.log('  ' + t + ': ' + s[k]); console.log(n + ', Rest:'); for (const [k, x] of Object.entries(R.vergleiche(l, soll, d).zahl)) console.log('  ' + k + ': ' + x); }
   await lege(weg(id) + 'vergleich.json', [{ ...d, soll, lauf1: l1, lauf2, versatz: um }]); await lege(weg(id) + 'eingetragen.json', { vergleich: true });
@@ -86,5 +99,5 @@ async function mitAuftrag(was) {
   if (a.id ? !da.includes(a.id) : da.length !== 1) throw panne(a.id ? 'Dieser Gottesdienst wartet nicht auf eine Freigabe.' : 'Es warten ' + da.length + ' Gottesdienste auf die Freigabe.'); const l = Array.isArray(a.aendern) ? a.aendern : []; berichtige([], l); for (const x of l) if (!x.weg && !K.KATEGORIEN.includes(x.kat)) throw panne('Eine Berichtigung nennt eine unbekannte Art.');
   await lege(weg(a.id || da[0]) + 'frei.json', { aendern: l }); console.log('Durchlauf 2 ist freigegeben, Berichtigungen: ' + l.length);
 }
-module.exports = { stand, berichtige, versatz };
+module.exports = { reicher, stand, berichtige, versatz };
 if (require.main === module) ({ nachsehen, lauf1, lauf2, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });

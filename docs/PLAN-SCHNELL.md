@@ -65,6 +65,15 @@ Der Test läuft neben dem bisherigen Ablauf: eigenes Zeichen `.zwei` im Eingang,
 - **Gedichte** (Kinder und Erwachsene) werden „Gedichte/Anspiele“, immer `unsicher`: durch Ansage, Reime oder viele Sprecherpausen ab 2,5 Sekunden. „Kindergedichte“ nur, wenn von Kindern die Rede ist. Klingt es nach Gebet oder Grüßen, geht das vor.
 - Nach jedem Gottesdienst bekommt Edja die Dauer jedes Schritts, und eine Meldung, sobald Durchlauf 1 fertig ist.
 
+**Zeitrahmen (Edja):** Durchlauf 1 höchstens 10 Minuten, Durchlauf 2 höchstens 20.
+**Titel aus der App (Edja):** Durchlauf 2 ergänzt kurze Folientitel („Lobe den Herren“) aus vorhandenen Titeln der App, wenn sie mit denselben Worten beginnen und eindeutig sind. Der kurze Titel ist nicht falsch und bleibt sonst stehen.
+
+**Zweiter unbekannter Gottesdienst:** alle 18 Lieder mit richtiger Art, Durchlauf 1 3 min 49 s, Durchlauf 2 4 min 53 s.
+
+**Vorschlag, noch nicht gebaut:**
+- Durchlauf 1 nimmt gleich die Einteilung von Durchlauf 2, ohne Hören. An 10 Gottesdiensten: Predigttitel 17 statt 7 von 21, Gebete 33 statt 16 von 44, lange Ruhe 0 statt 30. Kostet kaum Zeit. Übrige Minuten für die wichtigsten Hörstellen.
+- Durchlauf 2 hört die Eröffnung ganz und teilt sie in Begrüßung, Lesung, Gebet und Glaubensbekenntnis; bei Predigten ohne Bibelfolie die ersten Minuten; kurze Ansagen vor Liedern.
+
 ## Vorgemerkt für KKH Live
 Wunsch von Edja, 29.12.2026. Erst nach den Testgottesdiensten und nur, was sich bewährt hat, in `laptop/kkh-kapitel/SKILL.md` übernehmen. Den Text vorher zeigen; auf `main` nur mit seinem Ja. Am Programm `live.js` ändert sich nichts.
 1. **Klare Folie: nicht mehr nach dem Titel hören.** Steht Nummer oder Titel gut lesbar da, reichen Folie und Pegel für Titel, Anfang und Ende. Weiter gehört wird am Anfang der Übertragung, bei unklarer Folie und wenn die Folie nicht zum Pegel passt. Spart Zeit und Abo.
