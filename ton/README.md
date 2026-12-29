@@ -4,6 +4,7 @@ Ein Ordner, ein Skript: Video hineinlegen, der Ton wird unverändert herausgezog
 
 1. `1 Einrichten.cmd` einmal starten: installiert ffmpeg und rclone, fragt nach Ordner und Schlüssel. Ohne Schlüssel bleibt der Ton auf dem Rechner und wird später nachgeholt.
 2. `2 Starten.cmd` öffnen und Videos in den Ordner legen. Nach etwa 2 Minuten Ruhe beginnt es. Fenster schließen beendet es.
+3. `3 Block.cmd`: ältere Gottesdienste einen nach dem anderen in die App bringen. Fragt nach der Anzahl, lädt nur hoch, den Rest machen GitHub und Claude. Die Videos auf der Festplatte werden nur gelesen. Einen anderen Ordner auf die Datei ziehen.
 
 | Unterordner | Inhalt | gelöscht wird |
 |---|---|---|

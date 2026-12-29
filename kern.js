@@ -414,11 +414,11 @@
 
   // ---------- Tonspeicher (Cloudflare R2, Schnittstelle S3) ----------
   // Unterschriebene Adresse (AWS Signature V4), gilt sek Sekunden. z: { host, id, geheim }; kopf: Kopfzeilen, die genau so mitgeschickt werden müssen
-  async function signiere(z, pfad, { methode = 'GET', sek = 43200, kopf = {}, ms = Date.now(), region = 'auto' } = {}) {
+  async function signiere(z, pfad, { methode = 'GET', sek = 43200, kopf = {}, ms = Date.now(), region = 'auto', dazu = [] } = {}) {
     const roh = t => new TextEncoder().encode(t), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), q = t => encodeURIComponent(t).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     const hmac = async (k, t) => new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), roh(t)));
     const zeit = new Date(ms).toISOString().replace(/[-:]|\.\d+/g, ''), tag = zeit.slice(0, 8), bereich = [tag, region, 's3', 'aws4_request'].join('/'), k = Object.entries({ host: z.host, ...kopf }).sort((a, b) => a[0] < b[0] ? -1 : 1), namen = k.map(x => x[0]).join(';');
-    const weg = '/' + pfad.split('/').map(q).join('/'), frage = [['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'], ['X-Amz-Credential', z.id + '/' + bereich], ['X-Amz-Date', zeit], ['X-Amz-Expires', String(sek)], ['X-Amz-SignedHeaders', namen]].map(([a, b]) => a + '=' + q(b)).join('&');
+    const weg = '/' + pfad.split('/').map(q).join('/'), frage = [['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'], ['X-Amz-Credential', z.id + '/' + bereich], ['X-Amz-Date', zeit], ['X-Amz-Expires', String(sek)], ['X-Amz-SignedHeaders', namen], ...dazu].map(([a, b]) => a + '=' + q(b)).join('&');
     const text = [methode, weg, frage, ...k.map(([a, b]) => a + ':' + b), '', namen, 'UNSIGNED-PAYLOAD'].join('\n'), an = ['AWS4-HMAC-SHA256', zeit, bereich, hex(await crypto.subtle.digest('SHA-256', roh(text)))].join('\n');
     let s = roh('AWS4' + z.geheim); for (const t of [tag, region, 's3', 'aws4_request', an]) s = await hmac(s, t);
     return 'https://' + z.host + weg + '?' + frage + '&X-Amz-Signature=' + hex(s);
