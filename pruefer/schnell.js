@@ -105,8 +105,9 @@ function nummer(text, verzeichnis = new Map()) {
 // Was steht auf der Folie? { kat, art, titel, sicher } oder null, auch bei der neutralen Folie zwischen den Teilen
 function deute(text, verzeichnis = new Map()) {
   const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
+  const bibeltext = new Set([...alles.matchAll(/(?<![\d,.-])(\d{1,3})(?=\p{L}{2})/gu)].map(m => m[1])).size >= 3; // „1Singet dem HERRN ein neues Lied“ ist kein Lied
   for (let i = 0; i < z.length; i++) {
-    const m = /(?:^|[^\p{L}])((?:Gemeinsames? |Männer|Frauen|Jugend|Kinder|Gemischter )?(?:Chorlied|Chor|Gruppenlied|Kinderchor|Kinderlied|Jungschar(?:[ -]?lied)?|Orchester|Musikstück|Lied|Solo|Duett))(?!\p{L})\s*:?\s*(.*)$/iu.exec(z[i]); if (!m || alles.length > 200 && z[i].length > 90) continue;
+    const m = /(?:^|[^\p{L}])((?:Gemeinsames? |Männer|Frauen|Jugend|Kinder|Gemischter )?(?:Chorlied|Chor|Gruppenlied|Kinderchor|Kinderlied|Jungschar(?:[ -]?lied)?|Orchester|Musikstück|Lied|Solo|Duett))(?!\p{L})\s*:?\s*(.*)$/iu.exec(z[i]); if (!m || alles.length > 200 && (z[i].length > 90 || bibeltext)) continue;
     const kat = K.kategorie(/jungschar/i.test(m[1]) ? 'Kinderlied' : m[1]), gut = t => (t.match(/\p{L}{3,}/gu) || []).length >= 2, dazu = m[2] || z.slice(i + 1).find(q => gut(q) && !/klosterkirche|gottesdienst/i.test(q)) || '', titel = dazu.replace(/^["„“”«»'\s]+|["„“”«»'\s]+$/g, '').slice(0, 200); return { kat, art: m[1], ...(gut(titel) || m[2] && /\p{L}{4}/u.test(titel) ? { titel, sicher: true } : { titel: '', sicher: false }) };
   }
   const x = z.length < 25 && z.find(q => K.erkenne(q).art === 'Predigt'); if (x) return { kat: 'Predigt', art: 'Predigt', titel: K.erkenne(x).titel, sicher: true };
@@ -114,9 +115,30 @@ function deute(text, verzeichnis = new Map()) {
   return null;
 }
 function ruf(prog, args, stuecke) { return new Promise((gut, schlecht) => { const p = spawn(prog, args, { stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, OMP_THREAD_LIMIT: '1', ...(process.env.TESSDATA_PREFIX && { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX }) } }), l = stuecke || []; p.stdout.on('data', x => l.push(x)); p.on('error', () => schlecht(panne('Ein Hilfsprogramm fehlt.'))); p.on('close', c => c === 0 ? gut(l) : schlecht(panne('Ein Hilfsprogramm ist gescheitert.'))); }); }
-const lesen = async (bild, sprache, art) => Buffer.concat(await ruf('tesseract', [bild, '-', '-l', sprache, '--psm', art])).toString('utf8');
+// Lieder stehen in einem dunkelroten Balken. Gelb auf Dunkelrot liest die Texterkennung im ganzen Bild oft nicht, deshalb: Balken suchen, ausschneiden, vergrößern, dunkle Schrift auf Weiß. px: RGB, Breite b, Höhe h; liefert PGM-Bilder
+const BALKEN = [90, 41, 45], FERN = 26, GROSS = 3;
+function balken(px, b, h) {
+  const rot = (x, y) => { const i = (y * b + x) * 3; return Math.abs(px[i] - BALKEN[0]) < FERN && Math.abs(px[i + 1] - BALKEN[1]) < FERN && Math.abs(px[i + 2] - BALKEN[2]) < FERN; }, r = []; let v = null;
+  for (let y = 0; y <= h; y++) { let n = 0; if (y < h) for (let x = 0; x < b; x++) if (rot(x, y)) n++; if (n >= b * .15) { if (v === null) v = y; continue; } if (v === null) continue; const oben = v, zeilen = y - v; v = null; if (zeilen < h * .03 || zeilen > h * .25) continue;
+    const voll = x => { let m = 0; for (let j = oben; j < y; j++) if (rot(x, j)) m++; return m >= zeilen * .7; }; let l = 0, e = b - 1; while (l < e && !voll(l)) l++; while (e > l && !voll(e)) e--; if (e - l < b * .15) continue;
+    const w = (e - l + 1) * GROSS, k = zeilen * GROSS, rand = 20, W = w + 2 * rand, H = k + 2 * rand, z = Buffer.alloc(W * H, 255);
+    const fern = (x, y) => { const i = (Math.min(h - 1, y) * b + Math.min(b - 1, x)) * 3; return Math.abs(px[i] - BALKEN[0]) + Math.abs(px[i + 1] - BALKEN[1]) + Math.abs(px[i + 2] - BALKEN[2]); };
+    for (let j = 0; j < k; j++) for (let i = 0; i < w; i++) { const x = l + i / GROSS, q = oben + j / GROSS, x0 = Math.floor(x), y0 = Math.floor(q), a = x - x0, c = q - y0, d = (fern(x0, y0) * (1 - a) + fern(x0 + 1, y0) * a) * (1 - c) + (fern(x0, y0 + 1) * (1 - a) + fern(x0 + 1, y0 + 1) * a) * c; z[(j + rand) * W + i + rand] = 255 - Math.min(255, d * .9); }
+    r.push(Buffer.concat([Buffer.from('P5\n' + W + ' ' + H + '\n255\n'), z]));
+  } return r;
+}
+async function liesBalken(bild, sprache) {
+  const B = 960, H = 540; let px; try { px = Buffer.concat(await ruf('ffmpeg', ['-v', 'error', '-nostdin', '-i', bild, '-vf', 'scale=' + B + ':' + H, '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'])); } catch { return ''; } if (px.length < B * H * 3) return '';
+  const l = []; for (const p of balken(px, B, H)) { const f = bild + '-' + sprache + '.pgm'; fs.writeFileSync(f, p); try { l.push(await lesen(f, sprache, '7')); } finally { fs.rmSync(f, { force: true }); } } return l.join('\n');
+}
+const lesen = async (bild, sprache, art) => art === 'balken' ? liesBalken(bild, sprache) : Buffer.concat(await ruf('tesseract', [bild, '-', '-l', sprache, '--psm', art])).toString('utf8');
 // Art 6 (ein Textblock) liest die Nummern am besten, Art 3 Titel vor einem Foto. Russisch nur, wenn es danach aussieht. lies(sprache, art) gibt den Text
 async function liesBild(lies, verzeichnis) {
+  const q = await lies('deu', 'balken'); if (q && q.trim()) { const r = nummer(await lies('rus', 'balken'), verzeichnis); if (r && /^П/.test(r.titel)) return r; const d = deute(q.replace(/[\s.|_—–-]+$/gm, ''), verzeichnis); if (d && d.kat === K.GESANG) return d;
+    if (d && K.MUSIK.includes(d.kat)) { const x = await ganzesBild(lies, verzeichnis); return x && x.kat === d.kat && x.titel ? { ...x, sicher: x.sicher || K.woerter(x.titel).join() === K.woerter(d.titel).join() } : d; } } // im ganzen Bild stimmen die Umlaute öfter
+  return ganzesBild(lies, verzeichnis);
+}
+async function ganzesBild(lies, verzeichnis) {
   const a = await lies('deu', '6'), d = deute(a, verzeichnis), zahl = t => (/\d{1,4}/.exec(t || '') || [''])[0];
   if (d && d.kat !== K.GESANG && !K.MUSIK.includes(d.kat)) return d;
   if (!d || d.kat !== K.GESANG) { const x = deute(await lies('deu', '3'), verzeichnis); if (x && (!d || x.titel || !d.titel)) return x; if (d) return { ...d, sicher: false }; const r = nummer(await lies('rus', '6'), verzeichnis); return r && /^П/.test(r.titel) ? r : null; }
@@ -240,5 +262,5 @@ async function nachrechnen(datei) {
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
 }
-module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
+module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, balken, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
 if (require.main === module) (async () => { if (process.argv[2] === 'nachrechnen' && process.argv[3]) return nachrechnen(process.argv[3]); if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });

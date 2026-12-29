@@ -75,3 +75,11 @@ test('Verzeichnis: wenige gleiche Worte reichen nicht', () => {
 test('Wechselnde Sprecher sind Gedichte, eine Rede ohne lange Pausen nicht', () => {
   const x = bau(...Array.from({ length: 5 }, () => [['rede', 20], ['still', 4]]).flat()), y = bau(['rede', 120]); a.equal(S.wechselnd({ b: x.b, grenze: 60 }, 0, 120), true); a.equal(S.wechselnd({ b: y.b, grenze: 60 }, 0, 120), false);
 });
+test('Folie: Text im dunkelroten Balken geht vor, Bibeltext mit „neues Lied“ ist kein Lied', async () => {
+  const b = 960, h = 540, px = Buffer.alloc(b * h * 3, 200), male = (x0, y0, x1, y1, f) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) f.forEach((w, i) => { px[(y * b + x) * 3 + i] = w; }); };
+  a.equal(S.balken(px, b, h).length, 0); male(0, 420, 590, 476, [90, 41, 45]); male(30, 435, 60, 460, [200, 160, 40]); const l = S.balken(px, b, h); a.equal(l.length, 1); a.match(l[0].subarray(0, 20).toString('latin1'), /^P5\n1810 208\n255\n/);
+  const z = l[0].subarray(16), W = 1810; a.ok(z[(20 + 80) * W + 20 + 130] < 60); a.ok(z[(20 + 80) * W + 20 + 900] > 240); // Schrift dunkel, Balken weiß
+  const V = S.buch('GL 510: Erfunden'), lies = x => async (s, n) => x[s + n] || '', d = await S.liesBild(lies({ deubalken: 'Liederschatz 510 |' }), V); a.equal(d.titel, 'GL 510: Erfunden');
+  a.equal((await S.liesBild(lies({ deubalken: 'Gruppenlied: Wust ist es .', deu6: 'Gruppenlied: Wüst ist es' }), V)).titel, 'Wüst ist es'); a.equal((await S.liesBild(lies({ deubalken: 'Orchester: Lobe den Herren\n——' }), V)).titel, 'Lobe den Herren');
+  a.equal(S.deute('Psalm 96, 1-10\n1Singet dem HERRN ein neues Lied; singet dem HERRN alle Welt!\n2Singet dem HERRN und lobet seinen Namen; verkündiget von Tag zu Tage sein Heil!\n3Erzählet unter den Heiden seine Ehre, unter allen Völkern seine Wunder. Denn der HERR ist groß')?.kat === 'Weitere Lieder', false);
+});
