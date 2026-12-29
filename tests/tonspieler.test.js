@@ -1,6 +1,6 @@
 // Gottesdienste nur mit Ton: Player, Sperrbildschirm, Übergang zu YouTube, abgelaufene Adresse. GitHub, YouTube und der Tonspeicher sind nachgebildet.
 const test = require('node:test'), a = require('node:assert/strict'), { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process'), K = require('../kern.js');
-const wurzel = path.join(__dirname, '..'), art = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webmanifest: 'application/manifest+json' }, bilder = process.env.BILDER;
+const wurzel = path.join(__dirname, '..'), art = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', webmanifest: 'application/manifest+json' }, bilder = process.env.BILDER;
 const TON = 'ton20230319', HOST = 'a'.repeat(32) + '.eu.r2.cloudflarestorage.com', DAUER = 600;
 function wav(sek) { const n = sek * 8000, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); return b; }
 test('Unterschrift stimmt mit dem Beispiel von Amazon überein', async () => {
@@ -39,7 +39,7 @@ test('Tonplayer', async t => {
   });
   await t.test('spielt, springt, pausiert, ohne YouTube und ohne Tippschutz', async () => {
     const { p, s } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); await start(p, 'Johannes 3, 16'); await an(p); await p.waitForFunction(() => /^0:0[1-4] \/ 3:2/.test(document.querySelector('#sZeit').textContent));
-    a.equal(s.ton[0], '/kkh-aufnahmen/' + TON + '.m4a'); a.equal(s.youtube, 0, 'nichts von YouTube'); a.ok(!await p.isVisible('#sSperre')); a.match(await p.getAttribute('#sBild img', 'src'), /kirche-512/); if (bilder) await p.screenshot({ path: bilder + '/ton.png' });
+    a.equal(s.ton[0], '/kkh-aufnahmen/' + TON + '.m4a'); a.equal(s.youtube, 0, 'nichts von YouTube'); a.ok(!await p.isVisible('#sSperre')); a.match(await p.getAttribute('#sBild img', 'src'), /motive\/predigt/); if (bilder) await p.screenshot({ path: bilder + '/ton.png' });
     a.deepEqual(await p.evaluate(() => { const m = navigator.mediaSession.metadata; return [m.title, m.artist, m.album, navigator.mediaSession.playbackState]; }), ['Johannes 3, 16', 'Predigt, 19.03.2023, Sonntag', 'Klosterkirche Hennef', 'playing']);
     const vor = await sek(p); await p.click('#sPlus'); await p.waitForFunction(v => { const m = document.querySelector('#sZeit').textContent.split(' / ')[0].split(':'); return m[0] * 60 + +m[1] >= v + 10; }, vor); await p.click('#sPause'); await p.waitForSelector('#sPause:not(.an)'); const halt = await sek(p); await p.waitForTimeout(1300); a.equal(await sek(p), halt); await p.click('#sPause'); await an(p);
     await p.evaluate(() => { const x = document.querySelector('#sBalken'); x.value = 150; x.oninput(); x.onchange(); }); await p.waitForFunction(() => /^2:3[0-5]/.test(document.querySelector('#sZeit').textContent));
@@ -101,6 +101,19 @@ test('Tonplayer', async t => {
     await p.evaluate(() => { document.querySelector('#fText').click(); document.querySelector('#fNichts').click(); document.querySelector('#kats input[value=Predigt]').click(); document.querySelector('h1').click(); }); await p.click('#sPause'); await p.evaluate(() => Spieler.spiele([{ video: 'tonalt00000', kid: 'x', t: 0, ende: 50, titel: 'X' }], 0)); await bis(p, 'X'); await kopf.locator('.spielknopf').click(); await bis(p, 'Lukas 1'); a.match(await nr(), /, 1 von 2$/); await an(p); await p.waitForFunction(() => !document.querySelector('#sBalken').disabled); await ziehe(63); await bis(p, 'Markus 1'); a.ok(await sek(p) <= 1);
     // Früher als ein Stück gemerkt: nach dem Neuladen an derselben Stelle im richtigen Kapitel
     await p.goto('about:blank'); await p.goto(url + 'kern.js'); await p.evaluate(v => { localStorage['kkh:playerliste'] = JSON.stringify({ b: [{ video: v, kid: 'ganz', t: 0, ende: 600, titel: 'Ganzer Gottesdienst', art: '', info: '19.03.2023, Sonntag' }], o: [0] }); localStorage['kkh:player'] = '[0,290]'; }, TON); await p.goto(url); await bis(p, 'Markus 1'); a.match(await p.textContent('#sZeit'), /^0:2\d /);
+    a.deepEqual(s.fehler, []); await p.context().close();
+  });
+  await t.test('Motiv je Art, auch am Sperrbildschirm; sonst das weiße Bild', async () => {
+    const arten = K.KATEGORIEN.map((x, i) => kap(i * 40, i * 40 + 35, x, 'Titel ' + (i + 1))), { p, s } = await geraet(await K.verschluessle(K.sauberDaten({ videos: [{ id: TON, titel: 'Klosterkirche Hennef', datum: '2023-03-19', dauer: DAUER, chat: true, kapitel: arten }], ohne: [] }), code)); await p.waitForFunction(() => localStorage['kkh:ton']);
+    const lage = () => p.evaluate(async () => { const b = document.querySelector('#sBild img'), r = b.getBoundingClientRect(); await b.decode(); return { bild: b.getAttribute('src'), sperre: navigator.mediaSession.metadata.artwork.map(x => new URL(x.src).pathname.replace('/app/', '')), breit: b.naturalWidth, hoch: b.naturalHeight, mass: [r.width, r.height] }; });
+    await p.locator('[data-gottesdienst=' + TON + '] .vkopf .spielknopf').click(); await an(p); const alle = [];
+    for (const [i, art] of K.KATEGORIEN.entries()) { if (i) await p.click('#sNach'); await bis(p, 'Titel ' + (i + 1)); await an(p); const x = await lage(); alle.push(x.bild); a.deepEqual([x.breit, x.hoch, ...x.mass], [512, 512, 80, 80], art); a.ok(x.sperre.includes(x.bild), art + ': ' + x.sperre); if (bilder) await p.screenshot({ path: bilder + '/motiv' + (i + 1) + '.png' }); }
+    a.equal(alle.at(-1), 'kirche-512.png', 'Berichte ohne Motiv'); a.equal(new Set(alle).size, 12); a.ok(alle.slice(0, -1).every(x => x.startsWith('motive/')));
+    // von selbst weiter: das Motiv wechselt mit
+    await p.click('#sVor'); await bis(p, 'Titel 12'); await p.waitForFunction(() => !document.querySelector('#sBalken').disabled); await p.evaluate(() => { const b = document.querySelector('#sBalken'); b.value = 37; b.oninput(); b.onchange(); }); await bis(p, 'Titel 13'); a.equal((await lage()).bild, 'kirche-512.png');
+    // lässt sich ein Motiv nicht laden: weißes Bild, auch am Sperrbildschirm
+    await p.route('**/motive/abendmahl.jpg*', r => r.abort()); await p.evaluate(async () => { for (const n of await caches.keys()) await caches.delete(n); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); }); await p.reload(); await p.waitForSelector('.kapitel'); await p.waitForFunction(() => Spieler.gezeigt()); await p.click('#sPause'); await an(p);
+    await p.click('#sVor'); await bis(p, 'Titel 12'); await p.waitForFunction(() => document.querySelector('#sBild img').getAttribute('src') === 'kirche-512.png' && navigator.mediaSession.metadata.artwork.some(x => /kirche-512/.test(x.src))); await p.click('#sVor'); await bis(p, 'Titel 11'); await p.waitForFunction(() => /motive\/kirche/.test(document.querySelector('#sBild img').getAttribute('src')));
     a.deepEqual(s.fehler, []); await p.context().close();
   });
   await t.test('ohne Kapitel: ganzer Gottesdienst mit Länge aus der Tondatei', async () => {
