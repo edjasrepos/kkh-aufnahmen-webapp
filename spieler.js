@@ -81,9 +81,10 @@ const Spieler = (() => {
   // Zugang zum Ton war beim Tippen noch nicht da
   async function ladeTonNach(n, ab, nochmal) { if (!nochmal && await quelle.neu()) { if (rahmen === ton && nr === n) starte(n, ab, true); } else if (rahmen === ton && nr === n) tonPanne(ab); }
   function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { fertig = true; dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = liste[nr].ganz ? 'Gottesdienst zu Ende' : 'Playlist zu Ende'; } }
-  // Ganzer Gottesdienst: Die Kapitel (ganz) schließen lückenlos aneinander an. Der Player läuft an der Grenze einfach weiter, nur die Anzeige wechselt. Gemischt gilt das nicht.
+  // Ganzer Gottesdienst: Kapitel für Kapitel (ganz) in derselben Aufnahme. Schließt das nächste direkt an, läuft der Player einfach weiter und nur die Anzeige wechselt; eine Pause dazwischen wird übersprungen. Gemischt gilt das nicht.
   const amStueck = () => liste === basis && !!liste[nr].ganz, bei = z => { let i = liste.length - 1; while (i > 0 && liste[i].t > z + 0.3) i--; return i; };
   function wechsle(n) { nr = n; zieht = false; zeige(); if (rahmen === ton) sperrbild(); uhrzeit(); }
+  function naechstes(z) { const t = liste[nr + 1].t, pause = t - z > 1; if (pause) { zeit = t; gemeldet = Date.now(); sprung = gemeldet + 1500; befehl('seekTo', t, true); } wechsle(nr + 1); }
   let sprung = 0, gemeldet = 0, spielt = false; // Zeitpunkt der letzten Zeitangabe; Player meldet ausdrücklich „spielt“
   // Das Ende überwacht die App selbst: YouTube beachtet eine mitgegebene Endzeit nicht zuverlässig.
   function stand(zustand, neu) {
@@ -101,7 +102,7 @@ const Spieler = (() => {
     if (l !== laeuft) { laeuft = l; wachbleiben(l); zeige(); }
     if (dran && amStueck() && nr < liste.length - 1) {
       if (zustand === 0) nr = liste.length - 1; // Video ist aus, bevor alle Kapitel dran waren
-      else { const n = bei(zeit); if (n > nr || (n < nr && zeit < s.t - 5 && Date.now() > sprung && Date.now() - seit > 3000)) wechsle(n); return; } // zurück nur, wenn im Player selbst gespult wurde, nicht bei Nachzüglern
+      else { const n = bei(zeit); if (n > nr || (n < nr && zeit < s.t - 5 && Date.now() > sprung && Date.now() - seit > 3000)) wechsle(n); else if (liste[nr].ende && zeit >= liste[nr].ende - 0.3) naechstes(zeit); return; } // zurück nur, wenn im Player selbst gespult wurde, nicht bei Nachzüglern
     }
     if (dran && (zustand === 0 || (s.ende && zeit >= s.ende - (zustand === 2 ? 2 : 0.3)))) weiter();
   }
@@ -118,7 +119,7 @@ const Spieler = (() => {
   $('sBalken').oninput = () => { zieht = true; const x = +$('sBalken').value; text(x); balken(x); }; // beim Ziehen nur zeigen, erst beim Loslassen springen
   $('sBalken').onchange = () => { const x = +$('sBalken').value; zieht = false; geheZu(liste[nr].t + x); };
   // Bleiben Zeitangaben aus, obwohl das Lied spielt, zählt die eigene Uhr weiter
-  setInterval(() => { const s = liste[nr]; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && zeit + (Date.now() - gemeldet) / 1000 * tempo >= s.ende) { if (amStueck() && nr < liste.length - 1) wechsle(nr + 1); else weiter(); } }, 500);
+  setInterval(() => { const s = liste[nr]; const z = zeit + (Date.now() - gemeldet) / 1000 * tempo; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && z >= s.ende) { if (amStueck() && nr < liste.length - 1) naechstes(z); else weiter(); } }, 500);
   let zeit;
   // Geschwindigkeit: bleibt beim nächsten Lied, nach dem Neustart der App wieder 1. YouTube setzt sie bei jedem neuen Video zurück, deshalb wird sie neu gesetzt, sobald das Lied läuft.
   // Meldet YouTube später etwas anderes (im Player selbst umgestellt oder live am aktuellen Punkt), gilt das.
@@ -168,7 +169,9 @@ const Spieler = (() => {
   }
   function geheZu(ziel) {
     if (!rahmen || !dran) return;
-    if (amStueck()) { const e = liste[liste.length - 1].ende || gesamt; ziel = Math.max(0, e ? Math.min(ziel, e - 2) : ziel); const n = bei(ziel); if (n !== nr) { zeit = ziel; wechsle(n); } } // auch über Kapitelgrenzen
+    if (amStueck()) { const e = liste[liste.length - 1].ende || gesamt; ziel = Math.max(0, e ? Math.min(ziel, e - 2) : ziel); let n = bei(ziel); const f = liste[n + 1], p = liste[n].ende;
+      if (f && p && ziel > p) { if (ziel > zeit) ziel = f.t, n++; else ziel = p - Math.max(2, f.t - ziel); } // in der Pause gelandet: vorwärts zum nächsten Kapitel, zurück vor das Ende des vorigen
+      if (n !== nr) { zeit = ziel; wechsle(n); } } // auch über Kapitelgrenzen
     const s = liste[nr], e = s.ende || gesamt;
     zeit = Math.max(s.t, Math.min(ziel, e ? Math.max(s.t, e - 2) : Infinity)); gemeldet = Date.now(); sprung = gemeldet + 1500; befehl('seekTo', zeit, true); uhrzeit();
   }

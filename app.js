@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.8'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.9'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -238,13 +238,14 @@
     return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || anzeige(k.art) || 'Ohne Titel', art: k.titel ? anzeige(k.art) : '', musik: K.istMusik(k), live: istLive(v) && k.id !== 'ganz' || undefined, info: wann(v) }; }
   // Der ganze Gottesdienst am Stück, ohne Kapitelgrenzen. Live (jetzt): wie bei YouTube einfach am aktuellen Punkt mitlaufen
   const ganzerEintrag = v => ({ id: 'ganz', t: 0, titel: istLive(v) ? 'Live mithören' : 'Ganzer Gottesdienst' }), ganzStueck = v => ({ ...stueck(v, ganzerEintrag(v), [ganzerEintrag(v)]), jetzt: istLive(v) || undefined });
-  // Mit Kapiteln: jedes ein Eintrag (ganz), lückenlos aneinander, damit auch die Pausen dazwischen zu hören sind. Beginnt das erste erst später, steht „Beginn“ davor. Live und ohne Kapitel bleibt es ein Stück.
-  function ganzeListe(v) {
+  // Mit Kapiteln: jedes ein Eintrag (ganz) mit seinen eigenen Zeiten, die Pausen dazwischen überspringt der Player. Live und ohne Kapitel bleibt es ein Stück.
+  // gezeigt: die Einträge, die unter dem Gottesdienst stehen; mit Filter oder Suche werden nur diese gespielt
+  function ganzeListe(v, gezeigt) {
     const alle = istLive(v) ? [] : sicht(v), l = []; for (const k of alle) { const s = stueck(v, k, alle); if (!l.length || s.t > l[l.length - 1].t) l.push(s); }
-    if (l.length < 2) return [ganzStueck(v)]; if (l[0].t > 15) l.unshift({ ...ganzStueck(v), titel: 'Beginn' }); else l[0].t = 0;
-    return l.map((s, i) => ({ ...s, ende: i < l.length - 1 ? l[i + 1].t : v.dauer > s.t ? v.dauer : 0, ganz: true }));
+    const g = l.map((s, i) => ({ ...s, ende: i < l.length - 1 ? Math.min(s.ende || Infinity, l[i + 1].t) : s.ende, ganz: true })).filter(s => !gezeigt || gezeigt.some(k => k.id === s.kid));
+    return g.length ? g : [ganzStueck(v)];
   }
-  const ganzKnopf = v => spielknopf(v.id, 'ganz', ganzerEintrag(v).titel, () => { const l = ganzeListe(v); if (l.length > 1 && istZu(v.id)) { klappe().einzeln.set(v.id, false); zeigeKlappen(); } spieleReihe(l); });
+  const ganzKnopf = (v, gezeigt) => spielknopf(v.id, 'ganz', ganzerEintrag(v).titel, () => { const l = ganzeListe(v, gezeigt); if (l[0].ganz && istZu(v.id)) { klappe().einzeln.set(v.id, false); zeigeKlappen(); } spieleReihe(l); });
   const spieleReihe = l => { folgtKapitel = ''; letzteGruppe = null; Spieler.spiele(l, 0, melde, true); };
   // Teilen bei YouTube: Link mit Startzeit und kurzem Text. Der Zugangscode geht nie mit.
   async function teile(text) {
@@ -472,7 +473,7 @@
       const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise'));
       const pfeil = el('button', null, 'vpfeil'), unter = t.lastChild; pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum)); unter.dataset.auf = v.titel; unter.dataset.zu = l.length ? l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') : v.titel;
-      pfeil.onclick = t.onclick = () => { klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); folge(); }; const pk = ganzKnopf(v); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
+      pfeil.onclick = t.onclick = () => { klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); folge(); }; const pk = ganzKnopf(v, l); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && !K.nurTon(v.id) && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && !K.nurTon(v.id) && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
@@ -520,7 +521,7 @@
     $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille small').textContent = gefunden.length === 1 ? 'Lied' : 'Lieder'; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').dataset.name = zahlLieder(gefunden.length) + ' abspielen'; Spieler.bereit(gefunden);
     { const nach = new Map(daten.videos.map(v => [v.id, v])), sichten = new Map(), ganze = new Map(); Spieler.erneuere(s => { if (s.ganz) { const w = nach.get(s.video); if (!w) return null; if (!ganze.has(w)) ganze.set(w, ganzeListe(w)); return ganze.get(w).find(x => x.ganz && x.kid === s.kid) || null; } if (s.kid === 'ganz') { const w = sichtbare().find(x => x.id === s.video); return w ? ganzStueck(w) : null; } const v = nach.get(s.video); if (!v) return null; if (!sichten.has(v)) sichten.set(v, sicht(v)); const alle = sichten.get(v), k = alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : null; }); } // Änderungen gelten auch für das, was schon im Player steht
     { const z = Spieler.zustand(); if (z && !Spieler.aktuell().geladen && z.basis.length === 1 && z.basis[0].kid === 'ganz') { // noch als ein Stück gemerkt (vor Version 4.7 oder live gehört): an derselben Stelle auf Kapitel umstellen
-      const v = daten.videos.find(x => x.id === z.basis[0].video), l = v ? ganzeListe(v) : []; if (l.length > 1) Spieler.stelleHer({ basis: l, liste: l, nr: l.filter(s => s.t <= z.zeit).length - 1, zeit: z.zeit, reihe: true }); } }
+      const v = daten.videos.find(x => x.id === z.basis[0].video), l = v ? ganzeListe(v) : []; if (l.length && l[0].ganz) { const n = l.findIndex(s => !s.ende || s.ende - 1 > z.zeit); Spieler.stelleHer({ basis: l, liste: l, nr: n < 0 ? l.length - 1 : n, zeit: z.zeit, reihe: true }); } } }
     if (!$('dListen').hidden) zeigeListen();
     sendeleiste(); spielknoepfe(); if ($('dListen').hidden) folge(); gezeichnet = lage();
   }
