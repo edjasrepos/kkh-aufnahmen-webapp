@@ -115,3 +115,10 @@ test('Donnerstag: ein Lied ohne Folie singt die Gemeinde, außer eine Folie zeig
 test('Erstes Lied kurz nach Beginn der Übertragung, ohne Folie: gemeinsamer Gesang', () => {
   const k = von => S.kapitel([{ von, bis: von + 180 }, { von: 700, bis: 900 }], { folien: [] }, new Map(), [], new Map()).map(x => x.kat); a.deepEqual(k(56), [K.GESANG, 'Weitere Lieder']); a.equal(k(300)[0], 'Weitere Lieder');
 });
+test('Zwei Lieder unter derselben Folie: Das zweite ist unsicher', () => {
+  const x = S.kapitel([{ von: 100, bis: 300 }, { von: 330, bis: 480 }], { folien: [{ von: 0, bis: 90, bild: 1 }, { von: 90, bis: 500, bild: 2 }] }, new Map([[1, null], [2, { kat: K.GESANG, art: K.GESANG, titel: 'GL 24: Mittag', sicher: true }]]), [], nummern); a.deepEqual(x.map(k => [k.titel, !!k.unsicher]), [['GL 24: Mittag', false], ['GL 24: Mittag', true]]);
+});
+test('Balken uneins: Die Lesung der ganzen Folie entscheidet, wenn sie eine der beiden Nummern bestätigt', async () => {
+  const l = (deu, rus) => S.liesBild(async (s, x) => ({ deubalken: 'Liederschat 977° |\n', rusbalken: 'Недегзсвай 377 |\n', deu6: deu, rus6: rus, deu3: deu })[s + x] || '', nummern);
+  const x = await l('Liederschatz 377\n', 'Недегзспаех 377\n'); a.deepEqual([x.titel, x.sicher], ['GL 377: Morgen', true]); a.equal((await l('Liederschatz 24\n', '24\n')).sicher, false); a.equal((await l('', '')).sicher, false);
+});

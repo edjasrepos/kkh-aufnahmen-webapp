@@ -54,6 +54,19 @@ test('Psalmfolie am Anfang ist keine Predigt, sondern die Eröffnung', async () 
   const t = bau(['lied', 100], ['still', 10], ['rede', 80], ['still', 3], ['rede', 67], ['still', 3], ['rede', 87], ['still', 10], ['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), n = t.b.length / S.JE, d = { ...t, datum: '2025-01-05', gelesen: { ...texte, 4: { deu6: 'Psalm 23\n1Der 2Und 3Denn ' + 'Wort und Leben '.repeat(20) } }, folien: folien(n, [105, 345, 4], [465, 1372, 2]), ist: [lied(0, 100), lied(360, 460), lied(1380, 1480)] };
   const r = (await R.gottesdienst(d, sagt([]))).kapitel.slice(1, 6); a.deepEqual(kurz(r).map(x => x[0]), ['Psalm 23', 'Gebet', 'Glaubensbekenntnis', 'A', 'Römer 12, 17-21']); a.deepEqual(r.slice(0, 3).map(k => [k.von, k.unsicher]), [[110, true], [193, true], [263, true]]);
 });
+test('Gebet am Ende der Predigt, obwohl die Bibelfolie noch steht', async () => {
+  const t = bau(['rede', 420], ['still', 2], ['rede', 60], ['still', 10], ['lied', 100], ['still', 10], ['rede', 600]), l = [{ von: 0, bis: 482, kat: 'Predigt', art: 'Predigt', titel: 'Römer 12, 17-21' }, lied(492, 592), { von: 602, bis: 1202, kat: 'Predigt', art: 'Predigt', titel: 'Lukas 18, 1-8' }, lied(1210, 1300)];
+  let sek = 0; const h = x => async (a, b) => { sek += b - a; return x.filter(s => s[1] > a && s[0] < b); }, f = async (x, datum = '2025-01-05', darf) => { sek = 0; return kurz(await R.schlussgebete(l, h(x), t, datum, darf)); };
+  const gebet = [[424, 430, 'Lieber Vater, wir danken dir für dein Wort.'], [440, 448, 'Hilf uns, danach zu leben.'], [452, 460, 'Herr, segne uns und führe uns.'], [466, 472, 'Sei mit uns. Wir bitten dich darum.'], [476, 479, 'Amen.']], predigt = [[395, 400, 'So wollen wir das behalten.'], [414, 419, 'Amen.']];
+  a.deepEqual((await f([...predigt, ...gebet])).slice(0, 2), [['Römer 12, 17-21', 0, 420, false], ['Gebet', 422, 482, false]]); a.ok(sek <= 29 * 4);
+  a.deepEqual((await f([predigt[0], [412, 419, 'Wir wollen miteinander beten.'], ...gebet]))[1][3], false);
+  a.deepEqual((await f([predigt[0], ...gebet]))[1], ['Gebet', 422, 482, true]); // ohne Amen und Aufruf: Grenze unsicher
+  a.equal((await f([[450, 456, 'Gott hat seine Gemeinde lieb.'], [470, 476, 'Darum bleibt fest im Glauben. Amen.']])).length, 4); a.equal(sek, 58); a.equal((await f(gebet, '2025-01-09')).length, 4); a.equal(sek, 0); a.equal((await f(gebet, '2025-01-05', () => false)).length, 4);
+});
+test('Folie „Gedicht“: Danach beginnt etwas Neues', async () => {
+  const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['lied', 100], ['still', 10], ['rede', 100], ['still', 5], ['rede', 70], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), d = { ...t, gelesen: { ...texte, 5: { deu3: 'Gedicht\n\n' } }, folien: folien(t.b.length / S.JE, [105, 1012, 2], [1128, 1233, 5]), ist: [lied(0, 100), lied(1020, 1120), lied(1315, 1415)] };
+  const r = (await R.gottesdienst(d, sagt([[1236, 1240, 'Ich habe noch Grüße von Geschwistern.']]))).kapitel; a.deepEqual(kurz(r).slice(3, 5), [['Gedicht', 1130, 1230, true], ['Grüße und Bekanntmachungen', 1235, 1305, false]]);
+});
 test('Taufe direkt nach der Predigt: Die Bibelfolie zeigt das Ende der Predigt', async () => {
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['rede', 400], ['still', 10], ['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), n = t.b.length / S.JE, d = { ...t, gelesen: texte, folien: folien(n, [105, 1012, 2], [1545, 2452, 3]), ist: [lied(0, 100), lied(1430, 1530), lied(2450, 2550)] };
   const r = await R.gottesdienst(d, sagt([[1030, 1040, 'Ich taufe dich im Namen des Vaters.']])); a.deepEqual(kurz(r.kapitel).slice(1, 3), [['Römer 12, 17-21', 110, 1010, false], ['Taufe', 1020, 1420, false]]);

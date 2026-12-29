@@ -146,7 +146,8 @@ async function liesBalken(bild, sprache) {
 const lesen = async (bild, sprache, art) => art === 'balken' ? liesBalken(bild, sprache) : Buffer.concat(await ruf('tesseract', [bild, '-', '-l', sprache, '--psm', art])).toString('utf8');
 // Art 6 (ein Textblock) liest die Nummern am besten, Art 3 Titel vor einem Foto. Russisch nur, wenn es danach aussieht. lies(sprache, art) gibt den Text
 async function liesBild(lies, verzeichnis) {
-  const q = await lies('deu', 'balken'); if (q && q.trim()) { const rus = await lies('rus', 'balken'), n = balkenNummer(q, rus, verzeichnis); if (n) return n; const r = nummer(rus, verzeichnis); if (r && /^П/.test(r.titel)) return { ...r, sicher: false }; const d = deute(q.replace(/[\s.|_—–-]+$/gm, ''), verzeichnis); if (d && d.kat === K.GESANG) return d;
+  const q = await lies('deu', 'balken'); if (q && q.trim()) { const rus = await lies('rus', 'balken'), n = balkenNummer(q, rus, verzeichnis); if (n && n.sicher) return n; if (n) { const z = t => t.split(':')[0], x = await ganzesBild(lies, verzeichnis); return x && x.kat === K.GESANG && x.sicher && (n.auch || [n.titel]).some(t => z(t) === z(x.titel)) ? x : n; } // die ganze Folie entscheidet
+    const r = nummer(rus, verzeichnis); if (r && /^П/.test(r.titel)) return { ...r, sicher: false }; const d = deute(q.replace(/[\s.|_—–-]+$/gm, ''), verzeichnis); if (d && d.kat === K.GESANG) return d;
     if (d && K.MUSIK.includes(d.kat)) { const x = await ganzesBild(lies, verzeichnis); return x && x.kat === d.kat && x.titel ? { ...x, sicher: x.sicher || K.woerter(x.titel).join() === K.woerter(d.titel).join() } : d; } } // im ganzen Bild stimmen die Umlaute öfter
   return ganzesBild(lies, verzeichnis);
 }
@@ -205,6 +206,7 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
     else if (sag) y = { ...k, kat: sag.kat, art: sag.art, titel: sag.titel, quelle: 'ansage', unsicher: true };
     // Ohne Folie und Ansage: Die Übertragung beginnt meist mitten im gemeinsamen Gesang; kurze Verse zum Schluss oder gleich nach einem Gemeindelied singt auch die Gemeinde
     else { const g = x.von < 20 || !i && x.von < 120 || i && lang <= 90 && (i === l.length - 1 || vor.kat === K.GESANG && x.von - vor.bis < 30), a = g || F.gemeinde ? K.GESANG : 'Weitere Lieder'; y = { ...k, kat: a, art: a, titel: '', quelle: 'keine', unsicher: true }; }
+    if (y.quelle === 'folie' && vor && vor.quelle === 'folie' && vor.kat === y.kat && vor.titel === y.titel) y.unsicher = true; // zweites Lied unter derselben Folie: Sie wurde wohl nicht umgestellt
     if (y.auch) { // zwei Nummern möglich: Ansage oder gesungene Worte entscheiden
       const nah = text.filter(t => t[1] > x.von - 60 && t[0] < x.von + 60).map(t => t[2]).join(' '), gesagt = y.auch.filter(t => new RegExp('(?<!\\d)' + /\d+/.exec(t)[0] + '(?!\\d)').test(nah)), t = gesagt.length === 1 ? gesagt[0] : ausVerzeichnis(text, x.von, x.bis, new Map(y.auch.map(t => [t.split(': ')[0], t.slice(t.indexOf(': ') + 2)]))); if (t) { y.titel = t; delete y.unsicher; delete y.auch; } }
     if (i === l.length - 1 && lang <= 120 && !(y.quelle === 'folie' && !y.unsicher)) { const t = ausVersen(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }

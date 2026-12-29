@@ -8,7 +8,7 @@
 // Das Protokoll ist öffentlich: nur Zahlen. Der Stand liegt im Eingang: arbeit/ID/lauf1.json, frei.json, eingetragen.json, gültig nur, wenn jünger als video/ID.zwei
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), K = require('../kern.js'), U = require('./umschlag.js'), S = require('./schnell.js'), R = require('./gruendlich.js'), O = require('./offline.js'), C = require('./kapitel.js'), OFF = require('../laptop/offline.js');
-const e = process.env, panne = O.panne, weg = id => 'arbeit/' + id + '/', TMP = e.RUNNER_TEMP || require('node:os').tmpdir(), VERSUCHE = 3, LAUF1ZEIT = 480000, HOERZEIT = 360000; // so lange nach dem Beginn hört Durchlauf 1 noch hinein; der Rest bleibt für Durchlauf 2, der noch keine Grenze hat (Edja: erst mehr Testfälle)
+const e = process.env, panne = O.panne, weg = id => 'arbeit/' + id + '/', TMP = e.RUNNER_TEMP || require('node:os').tmpdir(), VERSUCHE = 3, LAUF1ZEIT = 480000, HOERZEIT = 360000, SCHLUSSZEIT = 840000; // so lange nach dem Beginn hört Durchlauf 1 noch hinein; der Rest bleibt für Durchlauf 2, der noch keine Grenze hat (Edja: erst mehr Testfälle)
 const lege = async (n, x) => { if (!(await O.ruf('PUT', n, JSON.stringify(x))).ok) throw panne('Der Eingang nimmt nichts an.'); }, gib = async n => { const r = await O.ruf('GET', n); return r.ok ? JSON.parse(await r.text()) : null; };
 
 // Reine Auswahl: was: 'lauf1' (noch nicht gelaufen), 'warten' (auf die Freigabe), 'lauf2' (freigegeben)
@@ -86,6 +86,8 @@ async function lauf2() {
   // Lieder ohne Titel sind oft russisch
   for (const k of r.kapitel) if (K.istMusik(k) && k.kat !== K.GESANG && !k.titel) { const x = await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'); k.unsicher = true; if ((x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []).length < 4) continue;
     const t = S.ausVerzeichnis(x, k.von, k.bis, V); if (t) Object.assign(k, { kat: K.GESANG, art: K.GESANG, titel: t }); else { k.titel = S.anfangsworte(x, k.von, k.bis) || ''; if (k.kat === 'Orchester') k.kat = k.art = 'Weitere Lieder'; } }
+  // Zuletzt, was am wenigsten drängt: Wird am Ende einer Predigt gebetet?
+  const vorher = r.kapitel.length; r.kapitel = await R.schlussgebete(r.kapitel, hoere, d, d.datum, () => Date.now() - uhr < SCHLUSSZEIT); console.log('Gebete am Ende einer Predigt: ' + (r.kapitel.length - vorher) + ', nach ' + sekunden(uhr));
   const { app } = await zeichen(id), andere = (await appDaten()).filter(v => v.id !== app && v.id !== id).flatMap(v => v.kapitel); let mehr = 0; // beim Vergleich zählt der Gottesdienst selbst nicht mit
   r.kapitel = r.kapitel.map(k => { const n = reicher(k, andere); if (n !== k) mehr++; return n; }); console.log('Titel aus der App ergänzt: ' + mehr); console.log('Nachgelesen: ' + gelesen + ' Folien, gehört: ' + mal + ' Stellen mit ' + sek + ' s, nach ' + sekunden(uhr)); if (app) return vergleich(id, app, d, r.kapitel, g);
   const t = tabelle(id, g, berichtige(r.kapitel, (frei && frei.aendern) || [])), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf2.json', t); await lege(weg(id) + 'eingetragen.json', { eintraege: ist.length });

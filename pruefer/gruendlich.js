@@ -58,7 +58,8 @@ function ablauf(lieder, ton, folien, dauer) {
     for (const p of g.predigt) if (p.titel && p.bis < g.e - 45) { const q = pause(ton.b, w.grenze, p.bis, 28, 25, 4); if (q && hoerbar(ton.b, w.grenze, q[1], g.e).length) p.ende = q; }
     g.teile = []; let stuecke = g.stuecke; for (const p of g.predigt) if (p.schnitt) stuecke = stuecke.flatMap(([x, y]) => p.schnitt[1] > x + 5 && p.schnitt[1] < y - 5 ? [[x, Math.max(x, Math.min(y, p.schnitt[0]))], [p.schnitt[1], y]] : [[x, y]]);
     for (const p of g.predigt) if (p.ende) stuecke = stuecke.flatMap(([x, y]) => p.ende[1] > x + 60 && p.ende[1] < y - 20 ? [[x, p.ende[0]], [p.ende[1], y]] : [[x, y]]);
-    for (const [x, y] of stuecke) { const p = g.predigt.find(p => x >= (p.schnitt ? p.schnitt[1] : g.a) - 3 && x < (p.ende ? p.ende[1] - 1 : p.bis)); g.teile.push({ von: x, bis: y, ...(p ? { predigt: true, titel: p.titel } : {}) }); }
+    const G = g.predigt.length ? [] : folien.filter(f => f.gedicht && Math.min(f.bis, g.e) - Math.max(f.von, g.a) >= 20); for (const f of G) for (const kante of [f.von, f.bis]) { const q = pause(ton.b, w.grenze, kante, 13, 13); if (q) stuecke = stuecke.flatMap(([x, y]) => q[1] > x + 5 && q[1] < y - 5 ? [[x, q[0]], [q[1], y]] : [[x, y]]); }
+    for (const [x, y] of stuecke) { const unter = G.find(f => Math.min(f.bis, y) - Math.max(f.von, x) >= (y - x) * .6); if (unter) { g.teile.push({ von: x, bis: y, gedicht: true }); continue; } const p = g.predigt.find(p => x >= (p.schnitt ? p.schnitt[1] : g.a) - 3 && x < (p.ende ? p.ende[1] - 1 : p.bis)); g.teile.push({ von: x, bis: y, ...(p ? { predigt: true, titel: p.titel } : {}) }); }
     g.laenge = g.teile.reduce((n, t) => n + t.bis - t.von, 0);
   }
   // Lange Rede ohne Bibelfolie: Predigt, wenn sonst Predigten da sind oder keine Beiträge auf Folien; sonst unklar
@@ -72,6 +73,7 @@ function ablauf(lieder, ton, folien, dauer) {
     const n = t.bis - t.von, neu = (kat, art, titel = '', kritisch = false) => r.push({ von: t.von, bis: t.bis, kat, art, titel, unsicher: kritisch, kritisch });
     if (g.laenge < ZWISCHEN && !t.predigt) { if (i === erste - 1 || i > schluss && i > letzte) r.push({ von: t.von, bis: t.bis, kat: i < erste ? ANFANG : BEITRAG, art: i < erste ? 'Begrüßung' : BEITRAG, titel: '', kritisch: true, nurWenn: true }); return; } // nur, wenn wirklich begrüßt oder gegrüßt wird
     if (n < 20 && !t.predigt && g.teile.length > 1 && i < schluss) return; // Reste neben anderem
+    if (t.gedicht) return neu(GEDICHT, 'Gedichte', 'Gedicht', true);
     if (!t.predigt && S.unterKinder(folien, t.von, t.bis)) return r.push({ von: t.von, bis: t.bis, kat: GEDICHT, art: 'Gedichte', titel: 'Kindergedichte', unsicher: true }); // die Folie sagt genug, kein Hören
     if (!t.predigt && !t.lang && i < schluss && i > 0 && !g.teile.slice(j + 1).some(x => x.predigt) && S.wechselnd({ b: ton.b, grenze: w.grenze }, t.von, t.bis)) return neu(GEDICHT, 'Gedichte', 'Gedichte', true);
     if (!t.predigt && (nachPredigt || i > 0 && zuletzt === i - 1) && i <= letzte && n >= 240) { neu(BEITRAG, BEITRAG, '', true); r[r.length - 1].feier = true; return; } // so lange nach der Predigt: oft Taufe
@@ -170,8 +172,28 @@ async function nachhoeren(l, hoere, ton = null, datum = '') {
 const runde = (l, dauer) => l.map(k => ({ ...k, von: Math.floor(k.von), bis: Math.min(dauer, Math.ceil(k.bis)) })).map((k, i, alle) => alle[i + 1] && k.bis > alle[i + 1].von ? { ...k, bis: alle[i + 1].von } : k);
 // d: Einzelheiten aus Durchlauf 1 { b, stet, folien, gelesen, ist (Lieder) }
 // nachlesen(Folie) versucht eine unlesbare Bibelstelle noch einmal
+// Gebet gleich nach der Predigt, während die Bibelfolie noch steht. Weder Folie noch Pausen verraten es (geprüft an 26 Predigten), deshalb kurz den Schluss hören. In der Gesamtdatei folgt es auf 6 von 100 Predigten, auf die mittlere am Sonntag auf 17, am Donnerstag sonst fast nie; meist 36 bis 83 Sekunden
+const ZU_GOTT = /(?<!\p{L})(?:(?:danken?|bitten?|loben|preisen|rufen|flehen)(?: wir)? (?:dir|dich|zu dir)|(?:lieber|treuer|himmlischer|barmherziger|guter) (?:vater|gott|heiland|herr)|herr,? (?:jesus?|hilf|segne|sei|wir|du)|(?:hilf|segne|vergib|schenke?|gib|bewahre|stärke|führe|sei) (?:du )?(?:uns|mit uns)|in deinem namen|im namen jesu|deine (?:gnade|liebe|hand|güte)|dein (?:wort|segen))(?!\p{L})/giu;
+// Zahl der Hinweise. In Predigten steht „du“ oft für den Hörer, „du … uns“ und „danke, dass du“ fast nur im Gebet
+const DU_UNS = /(?<!\p{L})du (?:selbst |auch )*uns(?!\p{L})|(?<!\p{L})uns(?:er\p{L}*)?[^.?!]{0,30} (?:hast|willst|wolltest|möchtest|wirst|bist) du|(?<!\p{L})du,? herr(?!\p{L})|(?<!\p{L})dank(?:e|en)?,? (?:sei dir|dass du|lieber)|(?<!\p{L})(?:zu|mit) dir (?:beten|kommen|bringen)|(?<!\p{L})(?:wolltest|möchtest|mögest) (?:du )?(?:selbst|uns|segnen|dazu|auch)/giu;
+const betet = t => new Set([...(t.match(ZU_GOTT) || []), ...(t.match(DU_UNS) || [])].map(x => x.toLowerCase())).size, AUFRUF = /(?<!\p{L})(?:(?:lasst uns|wollen wir|wir wollen|möchten wir)[^.?!]{0,30} (?:beten|gebet)|(?:zum|im) gebet)(?!\p{L})/iu;
+async function schlussgebete(l, hoere, ton, datum = '', darf = () => true) {
+  const predigten = l.filter(k => k.kat === 'Predigt'), do_ = /^\d{4}-/.test(datum || '') && new Date(datum).getUTCDay() === 4, mitte = k => k !== predigten[0] && k !== predigten[predigten.length - 1], neu = new Map();
+  for (const k of [...predigten].sort((x, y) => mitte(y) - mitte(x))) {
+    const nach = l.find(x => x.von >= k.bis - 1); if (k.bis - k.von < 240 || do_ && !mitte(k) || !nach || !K.istMusik(nach) || !darf()) continue;
+    let a = k.bis - 34, t = await hoere(a, k.bis - 5); if (betet(t.map(x => x[2]).join(' ')) < 2) continue;
+    // rückwärts, bis das Amen der Predigt, der Aufruf zum Gebet oder wieder Predigt kommt
+    let beginn = null, sicher = false; for (let i = 0; i < 5 && beginn === null; i++) {
+      const v = t.filter(x => x[1] <= k.bis - 20), amen = v.findLast(x => /(?<!\p{L})amen(?!\p{L})/iu.test(x[2])), auf = v.findLast(x => AUFRUF.test(x[2])); if (amen && !(auf && auf[0] < amen[0] && k.bis - amen[1] < 30)) { beginn = amen[1]; sicher = true; break; } if (auf) { beginn = auf[0]; sicher = true; break; }
+      const teil = t.filter(x => x[0] < a + 29); if (i && !betet(teil.map(x => x[2]).join(' '))) { const e = t.find(x => x[0] >= a + 28 && betet(x[2])); beginn = e ? e[0] : a + 29; break; } if (i === 4 || a - 29 < k.von + 120 || !darf()) break; a -= 29; t = [...await hoere(a, a + 29), ...t].sort((x, y) => x[0] - y[0]);
+    }
+    const q = schnitt(ton, beginn === null ? k.bis - 64 : beginn, beginn === null ? 40 : 6, beginn === null ? 30 : 8); if (k.bis - q[1] >= 20 && q[0] - k.von >= 120) neu.set(k, [{ ...k, bis: Math.round(q[0]) }, { von: Math.round(q[1]), bis: k.bis, kat: GEBET, art: 'Gebet', titel: '', unsicher: !sicher }]);
+  } return l.flatMap(k => neu.get(k) || [k]);
+}
+// Auf der Folie steht nur „Gedicht“
+const gedichtfolie = g => ['deu3', 'deu6'].some(n => { const t = (g && g[n]) || ''; return t.length < 90 && /(?:^|\n)[^\p{L}\n]*(?:kinder)?gedichte?[^\p{L}\n]*(?:\n|$)/iu.test(t); });
 async function gottesdienst(d, hoere, nachlesen = async () => '') {
-  const folien = []; for (const f of d.folien) { const x = await S.liesBild(async (s, a) => (d.gelesen[f.bild] || {})[s + a] || '', new Map()); folien.push({ ...f, bibel: bibelfolie(d.gelesen[f.bild], x), kinder: !!(x && x.kinder) }); }
+  const folien = []; for (const f of d.folien) { const x = await S.liesBild(async (s, a) => (d.gelesen[f.bild] || {})[s + a] || '', new Map()); folien.push({ ...f, bibel: bibelfolie(d.gelesen[f.bild], x), kinder: !!(x && x.kinder), gedicht: gedichtfolie(d.gelesen[f.bild]) }); }
   // Derselbe einzelne Vers immer wieder ist die neutrale Folie, keine Predigt
   const einzeln = f => f.bibel && f.bibel.titel && !f.bibel.titel.includes('-') ? f.bibel.titel : '', neutral = folien.map(einzeln).filter((t, i, l) => t && l.filter(x => x === t).length >= 3); for (const f of folien) if (neutral.includes(einzeln(f))) f.bibel = null;
   for (const f of folien) if (f.bibel && !f.bibel.titel) f.bibel.titel = await nachlesen(f);
@@ -199,5 +221,5 @@ async function nachrechnen(datei) {
     const r = await gottesdienst({ ...g, ist }, async (a, e) => g.text.filter(t => t[1] > a && t[0] < e)), v = vergleiche(r.kapitel, g.soll, g); console.log('=== ' + i + ', gehört: ' + r.stellen + ' Stellen, ' + r.gehoert + ' s'); for (const z of v.zeilen) console.log('  ' + z); for (const [n, w] of Object.entries({ ...v.zahl, 'gehörte Sekunden': r.gehoert })) summe[n] = (summe[n] || 0) + w;
   } console.log(summe);
 }
-module.exports = { bibelstelle, bibelfolie, hoerbar, pause, ablauf, reime, deuteGehoertes, eroeffnung, nachhoeren, gottesdienst, vergleiche };
+module.exports = { bibelstelle, bibelfolie, hoerbar, pause, ablauf, reime, deuteGehoertes, eroeffnung, nachhoeren, schlussgebete, gottesdienst, vergleiche };
 if (require.main === module) nachrechnen(process.argv[3]).catch(x => { console.log('FEHLER: ' + x.stack); process.exitCode = 1; });
