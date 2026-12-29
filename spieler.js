@@ -3,7 +3,7 @@
 'use strict';
 const Spieler = (() => {
   const YT = 'https://www.youtube.com', $ = id => document.getElementById(id), K = Kern;
-  let basis = [], liste = [], nr = 0, zufall = false, steht = false, rahmen = null, uhr = 0, dran = false, laeuft = false, fertig = false, pannen = 0, wach = null, melde = () => {};
+  let basis = [], liste = [], nr = 0, reihe = false, zufall = false, steht = false, rahmen = null, uhr = 0, dran = false, laeuft = false, fertig = false, pannen = 0, wach = null, melde = () => {};
   const sende = o => rahmen && rahmen.contentWindow && rahmen.contentWindow.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...o }), YT);
   const befehl = (func, ...args) => rahmen && rahmen === ton ? TONBEFEHL[func] && TONBEFEHL[func](...args) : sende({ event: 'command', func, args });
   // ---------- Ton ----------
@@ -28,7 +28,7 @@ const Spieler = (() => {
     const m = navigator.mediaSession; if (!m) return; const an = rahmen && rahmen === ton, s = liste[nr], tu = (was, f) => { try { m.setActionHandler(was, an && f ? f : null); } catch (e) { /* kennt der Browser nicht */ } };
     gemerkt = null; m.metadata = an && window.MediaMetadata ? new MediaMetadata({ title: s.titel, artist: [s.art, s.info].filter(Boolean).join(', '), album: 'Klosterkirche Hennef', artwork: [192, 512].map(g => ({ src: new URL('kirche-' + g + '.png', location.href).href, sizes: g + 'x' + g, type: 'image/png' })) }) : null;
     tu('play', () => { if (!laeuft) umschalten(); }); tu('pause', () => { if (laeuft) umschalten(); }); tu('seekto', e => geheZu(s.t + e.seekTime));
-    const reihe = liste.length > 1; tu('previoustrack', reihe && (() => gehe(nr - 1))); tu('nexttrack', reihe && (() => gehe(nr + 1))); tu('seekbackward', !reihe && (() => springe(-10))); tu('seekforward', !reihe && (() => springe(10))); if (an) stelle();
+    const mehrere = liste.length > 1; tu('previoustrack', mehrere && (() => gehe(nr - 1))); tu('nexttrack', mehrere && (() => gehe(nr + 1))); tu('seekbackward', !mehrere && (() => springe(-10))); tu('seekforward', !mehrere && (() => springe(10))); if (an) stelle();
   }
   let gemerkt = null; // zuletzt gemeldete Stelle: Nur Abweichungen melden, sonst springt der Punkt am Sperrbildschirm beim Ziehen
   function stelle() {
@@ -80,7 +80,10 @@ const Spieler = (() => {
   const logo = () => { const b = document.createElement('img'); b.alt = ''; b.src = 'kirche-512.png'; return b; };
   // Zugang zum Ton war beim Tippen noch nicht da
   async function ladeTonNach(n, ab, nochmal) { if (!nochmal && await quelle.neu()) { if (rahmen === ton && nr === n) starte(n, ab, true); } else if (rahmen === ton && nr === n) tonPanne(ab); }
-  function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { fertig = true; dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = 'Playlist zu Ende'; } }
+  function weiter() { if (nr < liste.length - 1) starte(nr + 1); else { fertig = true; dran = false; spielt = false; laeuft = false; befehl('pauseVideo'); wachbleiben(false); zeige(); $('sInfo').textContent = liste[nr].ganz ? 'Gottesdienst zu Ende' : 'Playlist zu Ende'; } }
+  // Ganzer Gottesdienst: Die Kapitel (ganz) schließen lückenlos aneinander an. Der Player läuft an der Grenze einfach weiter, nur die Anzeige wechselt. Gemischt gilt das nicht.
+  const amStueck = () => liste === basis && !!liste[nr].ganz, bei = z => { let i = liste.length - 1; while (i > 0 && liste[i].t > z + 0.3) i--; return i; };
+  function wechsle(n) { nr = n; zieht = false; zeige(); if (rahmen === ton) sperrbild(); uhrzeit(); }
   let sprung = 0, gemeldet = 0, spielt = false; // Zeitpunkt der letzten Zeitangabe; Player meldet ausdrücklich „spielt“
   // Das Ende überwacht die App selbst: YouTube beachtet eine mitgegebene Endzeit nicht zuverlässig.
   function stand(zustand, neu) {
@@ -96,6 +99,10 @@ const Spieler = (() => {
     }
     if (zustand !== undefined) { l = zustand === 1 || zustand === 3; spielt = zustand === 1; }
     if (l !== laeuft) { laeuft = l; wachbleiben(l); zeige(); }
+    if (dran && amStueck() && nr < liste.length - 1) {
+      if (zustand === 0) nr = liste.length - 1; // Video ist aus, bevor alle Kapitel dran waren
+      else { const n = bei(zeit); if (n > nr || (n < nr && zeit < s.t - 5 && Date.now() > sprung && Date.now() - seit > 3000)) wechsle(n); return; } // zurück nur, wenn im Player selbst gespult wurde, nicht bei Nachzüglern
+    }
     if (dran && (zustand === 0 || (s.ende && zeit >= s.ende - (zustand === 2 ? 2 : 0.3)))) weiter();
   }
   const dauer = x => { x = Math.max(0, Math.floor(x)); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), z = String(x % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + z : m + ':' + z; };
@@ -111,7 +118,7 @@ const Spieler = (() => {
   $('sBalken').oninput = () => { zieht = true; const x = +$('sBalken').value; text(x); balken(x); }; // beim Ziehen nur zeigen, erst beim Loslassen springen
   $('sBalken').onchange = () => { const x = +$('sBalken').value; zieht = false; geheZu(liste[nr].t + x); };
   // Bleiben Zeitangaben aus, obwohl das Lied spielt, zählt die eigene Uhr weiter
-  setInterval(() => { const s = liste[nr]; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && zeit + (Date.now() - gemeldet) / 1000 * tempo >= s.ende) weiter(); }, 500);
+  setInterval(() => { const s = liste[nr]; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && zeit + (Date.now() - gemeldet) / 1000 * tempo >= s.ende) { if (amStueck() && nr < liste.length - 1) wechsle(nr + 1); else weiter(); } }, 500);
   let zeit;
   // Geschwindigkeit: bleibt beim nächsten Lied, nach dem Neustart der App wieder 1. YouTube setzt sie bei jedem neuen Video zurück, deshalb wird sie neu gesetzt, sobald das Lied läuft.
   // Meldet YouTube später etwas anderes (im Player selbst umgestellt oder live am aktuellen Punkt), gilt das.
@@ -126,13 +133,13 @@ const Spieler = (() => {
     if (d.event === 'onReady' || d.event === 'initialDelivery') { steht = true; clearInterval(uhr); for (const x of ['onStateChange', 'onError']) befehl('addEventListener', x); }
     if (d.event === 'onError') {
       melde('„' + liste[nr].titel + '“ lässt sich hier nicht abspielen' + ([101, 150].includes(d.info) ? ' (Einbetten ist nicht erlaubt).' : '.'));
-      if (++pannen < Math.min(3, liste.length)) weiter(); return; // bei mehreren Fehlern nicht endlos springen
+      if (!liste[nr].ganz && ++pannen < Math.min(3, liste.length)) weiter(); return; // bei mehreren Fehlern nicht endlos springen
     }
     if (d.event === 'onStateChange') return stand(typeof d.info === 'number' ? d.info : undefined);
     if (d.info && typeof d.info === 'object') { if (dran && d.info.duration > 0) gesamt = d.info.duration; if (typeof d.info.playbackRate === 'number') pruefeTempo(d.info.playbackRate); stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
   });
   const umschalten = () => !rahmen && halt !== null ? starte(nr, halt) : !rahmen ? spiele(basis, basis.indexOf(liste[nr]), melde) : fertig ? starte(nr) : befehl(laeuft ? 'pauseVideo' : 'playVideo'); // nach dem Ende: Lied von vorn
-  const aktuell = () => rahmen || halt !== null ? { video: liste[nr].video, kid: liste[nr].kid, laeuft, fertig, liste: basis } : null;
+  const aktuell = () => rahmen || halt !== null ? { video: liste[nr].video, kid: liste[nr].kid, laeuft, fertig, liste: basis, ganz: !!liste[nr].ganz, reihe: reihe && liste === basis, geladen: !!rahmen } : null; // reihe: ganzer Gottesdienst oder Gruppe
   // Noch nichts gestartet: Lied nur anzeigen, YouTube wird erst beim Abspielen geladen
   function zeigeBereit(n) {
     nr = n; const s = liste[nr], mitTon = K.nurTon(s.video), b = mitTon ? logo() : document.createElement('img'); if (!mitTon) { b.alt = ''; b.src = 'https://i.ytimg.com/vi/' + s.video + '/mqdefault.jpg'; } $('spieler').classList.toggle('ton', mitTon); b.onclick = umschalten;
@@ -140,8 +147,8 @@ const Spieler = (() => {
     if (halt !== null) { text(halt - s.t); balken(halt - s.t); }
   }
   // Stand zum Merken und Wiederherstellen; wiederhergestellt wird angehalten, weiter geht es erst auf Tippen
-  const zustand = () => liste.length && (rahmen || halt !== null) ? { basis, liste, nr, zeit: Math.floor(!rahmen ? halt : fertig ? liste[nr].t : dran ? zeit : beginn) } : null;
-  function stelleHer(z) { if (rahmen) return; basis = z.basis; liste = z.liste; const s = liste[z.nr]; halt = z.zeit >= s.t && (!s.ende || z.zeit < s.ende - 1) ? z.zeit : s.t; zeigeBereit(z.nr); }
+  const zustand = () => liste.length && (rahmen || halt !== null) ? { basis, liste, nr, reihe, zeit: Math.floor(!rahmen ? halt : fertig ? liste[nr].t : dran ? zeit : beginn) } : null;
+  function stelleHer(z) { if (rahmen) return; basis = z.basis; liste = z.liste; reihe = !!z.reihe; const s = liste[z.nr]; halt = z.zeit >= s.t && (!s.ende || z.zeit < s.ende - 1) ? z.zeit : s.t; zeigeBereit(z.nr); }
   function bereit(l) {
     if (rahmen || halt !== null) return; const gleich = l.length && liste.length && l[0].video === liste[0].video && l[0].kid === liste[0].kid && nr === 0;
     basis = liste = l; if (!l.length) $('spieler').hidden = true; else if (!gleich || $('spieler').hidden) zeigeBereit(0); else zeige();
@@ -152,15 +159,17 @@ const Spieler = (() => {
   function setzeZufall(an) { zufall = an; if ((rahmen || halt !== null) && liste.length) { nr = ordne(liste[nr]); zeige(); } }
   // l: [{ video, kid, t, ende, titel, info }]; ab weglassen = von vorn, bei Zufall mit irgendeinem Lied
   // reihe: immer der Reihe nach, auch bei eingeschaltetem Zufall
-  function spiele(l, ab, melder, reihe) { if (!l.length) return; melde = melder || melde; basis = l; pannen = 0; zeit = undefined; if (reihe) { liste = basis; return starte(ab || 0); } starte(ordne(l[ab === undefined ? zufall ? Math.floor(Math.random() * l.length) : 0 : ab])); }
+  function spiele(l, ab, melder, folge) { if (!l.length) return; reihe = !!folge; melde = melder || melde; basis = l; pannen = 0; zeit = undefined; if (reihe) { liste = basis; return starte(ab || 0); } starte(ordne(l[ab === undefined ? zufall ? Math.floor(Math.random() * l.length) : 0 : ab])); }
   $('sPause').onclick = umschalten;
   const gehe = n => { if (n < 0 || n >= liste.length) return; if (!rahmen && halt !== null) halt = liste[n].t; (rahmen ? starte : zeigeBereit)(n); };
   $('sVor').onclick = () => gehe(nr - 1); $('sNach').onclick = () => gehe(nr + 1);
-  function springe(um) { // bleibt innerhalb des Liedes
+  function springe(um) { // bleibt innerhalb des Liedes, beim ganzen Gottesdienst nicht
     geheZu(zeit + (spielt ? Math.min(3, (Date.now() - gemeldet) / 1000) * tempo : 0) + um);
   }
   function geheZu(ziel) {
-    if (!rahmen || !dran) return; const s = liste[nr], e = s.ende || gesamt;
+    if (!rahmen || !dran) return;
+    if (amStueck()) { const e = liste[liste.length - 1].ende || gesamt; ziel = Math.max(0, e ? Math.min(ziel, e - 2) : ziel); const n = bei(ziel); if (n !== nr) { zeit = ziel; wechsle(n); } } // auch über Kapitelgrenzen
+    const s = liste[nr], e = s.ende || gesamt;
     zeit = Math.max(s.t, Math.min(ziel, e ? Math.max(s.t, e - 2) : Infinity)); gemeldet = Date.now(); sprung = gemeldet + 1500; befehl('seekTo', zeit, true); uhrzeit();
   }
   $('sMinus').onclick = () => springe(-10); $('sPlus').onclick = () => springe(10);

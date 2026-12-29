@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.6'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.7'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -238,7 +238,14 @@
     return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || anzeige(k.art) || 'Ohne Titel', art: k.titel ? anzeige(k.art) : '', musik: K.istMusik(k), teilen: K.darfTeilen(v.id, k), live: istLive(v) && k.id !== 'ganz' || undefined, info: wann(v) }; }
   // Der ganze Gottesdienst am Stück, ohne Kapitelgrenzen. Live (jetzt): wie bei YouTube einfach am aktuellen Punkt mitlaufen
   const ganzerEintrag = v => ({ id: 'ganz', t: 0, titel: istLive(v) ? 'Live mithören' : 'Ganzer Gottesdienst' }), ganzStueck = v => ({ ...stueck(v, ganzerEintrag(v), [ganzerEintrag(v)]), jetzt: istLive(v) || undefined });
-  const ganzKnopf = v => spielknopf(v.id, 'ganz', ganzerEintrag(v).titel, () => Spieler.spiele([ganzStueck(v)], 0, melde));
+  // Mit Kapiteln: jedes ein Eintrag (ganz), lückenlos aneinander, damit auch die Pausen dazwischen zu hören sind. Beginnt das erste erst später, steht „Beginn“ davor. Live und ohne Kapitel bleibt es ein Stück.
+  function ganzeListe(v) {
+    const alle = istLive(v) ? [] : sicht(v), l = []; for (const k of alle) { const s = stueck(v, k, alle); if (!l.length || s.t > l[l.length - 1].t) l.push(s); }
+    if (l.length < 2) return [ganzStueck(v)]; if (l[0].t > 15) l.unshift({ ...ganzStueck(v), titel: 'Beginn' }); else l[0].t = 0;
+    return l.map((s, i) => ({ ...s, ende: i < l.length - 1 ? l[i + 1].t : v.dauer > s.t ? v.dauer : 0, ganz: true }));
+  }
+  const ganzKnopf = v => spielknopf(v.id, 'ganz', ganzerEintrag(v).titel, () => { const l = ganzeListe(v); if (l.length > 1 && istZu(v.id)) { klappe().einzeln.set(v.id, false); zeigeKlappen(); } spieleReihe(l); });
+  const spieleReihe = l => { folgtKapitel = ''; letzteGruppe = null; Spieler.spiele(l, 0, melde, true); };
   // Teilen bei YouTube: Link mit Startzeit und kurzem Text. Der Zugangscode geht nie mit.
   async function teile(text) {
     if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -269,6 +276,7 @@
   $('toSenden').onclick = async () => { const kopiert = kopiere(tonText); /* nicht abwarten: Das Teilen-Fenster geht nur direkt nach dem Tippen auf */ try { await navigator.share({ files: [tonDatei], text: tonText }); $('dTon').close(); if (await kopiert) melde('Fehlen Titel und Datum im Chat? Sie sind kopiert, du kannst sie dort einfügen.'); } catch (e) { if (e.name !== 'AbortError') { $('toSenden').hidden = $('toText').hidden = true; $('toStand').textContent = 'Senden geht hier nicht. Bitte herunterladen und die Datei von dort verschicken.'; } } };
   $('toLink').onclick = () => { $('dTon').close(); teile(tonLink); };
   $('toLaden').onclick = () => { const l = el('a'), u = URL.createObjectURL(tonDatei); l.href = u; l.download = tonDatei.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); $('dTon').close(); };
+  const eigen = s => { const v = s.ganz && daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : s; }; // Kapitel aus dem ganzen Gottesdienst mit seinen eigenen Zeiten
   const teileStueck = s => K.nurTon(s.video) ? teileTon(s) : teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? dauer(s.t, s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
   const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
   let gefunden = [], uebrige = []; // gefunden: was der große Play-Knopf und Zufall spielen, nur VORTRAG; uebrige Musik nur, wenn davon nichts in der Liste ist
@@ -305,8 +313,9 @@
   const PLAY = 'M8 4.500v15L20 12z';
   function spielknopf(video, kid, name, starte) {
     const p = el('button', null, 'spielknopf'); p.type = 'button'; Object.assign(p.dataset, { video, kid, name }); p.append(symbol(PLAY, 'iPlay'), symbol('M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', 'iPause'));
-    p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === video && s.kid === kid) Spieler.umschalten(); else starte(); }; return p;
+    p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === video && passt(s, kid) && !(s.ganz && s.fertig)) Spieler.umschalten(); else starte(); }; return p;
   }
+  const passt = (s, kid) => s.kid === kid || (kid === 'ganz' && s.ganz); // Knopf am Gottesdienst: gilt für alle seine Kapitel, wenn er ganz läuft
   // Play mit Anzahl und Zufallsknopf, gleich für Suche und Playlists
   let zufall = lies('zufall') === '1'; Spieler.setzeZufall(zufall);
   const zeigeZufall = () => document.querySelectorAll('.zufall').forEach(b => b.setAttribute('aria-pressed', zufall));
@@ -322,23 +331,40 @@
   }
   $('sKnoepfe').prepend(zufallsknopf());
   { const b = el('button'); b.type = 'button'; b.id = 'sTeilen'; b.title = 'Teilen'; b.setAttribute('aria-label', 'Teilen'); b.append(symbol('M15.700 6.300 8.300 10.700M8.300 13.300l7.400 4.400M20.500 5a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M8.500 12a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M20.500 19a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0'));
-    b.onclick = () => { const s = Spieler.gezeigt(); if (s && teilbar(s)) teileStueck(s); }; $('sSeite').append(b); }
-  function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : s.kid === b.dataset.kid), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
+    b.onclick = () => { const s = Spieler.gezeigt(); if (s && teilbar(s)) teileStueck(eigen(s)); }; $('sSeite').append(b); }
+  function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : passt(s, b.dataset.kid)), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', () => { const s = Spieler.gezeigt(); $('sTeilen').hidden = !s || !teilbar(s); spielknoepfe(); folge(); });
   // Playlist der Reihe nach: Kommt ein anderer Titel dran oder geht die Playlist neu auf, springt die Liste zu ihm; darüber steht der Kopf der Playlist (.oben).
   // Scrollt man selbst, läuft alles normal mit, bis der nächste Titel kommt. Wird gerade gescrollt, wartet der Sprung, bis eine Sekunde Ruhe ist
   let selbst = 0, sprungZu = -1, warteUhr = 0; // selbst: wann zuletzt von Hand gescrollt wurde; sprungZu: Stelle des letzten eigenen Sprungs
-  const gescrollt = () => { if (Math.abs(scrollY - sprungZu) < 3) return; sprungZu = -1; selbst = Date.now(); for (const x of document.querySelectorAll('#lInhalt .oben')) x.classList.remove('oben'); }; addEventListener('scroll', gescrollt, { passive: true });
+  const gescrollt = () => { if (Math.abs(scrollY - sprungZu) < 3) return; sprungZu = -1; selbst = Date.now(); for (const x of document.querySelectorAll('.oben')) x.classList.remove('oben'); }; addEventListener('scroll', gescrollt, { passive: true });
   addEventListener('click', () => { selbst = 0; }, true); // wer tippt, scrollt nicht mehr
   let folgt = '', quelle = {}; // quelle: aus welcher Playlist gespielt wird; gilt weiter, wenn sie sich währenddessen ändert
   function folge() {
     const s = Spieler.aktuell(), alle = [...document.querySelectorAll('#lInhalt .pl')]; if (s && s.liste !== quelle.liste) quelle = { liste: s.liste };
     const gleich = s && !s.fertig ? alle.filter(d => spieltListe(d.querySelector('.pille').liste())) : [], d = gleich.find(x => x.offen()) || gleich[0] || alle.find(x => x.dataset.id === quelle.id); if (gleich.length) quelle.id = d.dataset.id;
-    if ($('dListen').hidden) { folgt = ''; return; } if (sprungZu >= 0 && folgt) gescrollt(); // der Player kann sich melden, bevor das Scrollen gemeldet ist
+    if ($('dListen').hidden) { folgt = ''; return folgeKapitel(s); } folgtKapitel = ''; if (sprungZu >= 0 && folgt) gescrollt(); // der Player kann sich melden, bevor das Scrollen gemeldet ist
     const li = s && !s.fertig && !zufall && d && d.offen() ? d.zeileVon(s) : null, was = li ? [d.dataset.id, s.video, s.kid].join(' ') : '';
     const neu = was !== folgt, kopf = li && d.querySelector('.plkopf'); for (const x of document.querySelectorAll('#lInhalt .oben')) if (neu || x !== kopf) x.classList.remove('oben');
     clearTimeout(warteUhr); const ruhe = 1000 - (Date.now() - selbst); if (li && neu && ruhe > 0) { warteUhr = setTimeout(folge, ruhe); return; }
     if (li && (neu || sprungZu >= 0)) { scrollBy(0, li.getBoundingClientRect().top - kopf.getBoundingClientRect().height); sprungZu = scrollY; kopf.classList.add('oben'); } folgt = was;
+  }
+  // Dasselbe bei den Aufnahmen, wenn ein ganzer Gottesdienst oder eine Gruppe läuft: Das Kapitel steht oben unter dem Kopf seines Gottesdienstes.
+  // Liegt es in einer zugeklappten Gruppe, geht sie auf und danach wieder zu; von Hand Zugeklapptes bleibt zu. Bei der Suche springt nichts.
+  let folgtKapitel = '', letzteGruppe = null, vonSelbst = null; // letzteGruppe: Gruppe des letzten Kapitels; vonSelbst: hier geöffnete
+  function folgeKapitel(s) {
+    clearTimeout(warteUhr); if ($('liste').hidden) { folgtKapitel = ''; return; } if (sprungZu >= 0 && folgtKapitel) gescrollt();
+    const los = () => { for (const x of document.querySelectorAll('#videos .oben')) x.classList.remove('oben'); };
+    if (!s || !s.reihe || s.fertig || !s.geladen || sucht()) return los();
+    const b = document.querySelector('#videos > [data-gottesdienst="' + s.video + '"]'), was = s.video + ' ' + s.kid, neu = was !== folgtKapitel; if (!b || b.classList.contains('zu')) { folgtKapitel = ''; return los(); }
+    const ruhe = 1000 - (Date.now() - selbst); if (neu && ruhe > 0) { los(); warteUhr = setTimeout(folge, ruhe); return; }
+    const p = [...b.querySelectorAll('.kapitel > .knoepfe > .spielknopf')].find(x => x.dataset.kid === s.kid), li = p && p.closest('li'), g = li && li.gruppe, kopf = b.querySelector('.vkopf');
+    if (neu && li) {
+      const id = g ? g.gid : ''; if (vonSelbst && vonSelbst !== id) { const alt = [...b.querySelectorAll('.gruppenzeile')].find(x => x.gid === vonSelbst); if (alt) alt.klappe(false); vonSelbst = null; }
+      if (g && li.hidden && letzteGruppe !== id) { g.klappe(true); vonSelbst = id; } letzteGruppe = id;
+    }
+    if (!li || li.hidden) { folgtKapitel = ''; return los(); }
+    if (neu || sprungZu >= 0) { kopf.style.setProperty('--unter', $('qFeld').offsetHeight + 'px'); kopf.classList.add('oben'); scrollBy(0, li.getBoundingClientRect().top - $('qFeld').offsetHeight - kopf.getBoundingClientRect().height); sprungZu = scrollY; } folgtKapitel = was;
   }
   // Geschwindigkeit wählen, Stufen wie bei YouTube, 1x in der Mitte
   for (const b of document.querySelectorAll('.tempo')) b.onclick = () => {
@@ -359,11 +385,11 @@
     const art = g.art === 'Predigt' ? (g.mehrere ? g.nr + '. ' : '') + 'Predigt' + (g.stelle ? ': ' + g.stelle : '') : g.art, anzahl = MEHRERE[g.art] ? teil.length + ' ' + MEHRERE[g.art] : [...new Set(teil.map(kurzArt))].join(', '), id = v.id + g.art + (g.nr || (MEHRERE[g.art] ? teil[0].id : '')), li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
     const laeuft = istLive(v) && g.bis === alle.length - 1, istAuf = () => umgeschaltet.has(id) ? umgeschaltet.get(id) : laeuft; // was live gerade läuft, bleibt offen
     const klappe = () => { const auf = istAuf(); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
-    for (const z of zeilen) z.classList.add('ingruppe'); klappe();
-    a.type = 'button'; a.onclick = () => { umgeschaltet.set(id, !istAuf()); klappe(); };
+    for (const z of zeilen) { z.classList.add('ingruppe'); z.gruppe = li; } klappe(); li.gid = id; li.klappe = auf => { umgeschaltet.set(id, auf); klappe(); };
+    a.type = 'button'; a.onclick = () => { if (vonSelbst === id) vonSelbst = null; li.klappe(!istAuf()); folge(); };
     d.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', art), el('span', anzahl + (ende ? ', ' + dauer(lieder[0].t, ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', vonBis(lieder[0].t, ende)), d);
     const p = spielknopf(v.id, '', art + ', ' + anzahl, () => {}); p.gruppe = teil.map(k => k.id);
-    p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid)) Spieler.umschalten(); else Spieler.spiele(lieder, 0, melde, true); };
+    p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid) && !s.fertig) Spieler.umschalten(); else spieleReihe(lieder); };
     kn.append(p); li.append(a, kn); return li;
   }
   // Gottesdienste ein- und ausklappen: anfangs alle zu, nur der neueste oder der laufende ist offen. Beim Suchen sind die Treffer offen, mit Filter nur bis WENIGE Einträge. Suche und Filter haben je einen eigenen Zustand.
@@ -431,7 +457,7 @@
       const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
       const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise'));
       const pfeil = el('button', null, 'vpfeil'), unter = t.lastChild; pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum)); unter.dataset.auf = v.titel; unter.dataset.zu = l.length ? l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') : v.titel;
-      pfeil.onclick = t.onclick = () => { klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); }; const pk = ganzKnopf(v); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
+      pfeil.onclick = t.onclick = () => { klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); folge(); }; const pk = ganzKnopf(v); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && !K.nurTon(v.id) && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && !K.nurTon(v.id) && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], K.darfTeilen(v.id) && ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
@@ -477,9 +503,11 @@
     $('videos').replaceChildren(...zeilenAlle); zeigeKlappen(); zeigeEnde(); $('anzahl').replaceChildren(el('b', n), n === 1 ? ' Eintrag' : ' Einträge');
     if (!gefunden.length) gefunden = uebrige;
     $('tKnoepfe').hidden = !gefunden.length; $('tKnoepfe').querySelector('.pille span').textContent = gefunden.length; $('tKnoepfe').querySelector('.pille small').textContent = gefunden.length === 1 ? 'Lied' : 'Lieder'; $('tKnoepfe').querySelector('.pille').disabled = !gefunden.length; $('tKnoepfe').querySelector('.pille').dataset.name = zahlLieder(gefunden.length) + ' abspielen'; Spieler.bereit(gefunden);
-    { const nach = new Map(daten.videos.map(v => [v.id, v])), sichten = new Map(); Spieler.erneuere(s => { if (s.kid === 'ganz') { const w = sichtbare().find(x => x.id === s.video); return w ? ganzStueck(w) : null; } const v = nach.get(s.video); if (!v) return null; if (!sichten.has(v)) sichten.set(v, sicht(v)); const alle = sichten.get(v), k = alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : null; }); } // Änderungen gelten auch für das, was schon im Player steht
+    { const nach = new Map(daten.videos.map(v => [v.id, v])), sichten = new Map(), ganze = new Map(); Spieler.erneuere(s => { if (s.ganz) { const w = nach.get(s.video); if (!w) return null; if (!ganze.has(w)) ganze.set(w, ganzeListe(w)); return ganze.get(w).find(x => x.ganz && x.kid === s.kid) || null; } if (s.kid === 'ganz') { const w = sichtbare().find(x => x.id === s.video); return w ? ganzStueck(w) : null; } const v = nach.get(s.video); if (!v) return null; if (!sichten.has(v)) sichten.set(v, sicht(v)); const alle = sichten.get(v), k = alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : null; }); } // Änderungen gelten auch für das, was schon im Player steht
+    { const z = Spieler.zustand(); if (z && !Spieler.aktuell().geladen && z.basis.length === 1 && z.basis[0].kid === 'ganz') { // noch als ein Stück gemerkt (vor Version 4.7 oder live gehört): an derselben Stelle auf Kapitel umstellen
+      const v = daten.videos.find(x => x.id === z.basis[0].video), l = v ? ganzeListe(v) : []; if (l.length > 1) Spieler.stelleHer({ basis: l, liste: l, nr: l.filter(s => s.t <= z.zeit).length - 1, zeit: z.zeit, reihe: true }); } }
     if (!$('dListen').hidden) zeigeListen();
-    sendeleiste(); spielknoepfe(); gezeichnet = lage();
+    sendeleiste(); spielknoepfe(); if ($('dListen').hidden) folge(); gezeichnet = lage();
   }
 
   // ---------- Eintrag ändern oder vorschlagen ----------
@@ -788,14 +816,14 @@
   { let b = null, l = null, alt = '';
     const merkePlayer = () => {
       const z = Spieler.zustand(); if (!z) return;
-      if (z.basis !== b || z.liste !== l) { b = z.basis; l = z.liste; const platz = new Map(b.map((s, i) => [s, i])); schreib('playerliste', JSON.stringify({ b, o: l.map(s => platz.get(s)) })); }
+      if (z.basis !== b || z.liste !== l) { b = z.basis; l = z.liste; const platz = new Map(b.map((s, i) => [s, i])); schreib('playerliste', JSON.stringify({ b, o: l.map(s => platz.get(s)), ...(z.reihe && { r: 1 }) })); }
       const s = JSON.stringify([z.nr, z.zeit]); if (s !== alt) schreib('player', alt = s);
     };
     ladePlayer = (pl, stelle) => { try {
       const p = JSON.parse(pl), [nr, zeit] = JSON.parse(stelle), zahl = x => Number.isInteger(x) && x >= 0;
       const gut = p.b.length && p.b.every(s => K.ID.test(s.video) && typeof s.kid === 'string' && zahl(s.t) && zahl(s.ende) && typeof s.titel === 'string') && p.o.length === p.b.length && new Set(p.o).size === p.b.length && p.o.every(i => p.b[i]) && p.b[p.o[nr]] && zahl(zeit);
       if (gut) p.b.forEach(s => { s.info = mitFest(s.info); }); // früher ohne Feiertag gemerkt
-      if (gut) Spieler.stelleHer({ basis: p.b, liste: p.o.some((x, i) => x !== i) ? p.o.map(i => p.b[i]) : p.b, nr, zeit });
+      if (gut) Spieler.stelleHer({ basis: p.b, liste: p.o.some((x, i) => x !== i) ? p.o.map(i => p.b[i]) : p.b, nr, zeit, reihe: !!p.r });
     } catch (e) { /* nichts gemerkt */ } };
     if (lies('code') || verwaltet()) ladePlayer(lies('playerliste'), lies('player'));
     document.addEventListener('spieler', merkePlayer); setInterval(merkePlayer, 2000);
