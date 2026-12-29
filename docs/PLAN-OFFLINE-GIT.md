@@ -1,81 +1,78 @@
-# Plan: KKH Offline bei GitHub
+# Plan: KKH Offline ganz bei GitHub
 
-Stand 29.12.2026. **Nur geplant, noch nichts gebaut.** Ergänzt `PLAN-TON.md` und ersetzt dort den Satz „Bei Cloudflare liegt nur Ton“: Folien dürfen vorübergehend dort liegen.
+Stand 29.12.2026. Ergänzt `PLAN-TON.md`. **Geplant.** Gebaut ist nur die Spracherkennung (Schritt 3, „Sprache erkennen“ im Daten-Repo).
 
-**Ziel:** Ein Rechner legt nur noch Ton und Folien ab. Den Rest erledigen GitHub und Claude in der Cloud, ohne dass der Laptop an sein muss.
+**Ziel (Wunsch vom 29.12.2026):** Alles läuft bei GitHub. Der Kirchenrechner schickt nur die Aufnahme und darf dann aus. Der Laptop wird nicht gebraucht, außer um die alten Videos von der Festplatte hochzuladen.
 
 ## Ablauf
 
-| | Wo | Was | Claude |
-|---|---|---|---|
-| 1 | Kirchenrechner (neue) oder Laptop (alte aus Takeout) | zieht den Ton heraus und macht aus dem Video einen kleinen **Folienfilm**; lädt beides nach `kkh-eingang` | nein |
-| 2 | GitHub | misst Pegel, erkennt Folienwechsel mit Zeiten, wandelt Sprache **nur an den Übergängen** in Text um, legt eine kurze Übersicht und die Folienblätter ab | nein |
-| 3 | GitHub | ruft Claude mit der Kennung auf | nein |
-| 4 | Claude in der Cloud | liest Übersicht und Folienblätter, legt die Kapitel fest, sendet die Tabelle | **ja, mit dem Abo** |
-| 5 | GitHub (wie heute) | gibt den Ton frei und trägt die Kapitel ein | nein |
-| 6 | GitHub, täglich | löscht Folien 14 Tage nach dem Eintragen; der Ton bleibt | nein |
-
-**Folienfilm statt fertigem Foliensatz:** Der Rechner nimmt nur etwa alle 5 Sekunden ein Bild und speichert sie als winzigen Film. Die Zeit steckt schon darin. Dafür genügt `ffmpeg`, das dort ohnehin gebraucht wird. Das Erkennen der Wechsel bleibt an einer Stelle bei GitHub, der Kirchenrechner braucht bei Verbesserungen kein Update. Das ganze Video wird nie hochgeladen. Größe am ersten Gottesdienst messen, geschätzt 1 bis 15 MB, bei starkem Bildrauschen mehr.
-
-## Wofür Claude gebraucht wird
-
-| Aufgabe | Programm | Claude |
+| | Wo | Was |
 |---|---|---|
-| Pausen, Wechsel zwischen Gesang und Rede, Beginn und Ende | ✔ | |
-| Folienwechsel, Sprache in Text | ✔ | |
-| Liedtitel zur Nummer im Verzeichnis | ✔ | |
-| Folie lesen: Nummer, Bibelstelle, Chor, Gruppe | später möglich (Texterkennung) | ✔ |
-| Art bestimmen: Chorlied, Gruppenlied, Gebet, Gedicht, Predigt | | ✔ |
-| Widersprüche zwischen Folie, Ansage und Pegel, `unsicher` setzen | | ✔ |
+| 1 | Kirchenrechner | lädt die fertige OBS-Aufnahme unverändert nach `kkh-eingang`, danach eine kleine Fertig-Datei mit Größe und Prüfsumme |
+| 2 | GitHub | sieht regelmäßig nach, prüft die Datei, zieht den Ton heraus, misst Pegel, erkennt Folienwechsel (`offline.js`) |
+| 3 | GitHub | erkennt Sprache an den Übergängen, auf mehrere Rechner verteilt |
+| 4 | Claude in der Cloud | bekommt Übersicht, Text und Folienblätter, legt die Kapitel fest, gibt die Tabelle verschlossen zurück |
+| 5 | GitHub | prüft die Tabelle und trägt sie ein; Benachrichtigung über die App |
+| 6 | GitHub, täglich | löscht Video und Folien 14 Tage nach dem Eintragen |
 
-Claude hört und sieht nichts selbst, sondern entscheidet anhand weniger Seiten. Das spart am meisten Verbrauch.
+## Kirchenrechner
 
-## Claude mit dem Abo
+**Vorschlag: das ganze Video schicken statt Ton und Folienfilm.** Eine Aufnahme hatte im Test 275 MB, nur etwa doppelt so viel wie der Ton allein (rund 130 MB). Dafür braucht der Rechner kein `ffmpeg` und rechnet nichts. Das ändert die frühere Entscheidung „kein Video bei Cloudflare, auch nicht vorübergehend“ und braucht deshalb ein Ja. Sonst bleibt es bei Ton und Folienfilm.
 
-Beide Wege gehen laut Anleitung mit dem Abo, ohne eigene Abrechnung über die Schnittstelle:
+- Hochladen dauert bei 10 Mbit/s etwa 4 Minuten, bei 40 Mbit/s etwa 1 Minute. Die Leitung in der Kirche vorher messen.
+- Wird der Rechner zu früh ausgeschaltet, geht es beim nächsten Einschalten weiter. Es geht nichts verloren, die Kapitel kommen nur später.
+- **Falls das zu lange dauert:** OBS teilt die Aufnahme in Stücke von 15 Minuten, und das Skript lädt sie schon während des Gottesdienstes gedrosselt hoch. Am Ende fehlt nur das letzte Stück. GitHub setzt sie zusammen. Vorher prüfen, ob an den Schnittstellen nichts fehlt und die Übertragung nicht leidet.
+- Der Schlüssel darf nur in `kkh-eingang` schreiben und lesen. Die Aufnahme bleibt 4 Wochen auf dem Rechner.
 
-| | Geplante Aufgabe in der Claude-Cloud (**empfohlen**) | Claude direkt in der GitHub-Action |
+## GitHub
+
+- Läuft im öffentlichen Daten-Repo, dort kosten Standard-Läufe keine Freiminuten.
+- **Start:** Eine kurze Prüfung sieht tagsüber etwa alle 30 Minuten in den Eingang, dazu ein Knopf von Hand. Der Kirchenrechner braucht so keinen GitHub-Schlüssel. Geplante Läufe können sich verspäten.
+- **Protokolle sind öffentlich:** nur Zahlen, nie Text, Titel, Datum, Kennung oder Zeiten. Keine Artefakte. Zwischenergebnisse liegen verschlossen in `kkh-eingang`.
+- Je Schritt ein Vermerk, damit nach einem Fehler nur der fehlende Schritt neu läuft. Nie zwei Läufe für denselben Gottesdienst.
+- Zeigt der Pegel Rede, aber es fehlt Text, wird die Stelle noch einmal gehört. Bekannte Erfindungen („Untertitelung …“, „Vielen Dank“, „Musik“) werden ausgefiltert.
+
+## Claude
+
+- Eine geplante Aufgabe in der Claude-Cloud, von GitHub über ihre eigene Adresse gestartet. Verbraucht das Abo-Kontingent, der Verlauf ist privat in der Claude-App.
+- Übersicht und Folienblätter bekommt sie über Adressen, die nach einigen Stunden ablaufen. So braucht Claude weder Zugangscode noch Cloudflare-Schlüssel.
+- Regeln der Einteilung: dieselben wie bei KKH Live und KKH Offline, an einer Stelle im Web-App-Repo.
+- Ist das Kontingent leer oder schlägt der Start fehl, versucht es der tägliche Lauf erneut. Ersatz, falls sich die Vorschau ändert: Claude direkt in der Action mit `CLAUDE_CODE_OAUTH_TOKEN`.
+- **Noch zu prüfen:** wie viel Text der Aufruf erlaubt und auf welchem Weg die fertige Tabelle am einfachsten zurückkommt.
+
+## Speicher (10 GB frei)
+
+| Was | Bleibt | Platz |
 |---|---|---|
-| Start | GitHub ruft eine eigene Adresse mit Schlüssel auf und nennt die Kennung | als Schritt im Ablauf |
-| Verlauf | in der Claude-App zu sehen, privat; man kann dort nachfragen | nur im Protokoll bei GitHub |
-| Schlüssel bei GitHub | darf nur diese eine Aufgabe starten | gilt für das Abo (`claude setup-token`) |
-| Haken | noch Vorschau, kann sich ändern | jeder Fehler im Ablauf betrifft den Abo-Schlüssel |
+| Ton der 61 alten Gottesdienste | ja | je rund 130 MB, zusammen rund 8 GB |
+| Videos und Folien im Eingang | 14 Tage nach dem Eintragen | je Gottesdienst rund 275 MB |
+| Ton der neuen Gottesdienste | nein, sie laufen weiter über YouTube | – |
 
-Beides verbraucht das normale Abo-Kontingent. Ist es leer, wartet der Gottesdienst und der tägliche Lauf versucht es noch einmal. Ändert sich die Vorschau, bleibt der zweite Weg als Ersatz.
+Das ist knapp. Alte Gottesdienste deshalb einzeln hochladen und den Eingang gleich nach dem Prüfen leeren. Vor dem ganzen Bestand eine Grenze einbauen, die vorher warnt. Reicht es nicht, den Ton kleiner speichern.
 
-## Welches Repo
+## KKH Live
 
-Die Auswertung läuft im **öffentlichen** Daten-Repo (Entscheidung vom 29.12.2026): Standard-Läufe kosten dort keine Freiminuten. Dafür gilt streng:
-- Im Protokoll stehen nur Zahlen und Neutrales, nie Text, Titel, Datum oder Kennung. Keine Artefakte, die kann dort jeder Angemeldete herunterladen.
-- Ton und Folienfilm kommen direkt aus Cloudflare und verschwinden mit dem GitHub-Rechner.
-- Text, Übersicht und Folienblätter werden verschlüsselt, bevor sie abgelegt werden, und liegen im Eingang bei Cloudflare, nicht im Repo.
-- Sparsam bleiben: nur Übergänge erkennen, die 61 alten über mehrere Tage verteilen.
-- Das Programm bleibt `laptop/offline.js`: dieselbe Auswertung auf Laptop und GitHub.
-
-## Regeln
-- Der Kirchenrechner bekommt nur den Schlüssel für `kkh-eingang`.
-- Claude bekommt keinen Zugangscode: Zum Senden genügt der öffentliche Schlüssel, mit dem auch der Laptop die Tabellen verschließt. Zum Lesen der Übersicht bekommt es einen eigenen Schlüssel, der nur dafür gilt.
-- Erst wenn Ton und Folien vollständig da sind, startet die Auswertung. Nie zwei Läufe für denselben Gottesdienst.
-- Klappt etwas nicht, bleibt alles liegen und die Verwaltung bekommt eine Benachrichtigung.
-- KKH Live bleibt vorerst: Damit stehen Kapitel schon während der Übertragung in der App. Erst wenn der neue Weg mehrmals genauso gut war, entscheiden, ob er KKH Live ersetzt. Dann kämen die Kapitel erst nach dem Gottesdienst.
+Bleibt, bis der neue Weg es ersetzen kann. Entscheidung nach Stufe 5. Unterschied: KKH Live zeigt Kapitel schon während der Übertragung, der neue Weg erst danach, grob geschätzt eine Stunde nach dem Hochladen.
+Für neue Gottesdienste gelten die Kapitelzeiten für das YouTube-Video. Die Aufnahme kann früher oder später beginnen, der Versatz muss also bekannt sein (Abschnitt „Zeitversatz“ in `PLAN-TON.md`). Ohne KKH Live fehlt dafür der live gemessene Pegel. **Das ist die wichtigste offene Frage vor Stufe 5.**
 
 ## Stufen
 
 | Stufe | Inhalt | Weiter, wenn |
 |---|---|---|
-| A | ein Gottesdienst fertig auf dem Laptop | Kapitel stimmen, Verbrauch ist gemessen |
-| B | derselbe Gottesdienst bei GitHub, nur Ton, Folienfilm und Text | gleiche Übergänge wie auf dem Laptop, Dauer und Minuten bekannt |
-| C | Claude in der Cloud macht daraus Kapitel, noch ohne Eintragen | kaum Abweichungen vom Ergebnis aus Stufe A |
-| D | drei weitere alte Gottesdienste bis in die App, dann der Rest | Stichproben stimmen |
-| E | Kirchenrechner liefert Ton und Folienfilm der neuen Gottesdienste | zwei Sonntage vollständig angekommen und so gut wie KKH Live |
-| F | Texterkennung liest eindeutige Folien, Claude nur noch bei Unklarem | gleich gut bei weniger Verbrauch |
+| 1 | 19.03.2023 über den Laptop fertigstellen (Version 4.0) | die Kapitel für Edja stimmen |
+| 2 | Pegel und Folien bei GitHub, am selben Gottesdienst | gleiche Übergänge und Folien wie auf dem Laptop |
+| 3 | Claude in der Cloud legt die Kapitel fest, noch ohne Eintragen | kaum Abweichungen von Stufe 1, Verbrauch bekannt |
+| 4 | drei weitere alte Gottesdienste ganz über GitHub, Edja bestätigt jeweils die Tabelle, dann der Rest | Stichproben stimmen, danach ohne Bestätigung |
+| 5 | Kirchenrechner: unter der Woche testen, dann zwei Sonntage neben KKH Live | Zeiten und Kapitel so gut wie KKH Live |
+| 6 | entscheiden, ob KKH Live entfällt | |
+
+## Was Edja einrichtet
+1. Stufe 3: die geplante Aufgabe in Claude anlegen und ihren Schlüssel als Secret im Daten-Repo speichern.
+2. Stufe 5: Schlüssel „Kirchenrechner“ bei Cloudflare, OBS-Einstellungen, Skript auf dem Kirchenrechner starten.
 
 ## Gemessen am 29.12.2026
 
-Spracherkennung bei GitHub mit dem guten Modell (large-v3-turbo, 4 Kerne): 1,7 Minuten je Minute Ton, dazu gut 1 Minute Vorbereitung. 21,5 Minuten Übergänge brauchen also rund 40 Minuten. Die schnelle Suche spart nur 4 % und lohnt nicht. Der Laptop schaffte mit diesem Modell eine Minute Ton nicht in 7 Minuten und nutzt deshalb das kleine.
-
-**Derselbe Gottesdienst auf Laptop (kleines Modell) und GitHub (gutes Modell, „Sprache erkennen“ im Daten-Repo):** 28,5 Minuten Ton, auf drei Rechner verteilt, in 11 Minuten fertig. Alle angesagten Nummern sind bei beiden gleich und richtig. Rede und Liedanfänge versteht das gute Modell deutlich besser. Beide erfinden Sätze bei Musik und Stille. Das gute Modell hat einmal 30 Sekunden leises Gebet ausgelassen: Wo der Pegel Rede zeigt und Text fehlt, noch einmal hören.
-Auftrag und Ergebnis gehen verschlossen hin und her (`pruefer/umschlag.js`), im Protokoll stehen nur Zahlen.
-
-## Offen
-1. Ob KKH Live später entfallen soll.
+- Derselbe Gottesdienst auf Laptop (kleines Modell) und GitHub (gutes Modell): 28,5 Minuten Ton, auf drei Rechner verteilt, in 11 Minuten fertig.
+- Alle angesagten Nummern sind bei beiden gleich und richtig. Rede und Liedanfänge versteht das gute Modell deutlich besser.
+- Beide erfinden Sätze bei Musik und Stille. Das gute Modell hat einmal 30 Sekunden leises Gebet ausgelassen.
+- Die schnelle Suche spart nur 4 % und lohnt nicht. Der Laptop ist für das gute Modell zu langsam.
