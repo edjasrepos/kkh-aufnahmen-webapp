@@ -41,7 +41,7 @@ Die Auswertung startet immer sofort, wenn das Video da ist. Die Zahl der Kapitel
 |---|---|---|
 | 1 | Automatischer Weg: nachsehen, auswerten, Claude, eintragen, löschen | läuft seit 29.12.2026 von selbst |
 | 2 | Edja legt den Schlüssel der Claude-Aufgabe als Secret `CLAUDE_SCHLUESSEL` an | erledigt |
-| 3 | Altbestand in Blöcken: erst 3, danach je 5 | Block 1 fertig (10.03., 26.02., 12.02.2023), Block 2 mit 5 läuft seit 29.12.2026 |
+| 3 | Altbestand in Blöcken: erst 3, danach je 5 | Block 1 (10.03., 26.02., 12.02.2023) und Block 2 (26.01., 11.01., 10.01., 08.01., 05.01.2023) fertig, 51 aus Teil 1 offen |
 | 4 | Umschalten und Versatz mit dem 06.10.2024 testen: In einer Kopie fehlen die ersten 12 Sekunden, GitHub muss den Versatz finden | offen |
 | 5 | Kirchenrechner einrichten | offen |
 | 6 | KKH Offline als Ersatz für KKH Live, „+“ und Nachricht an die Creator | offen |
