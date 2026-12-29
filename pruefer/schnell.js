@@ -105,6 +105,7 @@ function nummer(text, verzeichnis = new Map()) {
 // Was steht auf der Folie? { kat, art, titel, sicher } oder null, auch bei der neutralen Folie zwischen den Teilen
 function deute(text, verzeichnis = new Map()) {
   const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
+  if (/^[^\p{L}]*Kinder[^\p{L}]*$/iu.test(alles)) return { kat: 'Kinderchor', art: 'Kinderlied', titel: '', sicher: false, kinder: true }; // Lieder und Gedichte der Kinder unter einer Folie
   const bibeltext = new Set([...alles.matchAll(/(?<![\d,.-])(\d{1,3})(?=\p{L}{2})/gu)].map(m => m[1])).size >= 3; // „1Singet dem HERRN ein neues Lied“ ist kein Lied
   for (let i = 0; i < z.length; i++) {
     const m = /(?:^|[^\p{L}])((?:Gemeinsames? |Männer|Frauen|Jugend|Kinder|Gemischter )?(?:Chorlied|Chor|Gruppenlied|Kinderchor|Kinderlied|Jungschar(?:[ -]?lied)?|Orchester|Musikstück|Lied|Solo|Duett))(?!\p{L})\s*:?\s*(.*)$/iu.exec(z[i]); if (!m || alles.length > 200 && (z[i].length > 90 || bibeltext)) continue;
@@ -149,11 +150,13 @@ async function ganzesBild(lies, verzeichnis) {
 async function liesFolien(F, ordner, verzeichnis) { // Map: Bild -> Deutung oder null
   const je = new Map(), offen = [], gelesen = {}; for (const q of F.folien) if (!offen.some(x => x.bild === q.bild)) offen.push(q);
   await Promise.all(Array.from({ length: Math.max(1, os.cpus().length) }, async () => { for (let q; (q = offen.shift());) {
-    const bild = path.join(ordner, 'bilder', String(q.bild).padStart(5, '0') + '.jpg'), g = gelesen[q.bild] = {}; let d = null; if (fs.existsSync(bild)) try { d = await liesBild(async (s, a) => g[s + a] = await lesen(bild, s, a), verzeichnis); } catch (x) { if (x.message.includes('fehlt')) throw x; } je.set(q.bild, d);
+    const bild = path.join(ordner, 'bilder', String(q.bild).padStart(5, '0') + '.jpg'), g = gelesen[q.bild] = {}; let d = null; if (fs.existsSync(bild)) { const grau = bild + '-grau.png'; try { // in Grau liest die Texterkennung auch gelbe Schrift auf Dunkelrot
+      const da = await ruf('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', bild, '-vf', 'format=gray', grau]).then(() => fs.existsSync(grau), () => false); d = await liesBild(async (s, a) => g[s + a] = await lesen(da && a !== 'balken' ? grau : bild, s, a), verzeichnis);
+    } catch (x) { if (x.message.includes('fehlt')) throw x; } finally { fs.rmSync(grau, { force: true }); } } je.set(q.bild, d);
   } })); je.gelesen = gelesen; return je;
 }
 const schluessel = d => d && K.MUSIK.includes(d.kat) ? d.kat + '|' + K.woerter(d.titel).join(' ') : null;
-const folge = (F, je) => F.folien.map(q => ({ von: q.von, bis: q.bis, lied: schluessel(je.get(q.bild)) || '' }));
+const folge = (F, je) => F.folien.map(q => ({ von: q.von, bis: q.bis, lied: (je.get(q.bild) || {}).kinder ? '' : schluessel(je.get(q.bild)) || '' })); // unter „Kinder“ folgen oft mehrere Lieder
 // Ansage direkt vor dem Lied. „Wir hören ein Gruppenlied“: Nur Lieder. Eine Nummer („558 im Liederschatz“, „789 im Russischen“): die Gemeinde singt
 function ansage(text, verzeichnis = new Map()) {
   const t = String(text).replace(/\s+/g, ' '), hoert = [...t.matchAll(/(?:hören|singt|vortragen|gesungen von)[^.!?]{0,60}?(chorlied|gruppenlied|kinderlied|kinderchor|männerchor|frauenchor|jugendchor|chor|gruppe|kinder|jungschar|orchester|bläser)/gi)].pop(), z = [...t.matchAll(/(?<![\d,:-]|vers |verse |kapitel |strophen? )(\d{1,4})(?![\d,:-]|\.? ?(?:vers|kapitel|strophe|uhr|jahr|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember))/gi)].pop();
@@ -196,12 +199,15 @@ function wechselnd({ b, grenze }, von, bis) {
   let laut = 0, n = 0, v = null; for (let i = Math.round(von * JE); i < Math.min(b.length, bis * JE); i++) if (b[i] >= grenze) { if (v === null) v = i; } else { if (v !== null && laut && i - v >= 2.5 * JE) n++; v = null; laut++; }
   return bis - von >= 40 && n >= 2 && laut / JE >= (bis - von) * .5 && n / (bis - von) * 60 >= 1.5;
 }
+// Steht zwischen a und e überwiegend die Folie „Kinder“?
+const unterKinder = (folien, a, e) => folien.reduce((n, q) => n + (q.kinder ? Math.max(0, Math.min(q.bis, e) - Math.max(q.von, a)) : 0), 0) >= (e - a) * .6;
 function rest(l, F, je, still, dauer, ton = null) {
   const r = []; let predigt = false; for (let i = 0; i <= l.length; i++) {
     let a = i ? l[i - 1].bis : 0, e = i < l.length ? l[i].von : dauer; while (a < e && still[a] !== false) a++; while (e > a && still[e - 1] !== false) e--; const n = e - a; if (n < 40) continue;
     const f = F.folien.map(q => ({ d: je.get(q.bild), n: Math.min(q.bis, e) - Math.max(q.von, a) })).filter(x => x.n > 0 && x.d && x.d.kat === 'Predigt').sort((x, y) => y.n - x.n)[0], schluss = i >= l.length - 1 && n <= 600 && (predigt || dauer - e < 180); let k;
     if (n >= 480 || f && n >= 240) { k = ['Predigt', 'Predigt', f ? f.d.titel : '']; predigt = true; } else if (f) k = ['Psalm/Lesung', 'Lesung', f.d.titel]; else if (schluss) k = ['Gebet/Abschluss', 'Gebet', 'Schlussgebet, Vaterunser und Segen']; else if (!predigt && !r.some(x => x.kat === 'Begrüßung/Einleitung')) k = ['Begrüßung/Einleitung', 'Begrüßung', '']; else k = n <= 180 ? ['Gebet/Abschluss', 'Gebet', ''] : ['Berichte/Beiträge', 'Berichte/Beiträge', ''];
-    if (ton && !f && n < 480 && !(schluss && k[0] === 'Gebet/Abschluss') && k[0] !== 'Begrüßung/Einleitung' && wechselnd(ton, a, e)) k = ['Gedichte/Anspiele', 'Gedichte', 'Gedichte'];
+    if (!f && unterKinder(F.folien.map(q => ({ ...q, kinder: (je.get(q.bild) || {}).kinder })), a, e)) k = ['Gedichte/Anspiele', 'Gedichte', 'Kindergedichte'];
+    else if (ton && !f && n < 480 && !(schluss && k[0] === 'Gebet/Abschluss') && k[0] !== 'Begrüßung/Einleitung' && wechselnd(ton, a, e)) k = ['Gedichte/Anspiele', 'Gedichte', 'Gedichte'];
     r.push({ von: a, bis: e, kat: k[0], art: k[1], titel: k[2], unsicher: true });
   } return r;
 }
@@ -262,5 +268,5 @@ async function nachrechnen(datei) {
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
 }
-module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, balken, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
+module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, balken, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, unterKinder, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
 if (require.main === module) (async () => { if (process.argv[2] === 'nachrechnen' && process.argv[3]) return nachrechnen(process.argv[3]); if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });

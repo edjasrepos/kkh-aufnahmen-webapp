@@ -22,6 +22,7 @@ function bibelstelle(texte) {
 // { bibel, titel } je Bild: Bibeltext hat viele Versnummern; einzelne Sprüche an der Wand nicht
 function bibelfolie(g, d) {
   const texte = ['deu6', 'deu3'].map(n => (g && g[n]) || ''), titel = bibelstelle(texte), v = Math.max(...texte.map(t => new Set(verse(t)).size)), lang = Math.max(...texte.map(t => (t.match(/\p{L}{3,}/gu) || []).length)); if (d && K.MUSIK.includes(d.kat)) return null;
+  if (titel && !titel.includes('-') && !v && !(d && d.kat === 'Predigt')) return null; // ein einzelner Spruch ohne Versnummern im Text steht auf der neutralen Folie dazwischen
   return d && d.kat === 'Predigt' || titel || v >= 3 && lang >= 40 ? { titel: titel || (d && d.titel) || '' } : null;
 }
 
@@ -61,6 +62,7 @@ function ablauf(lieder, ton, folien, dauer) {
     const n = t.bis - t.von, neu = (kat, art, titel = '', kritisch = false) => r.push({ von: t.von, bis: t.bis, kat, art, titel, unsicher: kritisch, kritisch });
     if (g.laenge < ZWISCHEN && !t.predigt) { if (i === erste - 1 || i > schluss && i > letzte) r.push({ von: t.von, bis: t.bis, kat: i < erste ? ANFANG : BEITRAG, art: i < erste ? 'Begrüßung' : BEITRAG, titel: '', kritisch: true, nurWenn: true }); return; } // nur, wenn wirklich begrüßt oder gegrüßt wird
     if (n < 20 && !t.predigt && g.teile.length > 1 && i < schluss) return; // Reste neben anderem
+    if (!t.predigt && S.unterKinder(folien, t.von, t.bis)) return r.push({ von: t.von, bis: t.bis, kat: GEDICHT, art: 'Gedichte', titel: 'Kindergedichte', unsicher: true }); // die Folie sagt genug, kein Hören
     if (!t.predigt && !t.lang && i < schluss && i > 0 && S.wechselnd({ b: ton.b, grenze: w.grenze }, t.von, t.bis)) return neu(GEDICHT, 'Gedichte', 'Gedichte', true);
     if (t.predigt) { neu('Predigt', 'Predigt', t.titel || '', !t.titel); nachPredigt = true; zuletzt = i; }
     else if (t.lang) neu(BEITRAG, BEITRAG, '', true);
@@ -103,7 +105,9 @@ const runde = (l, dauer) => l.map(k => ({ ...k, von: Math.floor(k.von), bis: Mat
 // d: Einzelheiten aus Durchlauf 1 { b, stet, folien, gelesen, ist (Lieder) }
 // nachlesen(Folie) versucht eine unlesbare Bibelstelle noch einmal
 async function gottesdienst(d, hoere, nachlesen = async () => '') {
-  const folien = []; for (const f of d.folien) folien.push({ ...f, bibel: bibelfolie(d.gelesen[f.bild], await S.liesBild(async (s, a) => (d.gelesen[f.bild] || {})[s + a] || '', new Map())) });
+  const folien = []; for (const f of d.folien) { const x = await S.liesBild(async (s, a) => (d.gelesen[f.bild] || {})[s + a] || '', new Map()); folien.push({ ...f, bibel: bibelfolie(d.gelesen[f.bild], x), kinder: !!(x && x.kinder) }); }
+  // Derselbe einzelne Vers immer wieder ist die neutrale Folie, keine Predigt
+  const einzeln = f => f.bibel && f.bibel.titel && !f.bibel.titel.includes('-') ? f.bibel.titel : '', neutral = folien.map(einzeln).filter((t, i, l) => t && l.filter(x => x === t).length >= 3); for (const f of folien) if (neutral.includes(einzeln(f))) f.bibel = null;
   for (const f of folien) if (f.bibel && !f.bibel.titel) f.bibel.titel = await nachlesen(f);
   const dauer = Math.floor(d.b.length / JE), l = ablauf(d.ist, d, folien, dauer), s = stellen(l), fertig = await nachhoeren(l, hoere);
   return { kapitel: runde([...d.ist, ...fertig].sort((a, b) => a.von - b.von), dauer), gehoert: s.reduce((n, x) => n + x[1] - x[0], 0), stellen: s.length };

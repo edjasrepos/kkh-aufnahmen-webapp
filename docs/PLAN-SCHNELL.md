@@ -61,6 +61,7 @@ Der Test läuft neben dem bisherigen Ablauf: eigenes Zeichen `.zwei` im Eingang,
 - Durchlauf 1 hört in Stücken von 29 Sekunden: erst den Anfang, die Ansage nur bei Bedarf, höchstens bis 6 Minuten nach Beginn. Den Rest hört Durchlauf 2 gründlicher.
 - Gesungene Worte werden mit dem Liederverzeichnis verglichen; lange gehört und kein Wort heißt Orchester.
 - **Folien mit Balken** (zweiter Gottesdienst): Gelbe Schrift auf dunkelrotem Balken las die Texterkennung im ganzen Bild nicht, acht Lieder blieben dadurch unklar. Jetzt wird der Balken gesucht, ausgeschnitten und einzeln gelesen. Das spart auch das Hören dieser Lieder.
+- **Folien in Grau** (Edjas Idee): Alle Folien werden vor dem Lesen grau gemacht, das liest an 16 Folien deutlich mehr als in Farbe. Der Balken wird zusätzlich einzeln gelesen. Steht dort nur „Kinder“, sind Lieder Kinderlieder und Gesprochenes Kindergedichte. Ein einzelner Spruch ohne Versnummern oder immer derselbe Vers ist die neutrale Folie, keine Predigt.
 - **Gedichte** (Kinder und Erwachsene) werden „Gedichte/Anspiele“, immer `unsicher`: durch Ansage, Reime oder viele Sprecherpausen ab 2,5 Sekunden. „Kindergedichte“ nur, wenn von Kindern die Rede ist. Klingt es nach Gebet oder Grüßen, geht das vor.
 - Nach jedem Gottesdienst bekommt Edja die Dauer jedes Schritts, und eine Meldung, sobald Durchlauf 1 fertig ist.
 

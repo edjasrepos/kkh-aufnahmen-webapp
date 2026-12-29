@@ -83,3 +83,7 @@ test('Folie: Text im dunkelroten Balken geht vor, Bibeltext mit „neues Lied“
   a.equal((await S.liesBild(lies({ deubalken: 'Gruppenlied: Wust ist es .', deu6: 'Gruppenlied: Wüst ist es' }), V)).titel, 'Wüst ist es'); a.equal((await S.liesBild(lies({ deubalken: 'Orchester: Lobe den Herren\n——' }), V)).titel, 'Lobe den Herren');
   a.equal(S.deute('Psalm 96, 1-10\n1Singet dem HERRN ein neues Lied; singet dem HERRN alle Welt!\n2Singet dem HERRN und lobet seinen Namen; verkündiget von Tag zu Tage sein Heil!\n3Erzählet unter den Heiden seine Ehre, unter allen Völkern seine Wunder. Denn der HERR ist groß')?.kat === 'Weitere Lieder', false);
 });
+test('Folie „Kinder“: Lieder sind Kinderlieder, Gesprochenes Kindergedichte', () => {
+  const d = S.deute('Kinder'), F = { folien: [{ von: 90, bis: 600, bild: 1 }] }, je = new Map([[1, d]]); a.equal(d.kat, 'Kinderchor'); a.equal(S.deute('Kinder, gehorcht euren Eltern'), null); a.equal(S.folge(F, je)[0].lied, '');
+  const l = S.kapitel([{ von: 100, bis: 300, ton: 100, aus: 300 }], F, je); a.equal(l[0].kat, 'Kinderchor'); const r = S.rest(l, F, je, Array(600).fill(false), 600); a.deepEqual(r.filter(x => x.von >= 300).map(x => x.titel), ['Kindergedichte']);
+});
