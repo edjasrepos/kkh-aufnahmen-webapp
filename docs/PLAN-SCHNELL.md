@@ -70,9 +70,13 @@ Der Test läuft neben dem bisherigen Ablauf: eigenes Zeichen `.zwei` im Eingang,
 
 **Zweiter unbekannter Gottesdienst:** alle 18 Lieder mit richtiger Art, Durchlauf 1 3 min 49 s, Durchlauf 2 4 min 53 s.
 
-**Vorschlag, noch nicht gebaut:**
-- Durchlauf 1 nimmt gleich die Einteilung von Durchlauf 2, ohne Hören. An 10 Gottesdiensten: Predigttitel 17 statt 7 von 21, Gebete 33 statt 16 von 44, lange Ruhe 0 statt 30. Kostet kaum Zeit. Übrige Minuten für die wichtigsten Hörstellen.
-- Durchlauf 2 hört die Eröffnung ganz und teilt sie in Begrüßung, Lesung, Gebet und Glaubensbekenntnis; bei Predigten ohne Bibelfolie die ersten Minuten; kurze Ansagen vor Liedern.
+**Üblicher Ablauf (Edjas Idee), einmalig ausgewertet:** Grundlage ist die Gesamtdatei im privaten Archiv, 398 Sonntage und Donnerstage 2023–2026, ohne die Testgottesdienste. Uhrzeiten ab Videobeginn taugen nicht, der Stream beginnt unbestimmt. Anker ist der Psalm, sonst die erste Predigt.
+- Sonntag und Feiertag: Psalm, Gebet, Glaubensbekenntnis, Lied, Predigt. Psalm fest seit Juli 2024, davor selten. Donnerstag ohne Psalm. An Feiertagen steht manchmal Chor oder Orchester davor.
+- Ab Psalm (früh/Mitte/spät): Gebet 0:48/1:06/1:25, Glaubensbekenntnis 1:50/2:15/2:41, Predigt 5:51/6:50/11:09.
+- Dauer: Psalm 1:04, Gebet 1:12, Glaubensbekenntnis 1:25 (sehr fest), Schlussgebet knapp 4 Minuten. Vor der zweiten Predigt am Donnerstag fast immer (192 von 196) ein Gebet.
+Das ist nur ein Hinweis: Folie, Ton und Gehörtes gehen vor, nur Geratenes ist `unsicher`.
+
+**Danach gebaut:** Durchlauf 1 teilt den Rest schon so ein wie Durchlauf 2 und hört die Eröffnung, wenn es unter 8 Minuten ab Messende bleibt. Durchlauf 2 hört sie sonst selbst, sucht bei Predigten ohne Bibelfolie in zwei Schritten zu 85 Sekunden Gebet und Bibelstelle und prüft kurze Reden vor einem Lied. Noch nicht an einem ganzen neuen Gottesdienst gelaufen.
 
 ## Vorgemerkt für KKH Live
 Wunsch von Edja, 29.12.2026. Erst nach den Testgottesdiensten und nur, was sich bewährt hat, in `laptop/kkh-kapitel/SKILL.md` übernehmen. Den Text vorher zeigen; auf `main` nur mit seinem Ja. Am Programm `live.js` ändert sich nichts.

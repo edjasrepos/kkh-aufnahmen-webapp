@@ -8,7 +8,7 @@
 // Das Protokoll ist öffentlich: nur Zahlen. Der Stand liegt im Eingang: arbeit/ID/lauf1.json, frei.json, eingetragen.json, gültig nur, wenn jünger als video/ID.zwei
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), K = require('../kern.js'), U = require('./umschlag.js'), S = require('./schnell.js'), R = require('./gruendlich.js'), O = require('./offline.js'), C = require('./kapitel.js'), OFF = require('../laptop/offline.js');
-const e = process.env, panne = O.panne, weg = id => 'arbeit/' + id + '/', TMP = e.RUNNER_TEMP || require('node:os').tmpdir(), VERSUCHE = 3, HOERZEIT = 360000; // so lange nach dem Beginn hört Durchlauf 1 noch hinein; der Rest bleibt für Durchlauf 2, der noch keine Grenze hat (Edja: erst mehr Testfälle)
+const e = process.env, panne = O.panne, weg = id => 'arbeit/' + id + '/', TMP = e.RUNNER_TEMP || require('node:os').tmpdir(), VERSUCHE = 3, LAUF1ZEIT = 480000, HOERZEIT = 360000; // so lange nach dem Beginn hört Durchlauf 1 noch hinein; der Rest bleibt für Durchlauf 2, der noch keine Grenze hat (Edja: erst mehr Testfälle)
 const lege = async (n, x) => { if (!(await O.ruf('PUT', n, JSON.stringify(x))).ok) throw panne('Der Eingang nimmt nichts an.'); }, gib = async n => { const r = await O.ruf('GET', n); return r.ok ? JSON.parse(await r.text()) : null; };
 
 // Reine Auswahl: was: 'lauf1' (noch nicht gelaufen), 'warten' (auf die Freigabe), 'lauf2' (freigegeben)
@@ -34,7 +34,15 @@ async function lauf1() {
   const [ton, je] = await Promise.all([S.tonAus(f('ton.wav')), S.liesFolien(F, o, V)]), l = S.lieder(ton, S.folge(F, je)), vorher = sekunden(uhr);
   // Zuletzt kurz hören, nur wo die Folie nichts sagt oder ein Lied keinen Titel hat: Ansage und die ersten Worte
   const { musik, text, gehoert, mal, aus } = await S.hoereLieder(l, F, je, V, async (a, b) => (await OFF.erkenne(f('ton.wav'), a, b, 'de', 'kurz', o)).filter(x => !O.erfunden(x[2])), { darf: () => Date.now() - uhr < HOERZEIT });
-  const still = ton.b.length >= S.JE ? S.deutlich(ton).still : [], alles = [...musik, ...S.rest(musik, F, je, still, Math.min(g.dauer, still.length), { b: ton.b, grenze: S.deutlich(ton).grenze })].map(k => ({ ...k, unsicher: true })); if (!alles.length) throw panne('Es wurde nichts gefunden.');
+  const still = ton.b.length >= S.JE ? S.deutlich(ton).still : [], zeit = (a, e) => text.filter(x => x[1] > a && x[0] < e);
+  // Den Rest teilt schon Durchlauf 1 so ein wie Durchlauf 2, aber ohne neu zu hören: nur Folien, Pausen, üblicher Ablauf und das schon Gehörte. Geht das schief, bleibt die grobe Einteilung
+  // Bleibt Zeit, wird die Eröffnung vor der ersten Predigt gleich gehört (rund 40 Sekunden je angefangene 30 Sekunden Ton); Durchlauf 2 übernimmt das
+  const da = (a, e) => gehoert.some(x => x[0] <= a + 3 && x[1] >= e - 3), mehr = async (a, e) => {
+    if (!da(a, e) && e - a >= 100 && Date.now() - uhr + Math.ceil((e - a) / 29) * 40000 < LAUF1ZEIT) { const neu = (await OFF.erkenne(f('ton.wav'), a, e, 'de', 'kurz', o)).filter(x => !O.erfunden(x[2])); for (let i = text.length - 1; i >= 0; i--) if (text[i][0] >= a && text[i][1] <= e) text.splice(i, 1); text.push(...neu); text.sort((x, y) => x[0] - y[0]); gehoert.push([a, e]); console.log('Eröffnung gehört: ' + (e - a) + ' s'); }
+    return zeit(a, e);
+  };
+  let ganz = null; try { ganz = (await R.gottesdienst({ ist: musik, folien: F.folien, gelesen: je.gelesen, b: ton.b, stet: ton.stet, datum: g.datum }, mehr)).kapitel; } catch (x) { console.log('Genaue Einteilung ging nicht, grobe benutzt.'); }
+  const alles = (ganz || [...musik, ...S.rest(musik, F, je, still, Math.min(g.dauer, still.length), { b: ton.b, grenze: S.deutlich(ton).grenze })]).map(k => ({ ...k, unsicher: true })); if (!alles.length) throw panne('Es wurde nichts gefunden.');
   console.log('Lieder: ' + l.length + ', davon „Nur Lieder“: ' + musik.filter(k => k.kat !== K.GESANG).length + ', kurz gehört: ' + mal + (aus ? ', aus Zeitgründen nicht: ' + aus : '') + ' (Beginn nach ' + vorher + '), andere Kapitel: ' + (alles.length - l.length) + ', nach ' + sekunden(uhr));
   await lege(weg(id) + 'einzelheiten.json', { id, ist: musik, folien: F.folien, gelesen: je.gelesen, text, gehoert, b: ton.b, stet: ton.stet });
   if ((await zeichen(id)).app) { await lege(weg(id) + 'lauf1.json', tabelle(id, g, alles)); await lege(weg(id) + 'frei.json', { aendern: [] }); return console.log('Durchlauf 1 fertig nach ' + sekunden(uhr) + '. Nur Vergleich, nichts eingetragen.'); }
@@ -66,11 +74,12 @@ const appDaten = async () => {
 async function lauf2() {
   const da = stand(await C.liste('kkh-eingang'), 'lauf2'); if (!da.length) throw panne('Kein Gottesdienst ist freigegeben.'); const id = da[0], uhr = Date.now(), d = await gib(weg(id) + 'einzelheiten.json'), frei = await gib(weg(id) + 'frei.json'); if (!d) throw panne('Die Einzelheiten von Durchlauf 1 fehlen.');
   const o = path.join(TMP, 'lauf2'); fs.mkdirSync(o, { recursive: true }); await O.hole(weg(id) + 'mess.tgz', path.join(o, 'mess.tgz')); O.prog('tar', ['-xzf', path.join(o, 'mess.tgz'), '-C', o]); const g = O.lies(path.join(o, 'gottesdienst.json')); let ton = '', sek = 0, gelesen = 0, mal = 0;
-  const hoere = async (a, b, sprache = 'de') => { mal++; if (!ton) { ton = path.join(o, 'ton.flac'); await O.hole(weg(id) + 'ton.flac', ton); } sek += b - a; return (await OFF.erkenne(ton, a, b, sprache, 'gut', o)).filter(x => !O.erfunden(x[2])); };
+  const hoere = async (a, b, sprache = 'de') => { if (sprache === 'de' && b - a >= 60 && (d.gehoert || []).some(x => x[0] <= a + 3 && x[1] >= b - 3)) return d.text.filter(x => x[1] > a && x[0] < b); mal++; // Eröffnung schon in Durchlauf 1 gehört
+    if (!ton) { ton = path.join(o, 'ton.flac'); await O.hole(weg(id) + 'ton.flac', ton); } sek += b - a; return (await OFF.erkenne(ton, a, b, sprache, 'gut', o)).filter(x => !O.erfunden(x[2])); };
   // Lieder, die Durchlauf 1 nicht klären konnte, gründlicher hören
   const V = S.buch(await C.gibVerzeichnis()), je = new Map(); for (const [n, t] of Object.entries(d.gelesen)) je.set(+n, await S.liesBild(async (s, a) => t[s + a] || '', V));
   const m = await S.hoereLieder(d.ist, { folien: d.folien }, je, V, hoere, { text: d.text, gehoert: d.gehoert, ganz: true }); d.ist = m.musik; d.text = m.text; d.gehoert = m.gehoert;
-  const r = await R.gottesdienst(d, hoere, async f => { const bild = path.join(o, 'bilder', String(f.bild).padStart(5, '0') + '.jpg'); if (!fs.existsSync(bild)) return ''; gelesen++; return nachlesen(bild); });
+  if (!d.datum) d.datum = g.datum; const r = await R.gottesdienst(d, hoere, async f => { const bild = path.join(o, 'bilder', String(f.bild).padStart(5, '0') + '.jpg'); if (!fs.existsSync(bild)) return ''; gelesen++; return nachlesen(bild); });
   // Lieder ohne Titel sind oft russisch
   for (const k of r.kapitel) if (K.istMusik(k) && k.kat !== K.GESANG && !k.titel) { const x = await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'); k.unsicher = true; if ((x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []).length < 4) continue;
     const t = S.ausVerzeichnis(x, k.von, k.bis, V); if (t) Object.assign(k, { kat: K.GESANG, art: K.GESANG, titel: t }); else { k.titel = S.anfangsworte(x, k.von, k.bis) || ''; if (k.kat === 'Orchester') k.kat = k.art = 'Weitere Lieder'; } }
