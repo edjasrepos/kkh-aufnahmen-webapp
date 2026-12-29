@@ -11,16 +11,15 @@ const panne = t => Object.assign(new Error(t), { offen: true });
 const JE = 20, RATE = 16000, BLOCK = RATE / JE;
 const REGEL = {
   still: 33,        // so viel leiser als die lauten Stellen des Gottesdienstes gilt als Stille
-  kern: 9,          // sicherer Gesang: höchstens so viel leiser als die lauten Stellen
-  kernLang: 30,     // und mindestens so viele Sekunden
-  luft: .22,        // Anteil kurzer Einbrüche, ab dem es Rede ist
-  stet: .5,         // gleiten die Töne stärker als so, ist es Rede
-  einbruch: 14,     // ein Einbruch ist so viel leiser als die lauten Teile ringsum
-  pauseVor: 5,      // so lange darf es zwischen Vorspiel und Gesang still sein
-  pauseNach: 7,     // so lange zwischen zwei Strophen
-  musik: 3,         // hinter einer Pause muss mindestens so lange Musik kommen, sonst war es ein Geräusch
-  rede: 3,          // so viele Sekunden Rede am Stück beenden das Lied
-  rand: 0           // keine Zugabe: Die App spielt schon 2 Sekunden davor und danach mit
+  verklungen: 22,   // ab so viel leiser ist am Ende eines Liedes nur noch Nachhall
+  einbruch: 14,     // ein kurzer Einbruch ist so viel leiser als die lauten Teile ringsum
+  wechsel: 12,      // so deutlich muss es sein, dass Musik beginnt oder endet; höher = weniger, längere Stücke
+  mindest: 25,      // kürzere Stücke sind kein Lied (Sekunden)
+  klar: 3,          // Stücke, die im Mittel weniger nach Musik klingen, fallen weg
+  zuLang: 10,       // so lange Stille trennt immer
+  pause: 7,         // so lange Stille trennt zwei Lieder, wenn die Folie nichts anderes sagt
+  // Gewichte für „ist Musik“, eingestellt am 29.12.2026 an 8 Gottesdiensten mit fertigen Kapiteln. Je Fenster (3 und 10 Sekunden): Lautstärke, Streuung, Einbrüche, stehende Töne; zuletzt der Grundwert
+  gewichte: [1.26, .12, -4.93, 1.51, -5.84, -.92, -1.63, 25.97, -7.81]
 };
 const anteil = (l, p) => { const s = [...l].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
 // Betrag des Spektrums eines Blocks bis 2500 Hz, davon nur, was aus der Umgebung herausragt: die einzelnen Töne
@@ -41,53 +40,49 @@ function klang(stuecke) {
   }
   return { b, stet };
 }
-// Je Sekunde: S still, M Musik (gleichmäßig), R Rede (viele kurze Einbrüche oder gleitende Töne). Längere Stille daneben zählt nicht mit, sonst sähe jeder Rand nach Rede aus
-function arten(b, stet = null, R = REGEL) {
-  const n = Math.floor(b.length / JE), spitze = anteil(b, .1), grenze = spitze + R.still, lang = new Uint8Array(b.length); let a = null;
+// Je Sekunde: still (längere Stille) und punkte (größer als 0 = eher Musik, kleiner = eher Rede)
+function deutlich({ b, stet }, R = REGEL) {
+  const n = Math.floor(b.length / JE), spitze = anteil(b, .1), grenze = spitze + R.still, lang = new Uint8Array(b.length), still = [], punkte = []; let a = null;
   for (let i = 0; i <= b.length; i++) { if (i < b.length && b[i] >= grenze) { if (a === null) a = i; } else if (a !== null) { if (i - a >= JE * .8) lang.fill(1, a, i); a = null; } }
-  const je = []; for (let s = 0; s < n; s++) {
-    let stille = 0; for (let i = s * JE; i < (s + 1) * JE; i++) stille += lang[i]; if (stille > JE * .6) { je.push('S'); continue; }
-    const l = [], t = []; for (let i = Math.max(0, (s - 1.5) * JE); i < Math.min(b.length, (s + 2.5) * JE); i++) if (!lang[i]) { l.push(b[i]); if (stet && b[i] < grenze) t.push(stet[i]); } const oben = anteil(l, .2); je.push(l.filter(x => x > oben + R.einbruch).length / l.length >= R.luft || t.length && anteil(t, .5) < R.stet ? 'R' : 'M');
+  for (let s = 0; s < n; s++) {
+    let leise = 0, z = R.gewichte[8]; for (let i = s * JE; i < (s + 1) * JE; i++) leise += lang[i]; still.push(leise > JE * .6);
+    [1.5, 5].forEach((h, k) => {
+      const l = [], t = []; for (let i = Math.max(0, Math.floor((s + .5 - h) * JE)); i < Math.min(b.length, (s + .5 + h) * JE); i++) if (!lang[i]) { l.push(b[i]); t.push(stet[i]); } if (l.length < 8) return; l.sort((p, q) => p - q); const q = p => l[Math.min(l.length - 1, Math.floor(l.length * p))];
+      [(q(.5) - spitze) / 10, (q(.8) - q(.2)) / 10, l.filter(x => x > q(.2) + R.einbruch).length / l.length, anteil(t, .5)].forEach((x, i) => { z += x * R.gewichte[k * 4 + i]; });
+    }); punkte.push(z);
   }
-  return { je, spitze, grenze, n };
+  const mitte = still.map((_, s) => anteil(b.slice(s * JE, (s + 1) * JE), .5)); return { still, punkte, mitte, spitze, grenze, lang, n };
 }
-// Sicherer Gesang: laut und über eine halbe Minute gleichmäßig
-function kerne(b, w, R = REGEL) {
-  const mitte = []; for (let s = 0; s < w.n; s++) mitte.push(anteil(b.slice(s * JE, (s + 1) * JE), .5)); const r = []; let a = null;
-  const gut = s => { const l = mitte.slice(Math.max(0, s - 7), s + 8), m = anteil(l, .5), z = w.je.slice(Math.max(0, s - 7), s + 8); return m <= w.spitze + R.kern && z.filter(x => x === 'M').length >= z.length * .7; };
-  for (let s = 0; s <= w.n; s++) { if (s < w.n && gut(s)) { if (a === null) a = s; } else if (a !== null) { if (s - a >= R.kernLang) r.push([a, s]); a = null; } } return r;
+// Die beste Aufteilung in Musik und anderes; jeder Wechsel kostet etwas. [[von, bis], …] in Sekunden
+function stuecke(w, R = REGEL) {
+  const zurueck = []; let ja = 0, nein = 0; for (let s = 0; s < w.n; s++) { const p = w.still[s] ? -.3 : Math.max(-4, Math.min(4, w.punkte[s])), vj = nein - R.wechsel > ja, vn = ja - R.wechsel > nein, j = (vj ? nein - R.wechsel : ja) + p, m = (vn ? ja - R.wechsel : nein) - p; zurueck.push([vj, vn]); ja = j; nein = m; }
+  const art = Array(w.n); let x = ja > nein; for (let s = w.n - 1; s >= 0; s--) { art[s] = x; if (zurueck[s][x ? 0 : 1]) x = !x; }
+  const r = []; for (let s = 0, a = null; s <= w.n; s++) if (s < w.n && art[s]) { if (a === null) a = s; } else if (a !== null) { r.push([a, s]); a = null; } return r;
 }
-// Von einer sicheren Stelle aus in eine Richtung bis zum letzten Ton, der noch zum Lied gehört. Sekunde des letzten Tons
-function rand(w, ab, richtung, pause, R = REGEL, stopp = richtung < 0 ? -1 : w.n) {
-  let letzte = ab, still = 0, rede = 0, musik = 0, neu = null;
-  for (let s = ab; s !== stopp && s >= 0 && s < w.n; s += richtung) {
-    const x = w.je[s];
-    if (x === 'S') { still++; rede = 0; musik = 0; neu = null; if (still > pause) break; continue; }
-    if (x === 'R') { musik = 0; if (++rede >= R.rede) break; continue; }
-    rede = 0; if (!still) { letzte = s; continue; } // läuft einfach weiter
-    neu = s; if (++musik >= R.musik) { letzte = neu; still = 0; }
+// Ränder säubern, auf 50 ms genau: Stille und einzelne Geräusche weg, ebenso Rede, die hinter (oder vor) einer Pause noch daran hängt. Das Vorspiel bleibt
+function saubere(w, a, e, R = REGEL) {
+  let vor = 0, z0 = 0; for (let i = 1; i <= 7 && a - i >= 0; i++) { if (w.still[a - i]) { if (z0 / Math.max(1, i - 1) > -5) vor = i - 1; break; } z0 += w.punkte[a - i]; } a -= vor; // die ersten Töne nach einer Pause klingen oft noch nicht klar nach Musik
+  while (e - a > R.mindest && !w.still[e - 1] && w.mitte[e - 1] >= w.spitze + R.verklungen && w.mitte[e - 2] >= w.spitze + R.verklungen) e--; // Nachhall und Geräusche nach dem letzten Ton
+  const inseln = []; let v = null; const ende = Math.min(w.n, e + 1) * JE, anfang = Math.max(0, a - 2) * JE; for (let i = anfang; i <= ende; i++) if (i < ende && !w.lang[i]) { if (v === null) v = i; } else if (v !== null) { inseln.push([v / JE, i / JE]); v = null; }
+  const mittel = l => { let z = 0, n = 0; for (const [x, y] of l) for (let s = Math.floor(x); s < Math.ceil(y) && s < w.n; s++) if (!w.still[s]) { z += w.punkte[s]; n++; } return n ? z / n : 0; };
+  while (inseln.length > 1) { const x = inseln[0], ruhe = inseln[1][0] - x[1], lang = x[1] - x[0]; if (ruhe >= 2 && lang < 5 || ruhe >= 4 && lang < 12) inseln.shift(); else break; }
+  while (inseln.length > 1) { const x = inseln[inseln.length - 1], ruhe = x[0] - inseln[inseln.length - 2][1]; if (ruhe >= 2 && x[1] - x[0] < 3) inseln.pop(); else break; }
+  for (let i = inseln.length - 1; i > 0; i--) if (inseln[i][0] - inseln[i - 1][1] >= 3 && mittel(inseln.slice(i)) < R.klar) inseln.length = i;
+  for (let i = 1; i < inseln.length; i++) if (inseln[i][0] - inseln[i - 1][1] >= 3 && mittel(inseln.slice(0, i)) < R.klar) { inseln.splice(0, i); i = 0; }
+  if (!inseln.length || mittel(inseln) < R.klar) return null; const l = inseln[inseln.length - 1], von = inseln[0][0], bis = l[1]; // ohne Pause am Rand gilt der Wechsel selbst
+  return [von === anfang / JE && von < a && a > 0 ? a : von, bis === ende / JE ? Math.min(w.n, e) : bis];
+}
+// folien: [{ von, bis, lied }], lied nennt das Lied auf der Folie oder ist leer. Dieselbe Folie hält Strophen zusammen, eine andere trennt an der längsten Pause in der Nähe
+function lieder(ton, folien = [], R = REGEL) {
+  if (!ton.b.length) return []; const w = deutlich(ton, R), auf = s => (folien.find(q => s >= q.von && s < q.bis) || {}).lied || '';
+  const pause = (a, e) => { let best = null; for (let i = Math.floor(a * JE), v = null; i <= e * JE; i++) if (i < e * JE && w.lang[i]) { if (v === null) v = i; } else if (v !== null) { if (!best || i - v > best[1] - best[0]) best = [v, i]; v = null; } return best && best.map(x => x / JE); };
+  let l = []; for (const [a, e] of stuecke(w, R)) {
+    let von = a; for (let s = a + 1; s < e; s++) if (w.still[s] && !w.still[s - 1]) { let z = s; while (z < e && w.still[z]) z++; if (z - s >= R.zuLang || z - s >= R.pause && !(auf(s - 3) && auf(s - 3) === auf(z + 3))) { l.push([von, s]); von = z; } s = z; } l.push([von, e]);
   }
-  return letzte;
-}
-// Auf 50 ms genau: der erste (oder letzte) Ton in der gefundenen Sekunde und gleich daneben
-function genau(b, w, s, richtung, tief) {
-  let i = richtung < 0 ? (s + 1) * JE - 1 : s * JE, fund = i, leise = 0; const halt = richtung < 0 ? Math.max(0, tief, s - 1) * JE : Math.min(w.n, tief, s + 2) * JE - 1; // nie weiter, sonst liefe es in die Ansage hinein
-  for (; richtung < 0 ? i >= halt : i <= halt; i += richtung) { if (b[i] < w.grenze) { fund = i; leise = 0; } else if (++leise >= JE * .8) break; }
-  return richtung < 0 ? fund / JE : (fund + 1) / JE;
-}
-// wechsel: Zeiten, zu denen eine Folie mit einem anderen Lied kommt. Folien sind nur auf einige Sekunden genau: geteilt wird an der leisesten Stelle in der Nähe
-function lieder(b, wechsel = [], stet = null, R = REGEL) {
-  if (!b.length) return []; const w = arten(b, stet, R), l = [];
-  for (const [a, e] of kerne(b, w, R)) { const m = Math.floor((a + e) / 2); if (l.length && m < l[l.length - 1].e) continue; l.push({ a: rand(w, m, -1, R.pauseVor, R, l.length ? l[l.length - 1].e : -1), e: rand(w, m, 1, R.pauseNach, R) }); }
-  const teile = []; for (const x of l) {
-    let a = x.a; for (const t of wechsel.filter(t => t > x.a + 20 && t < x.e - 20).sort((p, q) => p - q)) {
-      let ort = null, best = 0; for (let i = Math.max(a + 15, t - 25) * JE, n = 0; i < Math.min(x.e - 10, t + 25) * JE; i++) { n = b[i] >= w.grenze ? n + 1 : 0; if (n > best) { best = n; ort = i; } }
-      if (ort !== null && best >= JE * .8) { teile.push({ a, e: Math.floor((ort - best) / JE) }); a = Math.floor((ort + 1) / JE); }
-    }
-    teile.push({ a, e: x.e });
-  }
-  const r = teile.map((x, i) => ({ ton: genau(b, w, x.a, -1, i ? teile[i - 1].e + 1 : 0), aus: genau(b, w, x.e, 1, i + 1 < teile.length ? teile[i + 1].a : w.n) })).filter(x => x.aus - x.ton >= 20);
-  return r.map((x, i) => ({ ...x, von: Math.max(0, i ? Math.ceil(r[i - 1].aus) : 0, Math.floor(x.ton - R.rand)), bis: Math.min(w.n, i + 1 < r.length ? Math.floor(r[i + 1].ton) : w.n, Math.ceil(x.aus + R.rand)) }));
+  l = l.flatMap(([a, e]) => { const r = []; let v = auf(a + 10); for (const q of folien) if (q.lied && q.von > a + 15 && q.von < e - 15) { if (v && q.lied !== v) { const p = pause(Math.max(a + 10, q.von - 30), Math.min(e - 10, q.von + 30)); if (p) { r.push([a, p[0]]); a = p[1]; } } v = q.lied; } return [...r, [a, e]]; });
+  l = l.map(([a, e]) => saubere(w, a, e, R)).filter(Boolean); l.forEach((x, i) => { if (i && x[0] < l[i - 1][1]) x[0] = l[i - 1][1]; });
+  l = l.filter(([a, e]) => e - a >= R.mindest);
+  return l.map(([a, e], i) => ({ ton: a, aus: e, von: Math.max(i ? Math.ceil(l[i - 1][1]) : 0, Math.floor(a)), bis: Math.min(w.n, Math.ceil(e)) })); // keine Zugabe: Die App spielt schon 2 Sekunden davor und danach mit
 }
 
 // ---------- Folien ----------
@@ -95,34 +90,39 @@ const schlicht = s => s.replace(/[|_~=<>{}\[\]\\]+/g, ' ').replace(/\s+/g, ' ').
 function buch(text) { // Zeilen „GL 291: Titel“
   const m = new Map(); for (const z of String(text).split('\n')) { const x = /^\W*(GB|GL|Песнь возрождения) (\d{1,4}): (.+?)\s*$/.exec(z); if (x) m.set(x[1] + ' ' + x[2], x[3]); } return m;
 }
-// Angesagte oder eingeblendete Nummer. Die Texterkennung liest G gern als 6 und B als 8
+// Nummer in der Ansage oder auf der Folie: „Liederschatz 141“ (GL), „Wolga Gesangbuch 10, 1-5“ (GB). Die Texterkennung verstümmelt „Gesangbuch“ gern
+const strophen = t => { const m = /^\s*,\s*(\d{1,2})(?:\s*([-+–])\s*(\d{1,2}))?(?!\d)/.exec(t); return m ? ' (Str. ' + m[1] + (m[3] ? '-' + m[3] : '') + ')' : ''; };
 function nummer(text, verzeichnis = new Map()) {
-  const m = /(?:^|[^\p{L}\d])[G6]\s?([BL8])\.?\s*(?:Nr\.?\s*)?(\d{1,3})(?!\d)/u.exec(text), r = /Песнь\s+возрождения\D{0,5}(\d{1,4})/i.exec(text); if (!m && !r) return null;
-  const n = m ? (m[1] === 'L' ? 'GL ' : 'GB ') + +m[2] : 'Песнь возрождения ' + +r[1], t = verzeichnis.get(n); return { kat: K.GESANG, art: K.GESANG, titel: n + (t ? ': ' + t : ''), sicher: !!t };
+  const t = String(text).replace(/\s+/g, ' '); let m, b; if ((m = /Песнь\s+возрождения\D{0,5}(\d{1,4})/i.exec(t))) b = 'Песнь возрождения '; else if ((m = /lieders?c?hatz\D{0,12}(\d(?: ?\d){0,3})(?!\d)/i.exec(t))) b = 'GL '; else if ((m = /(?:wolga|gesan(?!g(?!\p{L}))\p{L}+|gbuch)[^\d]{0,25}(\d{1,4})(?!\d)/iu.exec(t))) b = 'GB ';
+  else if ((m = /(?:^|[^\p{L}\d])[G6]\s?([BL8])\.?\s*(?:Nr\.?\s*)?(\d{1,4})(?!\d)/u.exec(t))) { b = m[1] === 'L' ? 'GL ' : 'GB '; m[1] = m[2]; } if (!m) return null;
+  const n = b + +m[1].replace(/ /g, ''), v = verzeichnis.get(n); return { kat: K.GESANG, art: K.GESANG, titel: n + (v ? ': ' + v : '') + (v ? strophen(t.slice(m.index + m[0].length)) : ''), sicher: !!v };
 }
-// Was steht auf der Folie? { kat, art, titel, sicher } oder null
-function deute(text, verzeichnis) {
-  const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), nr = nummer(z.join('\n'), verzeichnis); if (nr) return nr;
+// Was steht auf der Folie? { kat, art, titel, sicher } oder null, auch bei der neutralen Folie zwischen den Teilen
+function deute(text, verzeichnis = new Map()) {
+  const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
   for (let i = 0; i < z.length; i++) {
-    if (z[i].length > 90) continue; const x = K.erkenne(z[i]), kat = K.kategorie(x.art); if (kat === 'Berichte/Beiträge' || !x.titel && x.art.length > 40) continue;
-    const dazu = z.slice(i + 1).find(q => wort(q) && !/\d{1,2}[.:]\d\d|klosterkirche|gottesdienst|herzlich willkommen/i.test(q)), titel = (x.titel || dazu || '').replace(/^["„“”«»'\s]+|["„“”«»'\s]+$/g, '').slice(0, 200); return { kat, art: x.art, titel, sicher: !!titel };
+    const m = /(?:^|[^\p{L}])((?:Gemeinsames? |Männer|Frauen|Jugend|Kinder|Gemischter )?(?:Chorlied|Chor|Gruppenlied|Kinderchor|Kinderlied|Jungschar(?:lied)?|Orchester|Musikstück|Lied|Solo|Duett))(?!\p{L})\s*:?\s*(.*)$/iu.exec(z[i]); if (!m || alles.length > 200 && z[i].length > 90) continue;
+    const kat = K.kategorie(/jungschar/i.test(m[1]) ? 'Kinderlied' : m[1]), gut = t => (t.match(/\p{L}{3,}/gu) || []).length >= 2, dazu = m[2] || z.slice(i + 1).find(q => gut(q) && !/klosterkirche|gottesdienst/i.test(q)) || '', titel = dazu.replace(/^["„“”«»'\s]+|["„“”«»'\s]+$/g, '').slice(0, 200); return { kat, art: m[1], titel: gut(titel) || m[2] && wort(titel) ? titel : '', sicher: !!titel };
   }
+  const x = z.length < 25 && z.find(q => K.erkenne(q).art === 'Predigt'); if (x) return { kat: 'Predigt', art: 'Predigt', titel: K.erkenne(x).titel, sicher: true };
+  const einzig = alles.length < 30 && /(?:^|\D)(\d{3,4})\D*$/.exec(alles), l = einzig ? ['GL ', 'GB '].map(b => b + +einzig[1]).filter(n => verzeichnis.has(n)) : []; if (l.length === 1) return { kat: K.GESANG, art: K.GESANG, titel: l[0] + ': ' + verzeichnis.get(l[0]), sicher: false }; // Buch unlesbar, die Nummer gibt es nur in einem
   return null;
 }
 function ruf(prog, args, stuecke) { return new Promise((gut, schlecht) => { const p = spawn(prog, args, { stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, OMP_THREAD_LIMIT: '1', ...(process.env.TESSDATA_PREFIX && { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX }) } }), l = stuecke || []; p.stdout.on('data', x => l.push(x)); p.on('error', () => schlecht(panne('Ein Hilfsprogramm fehlt.'))); p.on('close', c => c === 0 ? gut(l) : schlecht(panne('Ein Hilfsprogramm ist gescheitert.'))); }); }
-const lesen = async (bild, sprache) => Buffer.concat(await ruf('tesseract', [bild, '-', '-l', sprache, '--psm', '11'])).toString('utf8');
-async function liesFolien(F, ordner, verzeichnis) { // Map: Foliennummer -> Deutung oder null
-  const je = new Map(), offen = [], gelesen = {}; for (const q of F.folien) if (!offen.some(x => x.nr === q.nr)) offen.push(q);
+const lesen = async (bild, sprache, art = '11') => Buffer.concat(await ruf('tesseract', [bild, '-', '-l', sprache, '--psm', art])).toString('utf8');
+// Jeder Abschnitt einzeln: Ist das Video unruhig, gelten Folien, die nur in der Nummer abweichen, sonst als dieselbe
+async function liesFolien(F, ordner, verzeichnis) { // Map: Bild -> Deutung oder null
+  const je = new Map(), offen = [], gelesen = {}; for (const q of F.folien) if (!offen.some(x => x.bild === q.bild)) offen.push(q);
   await Promise.all(Array.from({ length: Math.max(1, os.cpus().length) }, async () => { for (let q; (q = offen.shift());) {
-    const bild = path.join(ordner, 'bilder', String(q.bild).padStart(5, '0') + '.jpg'); let d = null; if (fs.existsSync(bild)) try { const t = gelesen[q.nr] = [await lesen(bild, 'deu')]; d = deute(t[0], verzeichnis); if (!d) { t.push(await lesen(bild, 'rus')); d = nummer(t[1], verzeichnis); } } catch (x) { if (x.message.includes('fehlt')) throw x; } je.set(q.nr, d);
+    const bild = path.join(ordner, 'bilder', String(q.bild).padStart(5, '0') + '.jpg'); let d = null; if (fs.existsSync(bild)) try { const t = gelesen[q.bild] = [await lesen(bild, 'deu')]; d = deute(t[0], verzeichnis); if (process.env.LESEPROBE) t.push(...await Promise.all([lesen(bild, 'rus'), lesen(bild, 'deu', '6'), lesen(bild, 'rus', '6'), lesen(bild, 'deu', '3')])); if (!d || !d.sicher) { if (!t[1]) t.push(await lesen(bild, 'rus')); const x = nummer(t[1], verzeichnis); if (x && /^П/.test(x.titel)) d = x; } } catch (x) { if (x.message.includes('fehlt')) throw x; } je.set(q.bild, d);
   } })); je.gelesen = gelesen; return je;
 }
 const schluessel = d => d && K.MUSIK.includes(d.kat) ? d.kat + '|' + K.woerter(d.titel).join(' ') : null;
-function wechselAus(F, je) { const r = []; let v = null; for (const q of F.folien) { const s = schluessel(je.get(q.nr)); if (s && v && s !== v) r.push(q.von); if (s) v = s; } return r; }
+const folge = (F, je) => F.folien.map(q => ({ von: q.von, bis: q.bis, lied: schluessel(je.get(q.bild)) || '' }));
 // Lieder, Folien und der schon erkannte Text zusammen. Unklares ist unsicher, unklare Art wird „Weitere Lieder“
 function kapitel(l, F, je, text = [], verzeichnis = new Map()) {
   return l.map(x => {
-    const z = F.folien.map(q => ({ q, d: je.get(q.nr), n: Math.min(q.bis, x.bis - 5) - Math.max(q.von, x.von - 20) })).filter(y => y.n > 0 && schluessel(y.d)).sort((p, q) => q.n - p.n)[0], alt = z && z.q === F.folien[0]; // die erste Folie kann noch vom letzten Mal sein
+    const z = F.folien.map(q => ({ q, d: je.get(q.bild), n: Math.min(q.bis, x.bis - 5) - Math.max(q.von, x.von - 20) })).filter(y => y.n > 0 && schluessel(y.d)).sort((p, q) => q.n - p.n)[0], alt = z && z.q === F.folien[0]; // die erste Folie kann noch vom letzten Mal sein
     const an = text.filter(t => t[1] > x.von - 40 && t[0] < x.von + 5).map(t => t[2]).join(' '), sag = nummer(an, verzeichnis) || gesagt(an, verzeichnis), k = { von: x.von, bis: x.bis, ton: x.ton, aus: x.aus };
     if (z && !(alt && sag && sag.titel !== z.d.titel)) return { ...k, kat: z.d.kat, art: z.d.art, titel: z.d.titel, quelle: 'folie', ...((alt || !z.d.sicher) && { unsicher: true }) };
     if (sag) return { ...k, kat: sag.kat, art: sag.art, titel: sag.titel, quelle: 'ansage', unsicher: true }; return { ...k, kat: 'Weitere Lieder', art: 'Weitere Lieder', titel: '', quelle: 'keine', unsicher: true };
@@ -135,33 +135,34 @@ function gesagt(text, verzeichnis) { const m = [...String(text).matchAll(/(?:lie
 const sek = x => typeof x === 'number' ? x : K.sekunden(String(x));
 // soll: fertige Kapitel. Es zählt, was „Nur Lieder“ in der App zeigt, also Musik ohne Gemeinsamen Gesang
 function vergleiche(ist, soll) {
-  const s = soll.filter(k => K.istMusik(k) && k.bis !== undefined).map(k => ({ ...k, a: sek(k.von), e: sek(k.bis) })), nurLieder = k => K.istMusik(k) && k.kat !== K.GESANG, benutzt = new Set(), l = [];
+  const s = soll.filter(k => K.istMusik(k) && k.bis !== undefined).map(k => ({ ...k, a: sek(k.von), e: sek(k.bis) })), nurLieder = k => K.istMusik(k) && k.kat !== K.GESANG, benutzt = new Set(), l = [], alle = [];
   const schnitt = (x, y) => Math.min(x.bis, y.e) - Math.max(x.von, y.a);
-  for (const y of s) { const x = ist.filter(x => !benutzt.has(x)).sort((p, q) => schnitt(q, y) - schnitt(p, y))[0], da = x && schnitt(x, y) >= (y.e - y.a) / 2 && x.bis - x.von <= 2 * (y.e - y.a) + 20; if (da) benutzt.add(x); if (nurLieder(y)) l.push({ soll: y, ist: da ? x : null }); else if (da) x.gemeinsam = true; }
-  const da = l.filter(x => x.ist), n = f => da.filter(f).length, w = t => K.woerter(t || '').join(' ');
-  return { paare: l, zahlen: { lieder: l.length, gefunden: da.length, vorspielWeg: n(x => x.ist.von - x.soll.a > 2), ruheDavor: n(x => x.soll.a - x.ist.von > 3), endeWeg: n(x => x.soll.e - x.ist.bis > 2), ruheDanach: n(x => x.ist.bis - x.soll.e > 3), artGleich: n(x => x.ist.kat === x.soll.kat), sichtbar: n(x => nurLieder(x.ist)), titelSoll: n(x => x.soll.titel), titelGleich: n(x => x.soll.titel && w(x.ist.titel) === w(x.soll.titel)), titelFolie: n(x => x.ist.quelle === 'folie'), titelLeer: n(x => !x.ist.titel), titelFalsch: n(x => x.soll.titel && x.ist.titel && !x.ist.unsicher && w(x.ist.titel) !== w(x.soll.titel)), zuviel: ist.filter(x => !benutzt.has(x) && nurLieder(x)).length, gemeinsamDrin: ist.filter(x => x.gemeinsam && nurLieder(x)).length } };
+  for (const y of s) { const x = ist.filter(x => !benutzt.has(x)).sort((p, q) => schnitt(q, y) - schnitt(p, y))[0], da = x && schnitt(x, y) >= (y.e - y.a) / 2 && x.bis - x.von <= 2 * (y.e - y.a) + 20; if (da) benutzt.add(x); alle.push({ soll: y, ist: da ? x : null }); if (nurLieder(y)) l.push({ soll: y, ist: da ? x : null }); else if (da) x.gemeinsam = true; }
+  const da = l.filter(x => x.ist), alleDa = alle.filter(x => x.ist), n = f => da.filter(f).length, m = f => alleDa.filter(f).length, w = t => K.woerter(t || '').join(' ');
+  return { paare: alle, zahlen: { musik: alle.length, musikDa: alleDa.length, musikVorspielWeg: m(x => x.ist.von - x.soll.a > 2), musikRuheDavor: m(x => x.soll.a - x.ist.von > 3), musikEndeWeg: m(x => x.soll.e - x.ist.bis > 2), musikRuheDanach: m(x => x.ist.bis - x.soll.e > 3), musikTitel: m(x => x.soll.titel && w(x.ist.titel) === w(x.soll.titel)), lieder: l.length, gefunden: da.length, vorspielWeg: n(x => x.ist.von - x.soll.a > 2), ruheDavor: n(x => x.soll.a - x.ist.von > 3), endeWeg: n(x => x.soll.e - x.ist.bis > 2), ruheDanach: n(x => x.ist.bis - x.soll.e > 3), artGleich: n(x => x.ist.kat === x.soll.kat), sichtbar: n(x => nurLieder(x.ist)), titelSoll: n(x => x.soll.titel), titelGleich: n(x => x.soll.titel && w(x.ist.titel) === w(x.soll.titel)), titelFolie: n(x => x.ist.quelle === 'folie'), titelLeer: n(x => !x.ist.titel), titelFalsch: n(x => x.soll.titel && x.ist.titel && !x.ist.unsicher && w(x.ist.titel) !== w(x.soll.titel)), zuviel: ist.filter(x => !benutzt.has(x) && nurLieder(x)).length, gemeinsamDrin: ist.filter(x => x.gemeinsam && nurLieder(x)).length } };
 }
-const TEXT = [['lieder', 'Lieder nach den fertigen Kapiteln'], ['gefunden', 'davon gefunden'], ['sichtbar', 'davon bei „Nur Lieder“ zu sehen'], ['vorspielWeg', 'Anfang mehr als 2 s zu spät'], ['ruheDavor', 'Anfang mehr als 3 s zu früh'], ['endeWeg', 'Ende mehr als 2 s zu früh'], ['ruheDanach', 'Ende mehr als 3 s zu spät'], ['artGleich', 'Art gleich'], ['titelFolie', 'Titel oder Art von der Folie'], ['titelSoll', 'Lieder mit bekanntem Titel'], ['titelGleich', 'Titel gleich'], ['titelLeer', 'ohne Titel'], ['titelFalsch', 'als sicher markiert, aber anderer Titel'], ['zuviel', 'Lieder zu viel'], ['gemeinsamDrin', 'Gemeinsamer Gesang nicht erkannt']];
+const TEXT = [['musik', 'Alle Lieder mit Gemeinsamem Gesang'], ['musikDa', 'davon gefunden, alle'], ['musikVorspielWeg', 'alle: Anfang mehr als 2 s zu spät'], ['musikRuheDavor', 'alle: Anfang mehr als 3 s zu früh'], ['musikEndeWeg', 'alle: Ende mehr als 2 s zu früh'], ['musikRuheDanach', 'alle: Ende mehr als 3 s zu spät'], ['musikTitel', 'alle: Titel gleich'], ['lieder', 'Lieder nach den fertigen Kapiteln'], ['gefunden', 'davon gefunden'], ['sichtbar', 'davon bei „Nur Lieder“ zu sehen'], ['vorspielWeg', 'Anfang mehr als 2 s zu spät'], ['ruheDavor', 'Anfang mehr als 3 s zu früh'], ['endeWeg', 'Ende mehr als 2 s zu früh'], ['ruheDanach', 'Ende mehr als 3 s zu spät'], ['artGleich', 'Art gleich'], ['titelFolie', 'Titel oder Art von der Folie'], ['titelSoll', 'Lieder mit bekanntem Titel'], ['titelGleich', 'Titel gleich'], ['titelLeer', 'ohne Titel'], ['titelFalsch', 'als sicher markiert, aber anderer Titel'], ['zuviel', 'Lieder zu viel'], ['gemeinsamDrin', 'Gemeinsamer Gesang nicht erkannt']];
 const summe = l => Object.fromEntries(TEXT.map(([n]) => [n, l.reduce((s, x) => s + x[n], 0)]));
 
 // ---------- Test bei GitHub ----------
 async function test(anzahl) {
   const e = process.env, O = require('./offline.js'), C = require('./kapitel.js'), U = require('./umschlag.js'), offenAn = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').offenAn : '', l = await C.liste('kkh-eingang', 'arbeit/');
   const zeit = n => (l.find(x => x.name === n) || { zeit: 0 }).zeit, ids = l.map(x => (/^arbeit\/([^/]+)\/eingetragen\.json$/.exec(x.name) || [])[1]).filter(id => id && K.nurTon(id) && zeit('arbeit/' + id + '/ergebnis.tgz')).sort((a, b) => zeit('arbeit/' + b + '/eingetragen.json') - zeit('arbeit/' + a + '/eingetragen.json')).slice(0, anzahl);
+  if (offenAn) process.env.LESEPROBE = '1'; // Folien auf mehrere Arten lesen, zum Vergleichen
   if (!ids.length) throw panne('Kein fertiger Gottesdienst mit Messwerten da.'); const V = buch(await C.gibVerzeichnis()), alle = [], genaues = [], stetMusik = [], stetRede = []; console.log('Gottesdienste im Test: ' + ids.length + ', Titel im Verzeichnis: ' + V.size);
   for (const id of ids) {
     const o = fs.mkdtempSync(path.join(e.RUNNER_TEMP || os.tmpdir(), 'kkh-schnell-')), f = n => path.join(o, n);
     try {
       await O.hole('arbeit/' + id + '/ergebnis.tgz', f('e.tgz')); O.prog('tar', ['-xzf', f('e.tgz'), '-C', o]); await O.hole('arbeit/' + id + '/eingetragen.json', f('soll.json')); await O.hole('/' + K.tonDatei(id), f('ton.m4a'));
       let uhr = Date.now(); const dauer = () => { const s = Math.round((Date.now() - uhr) / 1000); uhr = Date.now(); return s; }, F = O.lies(f('folien.json')), T = O.lies(f('text.json'));
-      const { b, stet } = klang(await ruf('ffmpeg', ['-v', 'error', '-nostdin', '-i', f('ton.m4a'), '-map', '0:a:0', '-af', 'aresample=async=1:first_pts=0', '-ar', String(RATE), '-ac', '1', '-f', 's16le', 'pipe:1'])), t1 = dauer(), je = await liesFolien(F, o, V), t2 = dauer();
-      const ist = kapitel(lieder(b, wechselAus(F, je), stet), F, je, T.teile, V), t3 = dauer(), v = vergleiche(ist, O.lies(f('soll.json')).gottesdienste[0].kapitel); alle.push(v.zahlen); const grenze = anteil(b, .1) + REGEL.still; for (const k of O.lies(f('soll.json')).gottesdienste[0].kapitel) { const w = K.istMusik(k) ? stetMusik : k.kat === 'Predigt' ? stetRede : null; if (w && k.bis) for (let i = sek(k.von) * JE; i < sek(k.bis) * JE && i < b.length; i++) if (b[i] < grenze) w.push(stet[i]); } genaues.push({ id, ist, soll: O.lies(f('soll.json')).gottesdienste[0].kapitel, folien: F.folien, gelesen: je.gelesen, text: T.teile, b, stet });
+      const ton = klang(await ruf('ffmpeg', ['-v', 'error', '-nostdin', '-i', f('ton.m4a'), '-map', '0:a:0', '-af', 'aresample=async=1:first_pts=0', '-ar', String(RATE), '-ac', '1', '-f', 's16le', 'pipe:1'])), { b, stet } = ton, t1 = dauer(), je = await liesFolien(F, o, V), t2 = dauer();
+      const ist = kapitel(lieder(ton, folge(F, je)), F, je, T.teile, V), t3 = dauer(), v = vergleiche(ist, O.lies(f('soll.json')).gottesdienste[0].kapitel); alle.push(v.zahlen); const grenze = anteil(b, .1) + REGEL.still; for (const k of O.lies(f('soll.json')).gottesdienste[0].kapitel) { const w = K.istMusik(k) ? stetMusik : k.kat === 'Predigt' ? stetRede : null; if (w && k.bis) for (let i = sek(k.von) * JE; i < sek(k.bis) * JE && i < b.length; i++) if (b[i] < grenze) w.push(stet[i]); } genaues.push({ id, ist, soll: O.lies(f('soll.json')).gottesdienste[0].kapitel, folien: F.folien, gelesen: je.gelesen, text: T.teile, b, stet });
       console.log('Gottesdienst ' + alle.length + ': gefunden ' + v.zahlen.gefunden + ' von ' + v.zahlen.lieder + '; Sekunden für Lautstärke ' + t1 + ', Folien ' + t2 + ' (' + je.size + ' Stück), Lieder ' + t3);
     } finally { fs.rmSync(o, { recursive: true, force: true }); }
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
-  const reihe = l => l.length ? [.1, .5, .9].map(p => anteil(l, p)).join(' / ') : '-'; console.log('Stehende Töne (wenig / Mitte / viel): Musik ' + reihe(stetMusik) + ', Predigt ' + reihe(stetRede)); // zum Einstellen von REGEL.stet
+  const reihe = l => l.length ? [.1, .5, .9].map(p => anteil(l, p)).join(' / ') : '-'; console.log('Stehende Töne (wenig / Mitte / viel): Musik ' + reihe(stetMusik) + ', Predigt ' + reihe(stetRede)); // zum Vergleich mit REGEL.gewichte
   if (offenAn) { await O.ruf('PUT', 'probe/schnell.json', JSON.stringify(genaues)); console.log('VERSCHLOSSEN ' + U.verschliesse({ url: await O.adresse('probe/schnell.json', 'GET', 21600), weg: await O.adresse('probe/schnell.json', 'DELETE', 21600) }, offenAn)); }
 }
-module.exports = { JE, REGEL, klang, arten, kerne, lieder, buch, nummer, gesagt, deute, liesFolien, wechselAus, kapitel, vergleiche, summe };
+module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, gesagt, deute, liesFolien, folge, kapitel, vergleiche, summe };
 if (require.main === module) (async () => { if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });

@@ -1,6 +1,7 @@
 // Schneller erster Lauf: Lieder aus Lautstärke und Folien, mit nachgebildeten Pegelwerten (hohe Zahl = leise).
 const test = require('node:test'), a = require('node:assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process'), S = require('../pruefer/schnell.js'), U = require('../pruefer/umschlag.js'), K = require('../kern.js');
-const bau = (...l) => l.flatMap(([art, s]) => Array.from({ length: Math.round(s * S.JE) }, (_, i) => ({ still: 72, lied: 25 + i % 3, vorspiel: 42 + i % 4, rede: i % 14 < 5 ? 52 : 30 + i % 5 })[art]));
+const teil = (art, s) => Array.from({ length: Math.round(s * S.JE) }, (_, i) => ({ still: [72, 0], lied: [25 + i % 3, .75], vorspiel: [42 + i % 4, .75], rede: [i % 14 < 5 ? 52 : 30 + i % 5, .3] })[art]);
+const bau = (...l) => { const w = l.flatMap(([a, s]) => teil(a, s)); return { b: w.map(x => x[0]), stet: w.map(x => x[1]) }; };
 const nah = (x, y, um = 1) => a.ok(Math.abs(x - y) <= um, x + ' statt ' + y), V = S.buch('GL 291: Großer Gott\nGB 20: Nun danket\n# Rest\nПеснь возрождения 12: Слава\nGL 7: Eins\nGB 7: Zwei');
 
 test('Beginn mit dem Vorspiel, nicht erst mit dem Gesang; keine lange Ruhe', () => {
@@ -13,21 +14,21 @@ test('Strophenpausen und Nachspiel gehören dazu, ein Räuspern nicht', () => {
 });
 test('Zwei Lieder: lange Pause trennt, kurze nur mit neuer Folie', () => {
   a.equal(S.lieder(bau(['lied', 90], ['still', 12], ['lied', 90])).length, 2); const b = bau(['still', 5], ['lied', 90], ['still', 4], ['lied', 90], ['still', 9]); a.equal(S.lieder(b).length, 1);
-  const l = S.lieder(b, [105]); a.equal(l.length, 2); nah(l[0].bis, 95); nah(l[1].von, 99); a.ok(l[0].bis <= l[1].von);
+  const l = S.lieder(b, [{ von: 0, bis: 105, lied: 'x 1' }, { von: 105, bis: 200, lied: 'x 2' }]); a.equal(l.length, 2); nah(l[0].bis, 95); nah(l[1].von, 99); a.ok(l[0].bis <= l[1].von);
 });
-test('Rede, Stille und leere Aufnahmen ergeben kein Lied', () => { a.deepEqual(S.lieder(bau(['rede', 400])), []); a.deepEqual(S.lieder([]), []); });
+test('Rede, Stille und leere Aufnahmen ergeben kein Lied', () => { a.deepEqual(S.lieder(bau(['rede', 400])), []); a.deepEqual(S.lieder(bau()), []); });
 test('Ton wird zu Pegelwerten, egal wie er zerteilt ist', () => { const p = Buffer.alloc(64000); for (let i = 0; i < 32000; i++) p.writeInt16LE(i < 16000 ? 3277 : 0, i * 2); const x = S.klang([p]).b; a.equal(x.length, 40); a.equal(x[0], 20); a.ok(x[39] > 90); a.deepEqual(S.klang([p.subarray(0, 777), p.subarray(777, 5000), p.subarray(5000)]).b, x); });
 test('Stehende Töne sind Musik, gleitende Rede', () => {
-  const klang = f => { const p = Buffer.alloc(16000 * 20 * 2); let w = 0; for (let i = 0; i < p.length / 2; i++) { w += 2 * Math.PI * f(i / 16000) / 16000; p.writeInt16LE(Math.round(4000 * (Math.sin(w) + .5 * Math.sin(2 * w) + .3 * Math.sin(3 * w))), i * 2); } const { b, stet } = S.klang([p]); return S.arten(b, stet).je.slice(2, -2).join(''); };
+  const klang = f => { const p = Buffer.alloc(16000 * 20 * 2); let w = 0; for (let i = 0; i < p.length / 2; i++) { w += 2 * Math.PI * f(i / 16000) / 16000; p.writeInt16LE(Math.round(4000 * (Math.sin(w) + .5 * Math.sin(2 * w) + .3 * Math.sin(3 * w))), i * 2); } return S.deutlich(S.klang([p])).punkte.slice(2, -2).map(x => x > 0 ? 'M' : 'R').join(''); };
   a.match(klang(t => [220, 262, 330, 294][Math.floor(t) % 4]), /^M+$/); a.match(klang(t => 220 + 80 * Math.sin(t * 9)), /^R+$/);
 });
 test('Folien deuten', () => {
   const d = (t, n = 3) => { const x = S.deute(t, V); return x && [x.kat, x.titel, x.sicher].slice(0, n); };
-  a.deepEqual(d('Gemeinsamer Gesang\nGL 291\nStrophen 1-3'), ['Gemeinsamer Gesang', 'GL 291: Großer Gott', true]); a.deepEqual(d('6B 20'), ['Gemeinsamer Gesang', 'GB 20: Nun danket', true]); a.deepEqual(d('GL 999'), ['Gemeinsamer Gesang', 'GL 999', false]); a.deepEqual(d('Песнь возрождения № 12'), ['Gemeinsamer Gesang', 'Песнь возрождения 12: Слава', true]);
+  a.deepEqual(d('Gemeinsamer Gesang\nGL 291\nStrophen 1-3'), ['Gemeinsamer Gesang', 'GL 291: Großer Gott', true]); a.deepEqual(d('\\\nLiederschatz 291\nN'), ['Gemeinsamer Gesang', 'GL 291: Großer Gott', true]); a.deepEqual(d('Wolga Gesan\ngbuch 20, 1+2'), ['Gemeinsamer Gesang', 'GB 20: Nun danket (Str. 1-2)', true]); a.deepEqual(d('EZ\nGruppenlied'), ['Gruppenlied', '', false]); a.equal(d('Gottesdienst\n08.01.2023'), null); a.deepEqual(d('6B 20'), ['Gemeinsamer Gesang', 'GB 20: Nun danket', true]); a.deepEqual(d('GL 999'), ['Gemeinsamer Gesang', 'GL 999', false]); a.deepEqual(d('Песнь возрождения № 12'), ['Gemeinsamer Gesang', 'Песнь возрождения 12: Слава', true]);
   a.deepEqual(d('Chorlied\n„Erfundener Titel“'), ['Chorlied', 'Erfundener Titel', true]); a.deepEqual(d('Gruppenlied: Noch ein Titel'), ['Gruppenlied', 'Noch ein Titel', true]); a.deepEqual(d('Jungschar Lied\nDritter Titel', 2), ['Kinderchor', 'Dritter Titel']); a.deepEqual(d('Johannes 3, 16-18', 2), ['Predigt', 'Johannes 3, 16-18']); a.equal(d('Klosterkirche Hennef'), null); a.equal(d(''), null);
 });
 test('Lied, Folie und Ansage zusammen', () => {
-  const F = { folien: [{ nr: 1, von: 0, bis: 100, bild: 1 }, { nr: 2, von: 100, bis: 300, bild: 21 }] }, je = new Map([[1, S.deute('GL 291', V)], [2, S.deute('Chorlied: Erfunden', V)]]); a.deepEqual(S.wechselAus(F, je), [100]);
+  const F = { folien: [{ nr: 1, von: 0, bis: 100, bild: 1 }, { nr: 2, von: 100, bis: 300, bild: 21 }] }, je = new Map([[1, S.deute('GL 291', V)], [21, S.deute('Chorlied: Erfunden', V)]]); a.deepEqual(S.folge(F, je).map(x => !!x.lied), [true, true]);
   const x = (von, bis) => ({ von, bis, ton: von, aus: bis }), l = S.kapitel([x(20, 90), x(110, 280), x(400, 500)], F, je, [[5, 15, 'Wir singen das Lied 20']], V); a.deepEqual(l.map(k => [k.kat, k.titel, !!k.unsicher]), [['Gemeinsamer Gesang', 'GB 20: Nun danket', true], ['Chorlied', 'Erfunden', false], ['Weitere Lieder', '', true]]); // die erste Folie war vom letzten Mal
   a.equal(S.gesagt('Lied Nummer 7', V).titel, '');
 });
