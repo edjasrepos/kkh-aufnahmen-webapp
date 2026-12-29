@@ -17,6 +17,9 @@ test('Üblicher Ablauf: Gebet, Predigt ab der Pause am Folienwechsel, Schlussgeb
 });
 test('Gehörtes: Grüße, Glaubensbekenntnis, Missionsbeitrag, Bericht, Gebet', () => {
   const d = (t, kat = 'Berichte/Beiträge') => { const k = R.deuteGehoertes({ von: 0, bis: 120, kat, art: kat, titel: '' }, t); return [k.kat, k.titel]; };
+  a.deepEqual(d('Wir hören jetzt ein Gedicht.'), ['Gedichte/Anspiele', 'Gedicht']); a.deepEqual(d('Die Kinder sagen uns Gedichte auf.'), ['Gedichte/Anspiele', 'Kindergedichte']);
+  a.deepEqual(d('Vom Himmel hoch, da komm ich her, ich bring euch gute neue Mär. Der guten Mär bring ich so viel, davon ich singn und sagen will. Euch ist ein Kindlein heut geborn, von einer Jungfrau auserkorn.'), ['Gedichte/Anspiele', 'Gedicht']); // Reime ohne Ansage
+  a.equal(d('Lieber Vater im Himmel, wir danken dir für diesen Tag.', 'Gedichte/Anspiele')[0], 'Gebet/Abschluss'); a.equal(d('Der Schnee fällt leise auf das Dach.', 'Gedichte/Anspiele')[0], 'Gedichte/Anspiele');
   a.deepEqual(d('Ich wollte noch einen Gruß von Bruder X'), ['Berichte/Beiträge', 'Grüße und Bekanntmachungen']); a.deepEqual(d('Wir glauben an Gott, den Vater'), ['Gebet/Abschluss', 'Glaubensbekenntnis']); a.deepEqual(d('Guten Abend, ich bin vom Missionswerk Hoffnung Ost und freue mich'), ['Berichte/Beiträge', 'Missionswerk Hoffnung Ost']);
   a.deepEqual(d('einen kleinen Bericht über unsere Arbeit hier im Betthaus'), ['Berichte/Beiträge', 'Bericht über die Arbeit im Betthaus']); a.deepEqual(d('Lieber Vater im Himmel, wir danken dir'), ['Gebet/Abschluss', '']); a.deepEqual(d(''), ['Berichte/Beiträge', '']);
 });

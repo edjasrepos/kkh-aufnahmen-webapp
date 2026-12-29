@@ -169,11 +169,17 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
 }
 
 // Grobe Kapitel für alles zwischen den Liedern, immer unsicher. Durchlauf 2 macht es sauber
-function rest(l, F, je, still, dauer) {
+// Mehrere tragen nacheinander vor: Zwischen den Sprechern liegen immer wieder Pausen ab 2,5 Sekunden, dazwischen ist deutlich gesprochen. Am 29.12.2026 bei Gedichten rund 2 je Minute, bei hörbaren Gebeten, Grüßen und Beiträgen höchstens etwa 1
+function wechselnd({ b, grenze }, von, bis) {
+  let laut = 0, n = 0, v = null; for (let i = Math.round(von * JE); i < Math.min(b.length, bis * JE); i++) if (b[i] >= grenze) { if (v === null) v = i; } else { if (v !== null && laut && i - v >= 2.5 * JE) n++; v = null; laut++; }
+  return bis - von >= 40 && n >= 2 && laut / JE >= (bis - von) * .5 && n / (bis - von) * 60 >= 1.5;
+}
+function rest(l, F, je, still, dauer, ton = null) {
   const r = []; let predigt = false; for (let i = 0; i <= l.length; i++) {
     let a = i ? l[i - 1].bis : 0, e = i < l.length ? l[i].von : dauer; while (a < e && still[a] !== false) a++; while (e > a && still[e - 1] !== false) e--; const n = e - a; if (n < 40) continue;
     const f = F.folien.map(q => ({ d: je.get(q.bild), n: Math.min(q.bis, e) - Math.max(q.von, a) })).filter(x => x.n > 0 && x.d && x.d.kat === 'Predigt').sort((x, y) => y.n - x.n)[0], schluss = i >= l.length - 1 && n <= 600 && (predigt || dauer - e < 180); let k;
     if (n >= 480 || f && n >= 240) { k = ['Predigt', 'Predigt', f ? f.d.titel : '']; predigt = true; } else if (f) k = ['Psalm/Lesung', 'Lesung', f.d.titel]; else if (schluss) k = ['Gebet/Abschluss', 'Gebet', 'Schlussgebet, Vaterunser und Segen']; else if (!predigt && !r.some(x => x.kat === 'Begrüßung/Einleitung')) k = ['Begrüßung/Einleitung', 'Begrüßung', '']; else k = n <= 180 ? ['Gebet/Abschluss', 'Gebet', ''] : ['Berichte/Beiträge', 'Berichte/Beiträge', ''];
+    if (ton && !f && n < 480 && !(schluss && k[0] === 'Gebet/Abschluss') && k[0] !== 'Begrüßung/Einleitung' && wechselnd(ton, a, e)) k = ['Gedichte/Anspiele', 'Gedichte', 'Gedichte'];
     r.push({ von: a, bis: e, kat: k[0], art: k[1], titel: k[2], unsicher: true });
   } return r;
 }
@@ -234,5 +240,5 @@ async function nachrechnen(datei) {
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
 }
-module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, folge, kapitel, ausVerzeichnis, hoereLieder, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
+module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
 if (require.main === module) (async () => { if (process.argv[2] === 'nachrechnen' && process.argv[3]) return nachrechnen(process.argv[3]); if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });

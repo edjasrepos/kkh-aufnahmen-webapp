@@ -32,7 +32,7 @@ async function lauf1() {
   const [ton, je] = await Promise.all([S.tonAus(f('ton.wav')), S.liesFolien(F, o, V)]), l = S.lieder(ton, S.folge(F, je)), vorher = sekunden(uhr);
   // Zuletzt kurz hören, nur wo die Folie nichts sagt oder ein Lied keinen Titel hat: Ansage und die ersten Worte
   const { musik, text, gehoert, mal, aus } = await S.hoereLieder(l, F, je, V, async (a, b) => (await OFF.erkenne(f('ton.wav'), a, b, 'de', 'kurz', o)).filter(x => !O.erfunden(x[2])), { darf: () => Date.now() - uhr < HOERZEIT });
-  const still = ton.b.length >= S.JE ? S.deutlich(ton).still : [], alles = [...musik, ...S.rest(musik, F, je, still, Math.min(g.dauer, still.length))].map(k => ({ ...k, unsicher: true })); if (!alles.length) throw panne('Es wurde nichts gefunden.');
+  const still = ton.b.length >= S.JE ? S.deutlich(ton).still : [], alles = [...musik, ...S.rest(musik, F, je, still, Math.min(g.dauer, still.length), { b: ton.b, grenze: S.deutlich(ton).grenze })].map(k => ({ ...k, unsicher: true })); if (!alles.length) throw panne('Es wurde nichts gefunden.');
   console.log('Lieder: ' + l.length + ', davon „Nur Lieder“: ' + musik.filter(k => k.kat !== K.GESANG).length + ', kurz gehört: ' + mal + (aus ? ', aus Zeitgründen nicht: ' + aus : '') + ' (Beginn nach ' + vorher + '), andere Kapitel: ' + (alles.length - l.length) + ', nach ' + sekunden(uhr));
   await lege(weg(id) + 'einzelheiten.json', { id, ist: musik, folien: F.folien, gelesen: je.gelesen, text, gehoert, b: ton.b, stet: ton.stet });
   if ((await zeichen(id)).app) { await lege(weg(id) + 'lauf1.json', tabelle(id, g, alles)); await lege(weg(id) + 'frei.json', { aendern: [] }); return console.log('Durchlauf 1 fertig nach ' + sekunden(uhr) + '. Nur Vergleich, nichts eingetragen.'); }

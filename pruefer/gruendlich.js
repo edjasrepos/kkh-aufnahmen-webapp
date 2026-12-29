@@ -3,7 +3,7 @@
 // node gruendlich.js nachrechnen DATEI   vergleicht mit fertigen Kapiteln (schnell-holen.sh), nie bei GitHub: nennt Titel und Zeiten
 'use strict';
 const fs = require('node:fs'), K = require('../kern.js'), S = require('./schnell.js');
-const JE = S.JE, GEBET = 'Gebet/Abschluss', BEITRAG = 'Berichte/Beiträge', ANFANG = 'Begrüßung/Einleitung', LESUNG = 'Psalm/Lesung';
+const JE = S.JE, GEBET = 'Gebet/Abschluss', BEITRAG = 'Berichte/Beiträge', ANFANG = 'Begrüßung/Einleitung', LESUNG = 'Psalm/Lesung', GEDICHT = 'Gedichte/Anspiele';
 const RUHE = 15, KURZ = 8, ZWISCHEN = 45, PREDIGT = 420, HOERE = 45; // Sekunden: so lange Ruhe fällt heraus; kürzere Reste zählen nicht; so kurz ist zwischen Liedern meist nur eine Ansage; ab hier wohl Predigt; so viel wird je Stelle gehört
 
 // ---------- Bibelstelle auf der Folie ----------
@@ -61,6 +61,7 @@ function ablauf(lieder, ton, folien, dauer) {
     const n = t.bis - t.von, neu = (kat, art, titel = '', kritisch = false) => r.push({ von: t.von, bis: t.bis, kat, art, titel, unsicher: kritisch, kritisch });
     if (g.laenge < ZWISCHEN && !t.predigt) { if (i === erste - 1 || i > schluss && i > letzte) r.push({ von: t.von, bis: t.bis, kat: i < erste ? ANFANG : BEITRAG, art: i < erste ? 'Begrüßung' : BEITRAG, titel: '', kritisch: true, nurWenn: true }); return; } // nur, wenn wirklich begrüßt oder gegrüßt wird
     if (n < 20 && !t.predigt && g.teile.length > 1 && i < schluss) return; // Reste neben anderem
+    if (!t.predigt && !t.lang && i < schluss && i > 0 && S.wechselnd({ b: ton.b, grenze: w.grenze }, t.von, t.bis)) return neu(GEDICHT, 'Gedichte', 'Gedichte', true);
     if (t.predigt) { neu('Predigt', 'Predigt', t.titel || '', !t.titel); nachPredigt = true; zuletzt = i; }
     else if (t.lang) neu(BEITRAG, BEITRAG, '', true);
     else if (i === schluss && i > letzte && n >= 60) neu(GEBET, 'Gebet', 'Schlussgebet, Vaterunser und Segen');
@@ -75,14 +76,22 @@ function ablauf(lieder, ton, folien, dauer) {
 // ---------- Hören: nur an kritischen Stellen, zuletzt ----------
 const stellen = l => l.filter(k => k.kritisch).map(k => [Math.max(0, Math.floor(k.von) - 2), Math.min(Math.ceil(k.bis), Math.floor(k.von) + (k.kat === 'Predigt' ? 2 : 1) * HOERE)]);
 const ANREDE = /\b(?:lieber|treuer|ewiger|himmlischer|geliebter|barmherziger|großer|herr|ja,? du)\b[^.?!]{0,40}\b(?:vater|jesus|jesu|gott|heiland|herr)\b|\b(?:ich|wir) (?:möchten? dir |danken? dir)|\bim namen jesu/i;
+// Reime: Enden von Zeilen, die eine oder zwei Zeilen weiter gleich klingen. Zeilen trennt die Spracherkennung mit Satzzeichen
+// Verglichen wird ab dem betonten Vokal, nach dem Klang: „her“ und „Mär“, „spitzen“ und „sitzen“
+const klangEnde = z => { const w = K.woerter(z).pop() || '', k = w.replace(/ß/g, 'ss').replace(/äu/g, 'eu').replace(/ä|ö/g, 'e').replace(/ü|y/g, 'i').replace(/ie/g, 'i').replace(/([aeiou])h/g, '$1').replace(/(.)\1/g, '$1').replace(/ck/g, 'k').replace(/dt|d$/g, 't').replace(/b$/, 'p').replace(/g$/, 'k'), g = [...k.matchAll(/[aeiou]+/g)]; if (!g.length) return null; const l = g[g.length - 1], ab = g.length > 1 && /^e[nrsmt]{0,2}$/.test(k.slice(l.index)) ? g[g.length - 2] : l, ende = k.slice(ab.index); return ende.length >= 2 ? { w, ende } : null; };
+function reime(text) {
+  const z = String(text).split(/[,;.:!?\n]+/).filter(x => K.woerter(x).length >= 3).map(klangEnde); let n = 0; z.forEach((x, i) => { if (x && [1, 2].some(d => z[i + d] && z[i + d].w !== x.w && z[i + d].ende === x.ende)) n++; }); return { n, zeilen: z.length };
+}
+const gereimt = text => { const r = reime(text); return r.n >= 2 && r.n / r.zeilen >= .2; }; // in 184 Redestellen höchstens .13
 function deuteGehoertes(k, text) {
   const t = text.replace(/\s+/g, ' ').trim(), mit = (kat, art, titel = '', unsicher = false) => ({ ...k, kat, art, titel, unsicher }); if (!t) return k;
   if (k.kat === 'Predigt') { const s = bibelstelle([t.replace(/(\d)\. (?=[A-ZÄÖÜ])/g, '$1. ').replace(/,? (?:im |das )?Kapitel /gi, ' ').replace(/,? (?:die |ab |von |den )*Verse?n? /gi, ', ').replace(/ bis (?:Vers )?(?=\d)/g, '-')]); return s ? { ...k, titel: s } : k; }
   const kopf = t.slice(0, 220), name = /Missionswerk[s]? ((?:[A-ZÄÖÜ][\p{L}-]+ ?){1,3})/u.exec(t), arbeit = /(?:Bericht|Arbeit|Dienst)[^.?!]{0,40}? ((?:im|in der|in|unter|bei) (?:den |dem )?[A-ZÄÖÜ][\p{L}-]{3,})/u.exec(t);
+  if (k.kat !== 'Predigt' && (/(?<!\p{L})gedichte?(?!\p{L})/iu.test(t.slice(0, 220)) || gereimt(t))) return mit(GEDICHT, 'Gedichte', /(?<!\p{L})(?:kinder|jungschar|sonntagsschule)/iu.test(t.slice(0, 220)) ? 'Kindergedichte' : k.kat === GEDICHT ? 'Gedichte' : 'Gedicht', true); // auch Erwachsene tragen Gedichte vor
   if (/(?<!\p{L})gr(?:uß|üße|üßen)(?!\p{L})|vermeldung|bekanntmach|einladung/iu.test(t) && k.bis - k.von < 240) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen');
   if (/glauben? an gott/i.test(kopf)) return mit(GEBET, 'Gebet', 'Glaubensbekenntnis'); if (/geschehe im namen|begrüßen?\b|herzlich willkommen/i.test(kopf)) return mit(ANFANG, 'Begrüßung');
   if (name) return mit(BEITRAG, 'Missionsbeitrag', 'Missionswerk ' + name[1].trim()); if (/\bbericht/i.test(t)) return mit(BEITRAG, 'Bericht', 'Bericht' + (arbeit ? ' über die Arbeit ' + arbeit[1] : ''), !arbeit);
-  if (ANREDE.test(kopf) && k.bis - k.von < 480) return mit(GEBET, 'Gebet'); if (/mein name ist|gedicht|zeugnis|erzählen/i.test(t)) return mit(BEITRAG, /gedicht/i.test(t) ? 'Gedicht' : /zeugnis/i.test(t) ? 'Zeugnis' : BEITRAG, '', true);
+  if (ANREDE.test(kopf) && k.bis - k.von < 480) return mit(GEBET, 'Gebet'); if (k.kat !== GEDICHT && /mein name ist|zeugnis|erzählen/i.test(t)) return mit(BEITRAG, /zeugnis/i.test(t) ? 'Zeugnis' : BEITRAG, '', true);
   return k;
 }
 // hoere(von, bis) liefert [[von, bis, text], …]. Fortsetzungen derselben Predigt werden benannt
@@ -120,5 +129,5 @@ async function nachrechnen(datei) {
     const r = await gottesdienst({ ...g, ist }, async (a, e) => g.text.filter(t => t[1] > a && t[0] < e)), v = vergleiche(r.kapitel, g.soll, g); console.log('=== ' + i + ', gehört: ' + r.stellen + ' Stellen, ' + r.gehoert + ' s'); for (const z of v.zeilen) console.log('  ' + z); for (const [n, w] of Object.entries({ ...v.zahl, 'gehörte Sekunden': r.gehoert })) summe[n] = (summe[n] || 0) + w;
   } console.log(summe);
 }
-module.exports = { bibelstelle, bibelfolie, hoerbar, pause, ablauf, deuteGehoertes, nachhoeren, gottesdienst, vergleiche };
+module.exports = { bibelstelle, bibelfolie, hoerbar, pause, ablauf, reime, deuteGehoertes, nachhoeren, gottesdienst, vergleiche };
 if (require.main === module) nachrechnen(process.argv[3]).catch(x => { console.log('FEHLER: ' + x.stack); process.exitCode = 1; });

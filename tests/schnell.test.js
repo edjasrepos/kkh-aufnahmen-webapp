@@ -72,3 +72,6 @@ test('Hören: erst der Anfang, die Ansage nur bei Bedarf, und nur solange Zeit i
 test('Verzeichnis: wenige gleiche Worte reichen nicht', () => {
   const V = S.buch('GL 84: Stille Nacht, heilige Nacht! Alles schläft'); a.equal(S.ausVerzeichnis([[10, 15, 'Heilige Nacht, du bist so schön und still']], 10, 100, V), '');
 });
+test('Wechselnde Sprecher sind Gedichte, eine Rede ohne lange Pausen nicht', () => {
+  const x = bau(...Array.from({ length: 5 }, () => [['rede', 20], ['still', 4]]).flat()), y = bau(['rede', 120]); a.equal(S.wechselnd({ b: x.b, grenze: 60 }, 0, 120), true); a.equal(S.wechselnd({ b: y.b, grenze: 60 }, 0, 120), false);
+});
