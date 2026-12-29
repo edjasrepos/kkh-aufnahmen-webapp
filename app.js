@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.10'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.11'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -833,13 +833,13 @@
     const merkePlayer = () => {
       const z = Spieler.zustand(); if (!z) return;
       if (z.basis !== b || z.liste !== l) { b = z.basis; l = z.liste; const platz = new Map(b.map((s, i) => [s, i])); schreib('playerliste', JSON.stringify({ b, o: l.map(s => platz.get(s)), ...(z.reihe && { r: 1 }) })); }
-      const s = JSON.stringify([z.nr, z.zeit]); if (s !== alt) schreib('player', alt = s);
+      const s = JSON.stringify([z.nr, z.zeit, ...(z.weg.length ? [z.weg.map(x => b.indexOf(x))] : [])]); if (s !== alt) schreib('player', alt = s);
     };
     ladePlayer = (pl, stelle) => { try {
-      const p = JSON.parse(pl), [nr, zeit] = JSON.parse(stelle), zahl = x => Number.isInteger(x) && x >= 0;
+      const p = JSON.parse(pl), [nr, zeit, weg] = JSON.parse(stelle), zahl = x => Number.isInteger(x) && x >= 0;
       const gut = p.b.length && p.b.every(s => K.ID.test(s.video) && typeof s.kid === 'string' && zahl(s.t) && zahl(s.ende) && typeof s.titel === 'string') && p.o.length === p.b.length && new Set(p.o).size === p.b.length && p.o.every(i => p.b[i]) && p.b[p.o[nr]] && zahl(zeit);
       if (gut) p.b.forEach(s => { s.info = mitFest(s.info); }); // früher ohne Feiertag gemerkt
-      if (gut) Spieler.stelleHer({ basis: p.b, liste: p.o.some((x, i) => x !== i) ? p.o.map(i => p.b[i]) : p.b, nr, zeit, reihe: !!p.r });
+      if (gut) Spieler.stelleHer({ basis: p.b, liste: p.o.some((x, i) => x !== i) ? p.o.map(i => p.b[i]) : p.b, nr, zeit, reihe: !!p.r, weg: Array.isArray(weg) ? weg.map(i => p.b[i]).filter(Boolean) : [] });
     } catch (e) { /* nichts gemerkt */ } };
     if (lies('code') || verwaltet()) ladePlayer(lies('playerliste'), lies('player'));
     document.addEventListener('spieler', merkePlayer); setInterval(merkePlayer, 2000);
@@ -908,7 +908,7 @@
   // ---------- Im Auto ----------
   // Derselbe Player, nur bildschirmfüllend mit großen Knöpfen. Das Video bleibt dabei an seinem Platz im Dokument, sonst würde es neu laden.
   { const s = $('spieler'), an = () => document.body.classList.contains('auto');
-    const setze = ja => { document.body.classList.toggle('auto', ja); s.classList.toggle('auto', ja); $('sAuto').setAttribute('aria-pressed', ja); s.classList.toggle('klein', !ja && lies('klein') === '1'); };
+    const setze = ja => { document.body.classList.toggle('auto', ja); s.classList.toggle('auto', ja); $('sAuto').setAttribute('aria-pressed', ja); s.classList.toggle('klein', !ja && lies('klein') === '1'); Spieler.wachbleiben(); };
     // kein Vollbild: Chrome blendet dabei unten eine Meldung über den Knöpfen ein. „Zurück“ am Handy schließt ebenso, statt die App zu verlassen
     $('sAuto').onclick = () => { if (an()) return history.back(); history.pushState({ auto: 1 }, ''); setze(true); };
     addEventListener('popstate', () => { if (an()) setze(false); }); }

@@ -99,6 +99,7 @@ Wer Video sieht, obwohl Ton da ist, findet den Tippschutz im Menü ⋮.
 - Wird der Ton freigegeben, während jemand über YouTube hört, läuft der Eintrag dort zu Ende. Ab dem nächsten kommt der Ton.
 - „Video“ gilt, bis man zurückschaltet oder die App neu öffnet. Danach ist wieder Ton eingestellt.
 - Lässt sich eine Tondatei nicht laden, spielt die App YouTube und zeigt einen kurzen Hinweis.
+- **Eingebaut in 4.11 (29.12.2026):** Gemischte Listen aus Ton und YouTube. Solange noch ein YouTube-Eintrag kommt, bleibt der Bildschirm auch während der Tondateien an, in der Auto-Ansicht immer. Wer selbst sperrt, hört nur Ton: Der Reihe nach wird YouTube übersprungen und später angeboten, bei Zufall rückt es nach hinten. Kommt gesperrt nur noch YouTube, hält die App an. Gilt nur auf Handy und Tablet.
 - **Einträge ohne Ton bei gesperrtem Bildschirm** werden übersprungen, damit die Playlist weiterläuft. Beim nächsten Öffnen zeigt die App: „2 Lieder übersprungen, weil sie noch keinen Ton haben“ mit dem Knopf „Jetzt abspielen“. Nichts startet von selbst. Der Knopf spielt sie über YouTube, danach geht die Playlist an der alten Stelle weiter. Bei eingeschaltetem Bildschirm wird nichts übersprungen.
 
 ## Einstellung: Wiedergabe
@@ -222,7 +223,7 @@ Geht vor allen anderen Stufen und ersetzt dort, wo es abweicht, die übrigen Abs
 **Merken für später**
 - 17.09.2023: Die Datei ist 1,5 Stunden länger als der Gottesdienst in der App. Hineinschauen, vielleicht steckt davor eine fehlende Aufnahme.
 - Vor dem ganzen Bestand die Speichergrenzen aus dem Abschnitt Cloudflare einbauen; frei sind 10 GB.
-- Lieder als Datei teilen, Einträge ohne Ton bei gesperrtem Bildschirm überspringen.
+- Auf dem iPhone erproben, ob vom Home-Bildschirm aus gesperrt auch der Wechsel zu einer anderen Tondatei klappt.
 
 ## Altbestand
 

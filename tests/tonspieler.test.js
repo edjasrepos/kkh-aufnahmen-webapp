@@ -8,24 +8,26 @@ test('Unterschrift stimmt mit dem Beispiel von Amazon überein', async () => {
   a.match(await K.signiere(z, 'test.txt', { ms: Date.UTC(2013, 4, 24), region: 'us-east-1', sek: 86400 }), /Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404$/);
   a.deepEqual([K.tonId('2023-03-19'), K.tonId('2022-10-02', 2)].map(i => [i, K.ID.test(i), K.nurTon(i)]), [[TON, true, true], ['to220221002', true, true]]); a.ok(!K.nurTon('tonABCDEFGH')); a.ok(!K.nurTon('AAAAAAAAAAA'));
 });
-test('Tonplayer', async t => {
+// Zwei Teile, damit sie nebeneinander laufen können: --test-name-pattern='^Tonplayer$' und --test-name-pattern='^Tonplayer mit YouTube$'
+for (const teil of ['Tonplayer', 'Tonplayer mit YouTube']) test(teil, async alle => {
+  const t = { after: f => alle.after(f), test: (name, f) => /^[Gg]emischt/.test(name) === (teil !== 'Tonplayer') ? alle.test(name, f) : undefined };
   const srv = http.createServer((q, r) => { const f = path.join(wurzel, q.url.split('?')[0].replace(/^\/app\//, '') || 'index.html'); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': art[f.split('.').pop()] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0);
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); t.after(() => { srv.close(); return b.close(); });
   const code = K.neuerCode(), url = 'http://localhost:' + srv.address().port + '/app/', klang = wav(DAUER), kap = (t, bis, kat, titel) => ({ id: 'a' + t, t, bis, art: kat, kat, titel, auto: true });
   const lied = [kap(60, 120, 'Chorlied', 'Erstes Chorlied'), kap(200, 260, 'Gruppenlied', 'Zweites Lied'), kap(300, 500, 'Predigt', 'Johannes 3, 16')];
   const alles = await K.verschluessle(K.sauberDaten({ videos: [{ id: TON, titel: 'Klosterkirche Hennef 19.03.2023 Gottesdienst', datum: '2023-03-19', dauer: DAUER, chat: true, kapitel: lied }, { id: 'AAAAAAAAAAA', titel: 'Gottesdienst 12.03.2023', datum: '2023-03-12', dauer: 5000, kapitel: [kap(10, 70, 'Chorlied', 'Lied bei YouTube')] }], ohne: [{ id: 'ton20230316', titel: 'Klosterkirche Hennef 16.03.2023 Gottesdienst', datum: '2023-03-16', chat: true, seit: 1 }] }), code);
   const zugang = await K.verschluessle({ host: HOST, id: 'LESEN', geheim: 'GEHEIM' }, code);
-  async function geraet(daten = alles) {
-    const c = await b.newContext({ ...devices['Pixel 7'] }), p = await c.newPage(), s = { fehler: [], ton: [], youtube: 0, zugang: 0, sperre: 0, mitZugang: true }; p.setDefaultTimeout(6000);
+  async function geraet(daten = alles, art = devices['Pixel 7']) {
+    const c = await b.newContext({ ...art }), p = await c.newPage(), s = { fehler: [], ton: [], youtube: 0, zugang: 0, sperre: 0, mitZugang: true }; p.setDefaultTimeout(6000);
     p.on('pageerror', e => s.fehler.push(e.message)); p.on('console', m => { if (/Content Security/.test(m.text())) s.fehler.push(m.text()); });
     await c.addInitScript(() => addEventListener('DOMContentLoaded', () => { const k = document.querySelector('#alleKlappen'); if (!k) return; const w = new MutationObserver(() => { if (k.disabled || !k.classList.contains('zu')) return; w.disconnect(); k.click(); }); w.observe(k, { attributes: true }); }));
     await c.route(/^https:/, r => {
       const u = new URL(r.request().url()), cors = { 'access-control-allow-origin': '*' };
       if (/github/.test(u.host)) { if (/ton\/zugang\.txt$/.test(u.pathname)) { s.zugang++; return s.mitZugang ? r.fulfill({ headers: cors, body: zugang }) : r.fulfill({ status: 404, headers: cors, body: '' }); } return r.fulfill({ headers: cors, body: daten }); }
-      if (u.host === HOST) { s.ton.push(u.pathname); if (s.sperre) { s.sperre--; return r.fulfill({ status: 403, headers: cors, body: '' }); }
+      if (u.host === HOST) { s.ton.push(u.pathname); if (s.kaputt && u.pathname.includes(s.kaputt)) return r.fulfill({ status: 403, headers: cors, body: '' }); if (s.sperre) { s.sperre--; return r.fulfill({ status: 403, headers: cors, body: '' }); }
         if (r.request().resourceType() === 'fetch' && s.datei) { const [, x, y] = /bytes=(\d+)-(\d+)/.exec(r.request().headers().range), teil = s.datei.subarray(+x, +y + 1); s.geholt = (s.geholt || 0) + teil.length; return r.fulfill({ status: 206, headers: { ...cors, 'content-type': 'audio/mp4', 'content-range': `bytes ${x}-${y}/${s.datei.length}` }, body: teil }); }
         const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || ''), von = m ? +m[1] : 0, bis = m && m[2] ? +m[2] : klang.length - 1; return r.fulfill({ status: m ? 206 : 200, headers: { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', ...(m && { 'content-range': `bytes ${von}-${bis}/${klang.length}` }) }, body: klang.subarray(von, bis + 1) }); }
-      if (/youtube|ytimg/.test(u.host)) { s.youtube++; return u.host === 'www.youtube.com' ? r.fulfill({ contentType: 'text/html', body: '<p>YT' }) : r.abort(); } return r.abort();
+      if (/youtube|ytimg/.test(u.host)) { s.youtube++; return u.host === 'www.youtube.com' ? r.fulfill({ contentType: 'text/html', body: s.player || '<p>YT' }) : r.abort(); } return r.abort();
     });
     await p.goto(url + '#e=' + code); await p.waitForSelector('.kapitel'); return { p, s };
   }
@@ -162,5 +164,56 @@ test('Tonplayer', async t => {
   });
   await t.test('Zugang fehlt noch: Meldung statt Stille', async () => {
     const { p, s } = await geraet(); s.mitZugang = false; await p.evaluate(() => localStorage.removeItem('kkh:ton')); await p.reload(); await p.waitForSelector('.kapitel'); await start(p, 'Zweites Lied'); await p.waitForFunction(() => /nicht laden/.test(document.querySelector('#meldung').textContent)); a.equal(s.ton.length, 0); a.deepEqual(s.fehler, []); await p.context().close();
+  });
+  // ---------- Gemischt aus Ton und YouTube ----------
+  // Nachgebildeter YouTube-Player, 40-mal so schnell
+  const YT = `<script>let t=+new URLSearchParams(location.search).get('start'),z=1,ok=0;const m=o=>parent.postMessage(JSON.stringify(o),'*');addEventListener('message',e=>{const d=JSON.parse(e.data);if(d.event==='listening'&&!ok){ok=1;m({event:'onReady'});m({event:'onStateChange',info:-1})}if(d.func==='loadVideoById'){t=d.args[0].startSeconds;z=1}if(d.func==='pauseVideo'){z=2;m({event:'onStateChange',info:2})}if(d.func==='playVideo')z=1;if(d.func==='seekTo')t=d.args[0]});setInterval(()=>{if(ok&&z===1){t+=2;m({event:'infoDelivery',info:{currentTime:t,playerState:1}})}},50)<\/script>`;
+  // Reihenfolge der Treffer (neueste zuerst): Ton 1, YouTube 1, YouTube 2, Ton 2, YouTube 3
+  const TON2 = 'ton20230305', yt = (id, datum, kapitel) => ({ id, titel: 'Gottesdienst', datum, dauer: 5000, kapitel }), tonGd = (id, datum, kapitel) => ({ id, titel: 'Gottesdienst', datum, dauer: DAUER, chat: true, kapitel });
+  const gemischt = await K.verschluessle(K.sauberDaten({ videos: [tonGd(TON, '2023-03-19', [kap(60, 120, 'Chorlied', 'Ton 1')]), yt('AAAAAAAAAAA', '2023-03-12', [kap(10, 70, 'Chorlied', 'YouTube 1'), kap(100, 160, 'Chorlied', 'YouTube 2')]), tonGd(TON2, '2023-03-05', [kap(60, 120, 'Chorlied', 'Ton 2')]), yt('BBBBBBBBBBB', '2023-02-26', [kap(10, 70, 'Chorlied', 'YouTube 3')])], ohne: [] }), code);
+  async function gemischtes(daten = gemischt, art) {
+    const g = await geraet(daten, art), { p, s } = g; s.player = YT; await p.waitForFunction(() => localStorage['kkh:ton']);
+    await p.evaluate(() => {
+      window.lichter = 0; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { const w = new EventTarget(); w.released = false; w.release = async () => { if (w.released) return; w.released = true; lichter--; w.dispatchEvent(new Event('release')); }; lichter++; window.licht = w; return w; } } });
+      window.sperre = zu => { Object.defineProperty(document, 'hidden', { value: zu, configurable: true }); if (zu && window.licht) licht.release(); document.dispatchEvent(new Event('visibilitychange')); };
+      const m = navigator.mediaSession, alt = m.setActionHandler.bind(m); window.tasten = {}; m.setActionHandler = (w, f) => { tasten[w] = f; alt(w, f); };
+    });
+    const licht = x => p.waitForFunction(x => lichter === x, x), laeuft = () => p.waitForFunction(() => /^0:0[1-9]/.test(document.querySelector('#sZeit').textContent)), ende = () => p.evaluate(() => { const x = document.querySelector('#sBalken'); x.value = x.max; x.oninput(); x.onchange(); });
+    return { ...g, licht, laeuft, ende, sperre: zu => p.evaluate(zu => sperre(zu), zu) };
+  }
+  await t.test('Gemischt: Bildschirm bleibt an, solange noch YouTube kommt', async () => {
+    const { p, s, licht, laeuft, ende } = await gemischtes(); await start(p, 'Ton 1'); await an(p); await licht(1); await p.click('#sPause'); await licht(0); await p.click('#sPause'); await licht(1); await laeuft(); await ende();
+    for (const x of ['YouTube 1', 'YouTube 2', 'Ton 2']) await bis(p, x); await an(p); await licht(1); a.ok(!await p.isVisible('#nachholen')); await laeuft(); await ende(); await bis(p, 'YouTube 3'); await p.waitForFunction(() => /Playlist zu Ende/.test(document.querySelector('#sInfo').textContent)); await licht(0); a.deepEqual(s.fehler, []); await p.context().close();
+  });
+  await t.test('Gemischt, nur noch Ton: Bildschirm darf ausgehen, auch nach YouTube; Auto-Ansicht hält ihn an', async () => {
+    const d = await K.verschluessle(K.sauberDaten({ videos: [yt('AAAAAAAAAAA', '2023-03-12', [kap(10, 70, 'Chorlied', 'YouTube 1')]), tonGd(TON2, '2023-03-05', [kap(60, 120, 'Chorlied', 'Ton 2')])], ohne: [] }), code), { p, licht } = await gemischtes(d);
+    await start(p, 'YouTube 1'); await licht(1); await bis(p, 'Ton 2'); await an(p); await licht(0); await p.click('#sAuto'); await licht(1); await p.click('#sAuto'); await licht(0); await p.context().close();
+  });
+  await t.test('Gemischt, gesperrt, der Reihe nach: YouTube überspringen, nachholen, an der alten Stelle weiter', async () => {
+    const { p, s, laeuft, ende, sperre } = await gemischtes(); await start(p, 'Ton 1'); await laeuft(); await sperre(true); await ende(); await bis(p, 'Ton 2'); await laeuft(); a.equal(s.youtube, 0, 'gesperrt nichts von YouTube'); a.equal(await p.evaluate(() => navigator.mediaSession.metadata.title), 'Ton 2');
+    await p.evaluate(() => tasten.previoustrack()); await bis(p, 'Ton 1'); await laeuft(); await p.evaluate(() => tasten.nexttrack()); await bis(p, 'Ton 2'); await laeuft(); await p.evaluate(() => tasten.nexttrack()); a.equal(await p.textContent('#sTitel'), 'Ton 2', 'danach kommt nur YouTube: Taste ohne Wirkung');
+    await sperre(false); a.match(await p.textContent('#nachText'), /^2 Lieder übersprungen/); a.equal(await p.textContent('#sTitel'), 'Ton 2', 'nichts startet von selbst'); if (bilder) for (const width of [412, 320]) { await p.setViewportSize({ width, height: 839 }); await p.waitForTimeout(200); await p.screenshot({ path: bilder + '/nachholen' + width + '.png' }); }
+    // Übersteht das Neuladen
+    await p.waitForFunction(() => JSON.parse(localStorage['kkh:player'])[2]?.length === 2); await p.click('#nachJetzt'); await bis(p, 'YouTube 1'); a.ok(!await p.isVisible('#nachholen')); a.equal(await p.evaluate(() => JSON.parse(localStorage['kkh:player'])[0]), 3, 'gemerkt bleibt die eigentliche Stelle');
+    await bis(p, 'YouTube 2'); await bis(p, 'Ton 2'); await laeuft(); a.match(await p.textContent('#sInfo'), /4 von 5/); a.deepEqual(s.fehler, []); await p.context().close();
+  });
+  await t.test('Gemischt, gesperrt, danach nur YouTube: anhalten, Hinweis, weiter auf Tippen; Hinweis übersteht Neuladen', async () => {
+    const { p, s, laeuft, ende, sperre } = await gemischtes(); await start(p, 'Ton 1'); await laeuft(); await sperre(true); await ende(); await bis(p, 'Ton 2'); await laeuft(); await ende(); await bis(p, 'YouTube 3'); await sperre(false); a.ok(!await p.locator('#sPause.an').count()); a.equal(await p.locator('iframe').count(), 0); a.equal(await p.evaluate(() => navigator.mediaSession.playbackState), 'none');
+    a.match(await p.textContent('#nachText'), /^2 Lieder/); await p.waitForTimeout(100); await p.reload(); await p.waitForSelector('.kapitel'); await p.waitForSelector('#nachholen:not([hidden])'); a.match(await p.textContent('#nachText'), /^2 Lieder/); a.equal(await p.textContent('#sTitel'), 'YouTube 3');
+    await p.click('#nachJetzt'); await bis(p, 'YouTube 1'); await p.waitForSelector('#sNach:enabled'); await p.click('#sNach'); await bis(p, 'YouTube 2'); await p.click('#sNach'); await bis(p, 'YouTube 3'); await p.waitForFunction(() => /Playlist zu Ende/.test(document.querySelector('#sInfo').textContent)); a.deepEqual(s.fehler, []); await p.context().close();
+  });
+  await t.test('Gemischt, gesperrt, nichts übersprungen: „Weiter hören“ startet YouTube', async () => {
+    const { p, laeuft, ende, sperre } = await gemischtes(); await start(p, 'Ton 2'); await laeuft(); await sperre(true); await ende(); await bis(p, 'YouTube 3'); await sperre(false); a.match(await p.textContent('#nachText'), /^Angehalten/); await p.click('#nachJetzt'); await p.waitForSelector('#sBild iframe'); a.ok(!await p.isVisible('#nachholen')); await p.context().close();
+  });
+  await t.test('Gemischt, gesperrt bei Zufall: YouTube rückt nach hinten, nichts fehlt, kein Hinweis', async () => {
+    const { p, s, laeuft, ende, sperre } = await gemischtes(); await p.locator('.zufall').first().click(); await start(p, 'Ton 1'); await laeuft(); await sperre(true); await ende(); await bis(p, 'Ton 2'); await laeuft(); await sperre(false); a.ok(!await p.isVisible('#nachholen')); a.equal(s.youtube, 0);
+    const l = await p.evaluate(() => { const z = Spieler.zustand(); return { nr: z.nr, namen: z.liste.map(x => x.titel) }; }); a.equal(l.namen[l.nr], 'Ton 2'); a.equal(l.nr, 1); a.deepEqual([...l.namen].sort(), ['Ton 1', 'Ton 2', 'YouTube 1', 'YouTube 2', 'YouTube 3']); await p.context().close();
+  });
+  await t.test('Gemischt, gesperrt lädt eine Tondatei nicht: weiter mit der nächsten', async () => {
+    const d = await K.verschluessle(K.sauberDaten({ videos: [tonGd(TON, '2023-03-19', [kap(60, 120, 'Chorlied', 'Ton 1')]), tonGd(TON2, '2023-03-05', [kap(60, 120, 'Chorlied', 'Ton 2')]), tonGd('ton20230226', '2023-02-26', [kap(60, 120, 'Chorlied', 'Ton 3')])], ohne: [] }), code), { p, s, laeuft, ende, sperre } = await gemischtes(d);
+    s.kaputt = TON2; await start(p, 'Ton 1'); await laeuft(); await sperre(true); await ende(); await bis(p, 'Ton 3'); await laeuft(); a.ok(s.ton.some(x => x.includes(TON2))); await p.context().close();
+  });
+  await t.test('Gemischt, am Computer wird im verdeckten Tab nichts übersprungen', async () => {
+    const { p, laeuft, ende, sperre } = await gemischtes(gemischt, { viewport: { width: 1200, height: 900 } }); await start(p, 'Ton 1'); await laeuft(); await sperre(true); await ende(); await bis(p, 'YouTube 1'); await bis(p, 'YouTube 2'); await p.context().close();
   });
 });

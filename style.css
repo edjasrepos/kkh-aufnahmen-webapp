@@ -37,6 +37,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-column
 .fehler { color: var(--rot); margin: 12px 0 0; } .fehler:empty { display: none; }
 #websuche { margin-top: 8px; }
 .vor { border-top: 1px solid var(--linie); padding: 12px 0; } .vor p { margin: 4px 0 0 30px; overflow-wrap: anywhere; } .vor del { color: var(--leise); }
+#nachholen { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 8px 16px; font-size: 15px; } #nachholen[hidden] { display: none; } #nachText { flex: 0 1 460px; min-width: 0; line-height: 1.3; } #nachJetzt { flex: none; min-height: 44px; } #nachWeg { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; background: none; color: inherit; }
+@media (max-width: 560px) { #nachholen { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; } #nachJetzt { grid-area: 2 / 1; justify-self: start; } #nachholen[hidden] { display: none; } }
 #sendeleiste { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; background: var(--kopf); color: #fff; padding: 12px 16px; }
 .knoepfe { display: flex; gap: 2px; } .knoepfe button, .punkte { border: 0; border-radius: 50%; width: 46px; height: 46px; padding: 0; flex: none; }
 .knoepfe svg, .punkte svg { width: 26px; height: 26px; fill: currentColor; } .punkte { color: var(--leise); } .kapitel .spielknopf { color: var(--link); }
