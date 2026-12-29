@@ -1,6 +1,6 @@
 // Schneller erster Lauf ohne Claude: findet die Lieder eines Gottesdienstes aus Lautstärke und Folien, mit genauem Anfang und Ende. Noch im Test, trägt nichts ein.
 // node schnell.js test [ANZAHL]   läuft bei GitHub im Daten-Repo: vergleicht mit den fertigen Kapiteln schon eingetragener Gottesdienste, die jüngsten zuerst
-// Gelesen werden nur arbeit/ID/ergebnis.tgz, arbeit/ID/eingetragen.json und der Ton. Geschrieben wird nur mit einem AUFTRAG { offenAn }: probe/schnell.json mit den Einzelheiten, die Adresse dazu verschlossen.
+// Gelesen werden nur arbeit/ID/ergebnis.tgz, arbeit/ID/eingetragen.json und der Ton. Geschrieben wird nur mit einem AUFTRAG { offenAn }: probe/schnell.json mit den Einzelheiten; die Adressen zum Abholen und Löschen gibt es nur verschlossen.
 // Die Ausgaben sind öffentlich: nur Zahlen, nie Kennungen, Titel, Zeiten oder Text.
 'use strict';
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn } = require('node:child_process'), K = require('../kern.js');
@@ -112,10 +112,10 @@ function deute(text, verzeichnis) {
 function ruf(prog, args, stuecke) { return new Promise((gut, schlecht) => { const p = spawn(prog, args, { stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, OMP_THREAD_LIMIT: '1', ...(process.env.TESSDATA_PREFIX && { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX }) } }), l = stuecke || []; p.stdout.on('data', x => l.push(x)); p.on('error', () => schlecht(panne('Ein Hilfsprogramm fehlt.'))); p.on('close', c => c === 0 ? gut(l) : schlecht(panne('Ein Hilfsprogramm ist gescheitert.'))); }); }
 const lesen = async (bild, sprache) => Buffer.concat(await ruf('tesseract', [bild, '-', '-l', sprache, '--psm', '11'])).toString('utf8');
 async function liesFolien(F, ordner, verzeichnis) { // Map: Foliennummer -> Deutung oder null
-  const je = new Map(), offen = []; for (const q of F.folien) if (!offen.some(x => x.nr === q.nr)) offen.push(q);
+  const je = new Map(), offen = [], gelesen = {}; for (const q of F.folien) if (!offen.some(x => x.nr === q.nr)) offen.push(q);
   await Promise.all(Array.from({ length: Math.max(1, os.cpus().length) }, async () => { for (let q; (q = offen.shift());) {
-    const bild = path.join(ordner, 'bilder', String(q.bild).padStart(5, '0') + '.jpg'); let d = null; if (fs.existsSync(bild)) try { d = deute(await lesen(bild, 'deu'), verzeichnis) || nummer(await lesen(bild, 'rus'), verzeichnis); } catch (x) { if (x.message.includes('fehlt')) throw x; } je.set(q.nr, d);
-  } })); return je;
+    const bild = path.join(ordner, 'bilder', String(q.bild).padStart(5, '0') + '.jpg'); let d = null; if (fs.existsSync(bild)) try { const t = gelesen[q.nr] = [await lesen(bild, 'deu')]; d = deute(t[0], verzeichnis); if (!d) { t.push(await lesen(bild, 'rus')); d = nummer(t[1], verzeichnis); } } catch (x) { if (x.message.includes('fehlt')) throw x; } je.set(q.nr, d);
+  } })); je.gelesen = gelesen; return je;
 }
 const schluessel = d => d && K.MUSIK.includes(d.kat) ? d.kat + '|' + K.woerter(d.titel).join(' ') : null;
 function wechselAus(F, je) { const r = []; let v = null; for (const q of F.folien) { const s = schluessel(je.get(q.nr)); if (s && v && s !== v) r.push(q.von); if (s) v = s; } return r; }
@@ -155,13 +155,13 @@ async function test(anzahl) {
       await O.hole('arbeit/' + id + '/ergebnis.tgz', f('e.tgz')); O.prog('tar', ['-xzf', f('e.tgz'), '-C', o]); await O.hole('arbeit/' + id + '/eingetragen.json', f('soll.json')); await O.hole('/' + K.tonDatei(id), f('ton.m4a'));
       let uhr = Date.now(); const dauer = () => { const s = Math.round((Date.now() - uhr) / 1000); uhr = Date.now(); return s; }, F = O.lies(f('folien.json')), T = O.lies(f('text.json'));
       const { b, stet } = klang(await ruf('ffmpeg', ['-v', 'error', '-nostdin', '-i', f('ton.m4a'), '-map', '0:a:0', '-af', 'aresample=async=1:first_pts=0', '-ar', String(RATE), '-ac', '1', '-f', 's16le', 'pipe:1'])), t1 = dauer(), je = await liesFolien(F, o, V), t2 = dauer();
-      const ist = kapitel(lieder(b, wechselAus(F, je), stet), F, je, T.teile, V), t3 = dauer(), v = vergleiche(ist, O.lies(f('soll.json')).gottesdienste[0].kapitel); alle.push(v.zahlen); const grenze = anteil(b, .1) + REGEL.still; for (const k of O.lies(f('soll.json')).gottesdienste[0].kapitel) { const w = K.istMusik(k) ? stetMusik : k.kat === 'Predigt' ? stetRede : null; if (w && k.bis) for (let i = sek(k.von) * JE; i < sek(k.bis) * JE && i < b.length; i++) if (b[i] < grenze) w.push(stet[i]); } genaues.push({ id, ist, paare: v.paare });
+      const ist = kapitel(lieder(b, wechselAus(F, je), stet), F, je, T.teile, V), t3 = dauer(), v = vergleiche(ist, O.lies(f('soll.json')).gottesdienste[0].kapitel); alle.push(v.zahlen); const grenze = anteil(b, .1) + REGEL.still; for (const k of O.lies(f('soll.json')).gottesdienste[0].kapitel) { const w = K.istMusik(k) ? stetMusik : k.kat === 'Predigt' ? stetRede : null; if (w && k.bis) for (let i = sek(k.von) * JE; i < sek(k.bis) * JE && i < b.length; i++) if (b[i] < grenze) w.push(stet[i]); } genaues.push({ id, ist, soll: O.lies(f('soll.json')).gottesdienste[0].kapitel, folien: F.folien, gelesen: je.gelesen, text: T.teile, b, stet });
       console.log('Gottesdienst ' + alle.length + ': gefunden ' + v.zahlen.gefunden + ' von ' + v.zahlen.lieder + '; Sekunden für Lautstärke ' + t1 + ', Folien ' + t2 + ' (' + je.size + ' Stück), Lieder ' + t3);
     } finally { fs.rmSync(o, { recursive: true, force: true }); }
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
   const reihe = l => l.length ? [.1, .5, .9].map(p => anteil(l, p)).join(' / ') : '-'; console.log('Stehende Töne (wenig / Mitte / viel): Musik ' + reihe(stetMusik) + ', Predigt ' + reihe(stetRede)); // zum Einstellen von REGEL.stet
-  if (offenAn) { await O.ruf('PUT', 'probe/schnell.json', JSON.stringify(genaues)); console.log('VERSCHLOSSEN ' + U.verschliesse({ url: await O.adresse('probe/schnell.json', 'GET', 86400) }, offenAn)); }
+  if (offenAn) { await O.ruf('PUT', 'probe/schnell.json', JSON.stringify(genaues)); console.log('VERSCHLOSSEN ' + U.verschliesse({ url: await O.adresse('probe/schnell.json', 'GET', 21600), weg: await O.adresse('probe/schnell.json', 'DELETE', 21600) }, offenAn)); }
 }
 module.exports = { JE, REGEL, klang, arten, kerne, lieder, buch, nummer, gesagt, deute, liesFolien, wechselAus, kapitel, vergleiche, summe };
 if (require.main === module) (async () => { if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });
