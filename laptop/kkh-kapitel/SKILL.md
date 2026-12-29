@@ -118,7 +118,7 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 
 ## 7. Regeln abgleichen (KKH Live und KKH Offline)
 Beide teilen nach denselben Regeln ein. Gemeinsames steht nur einmal, in Abschnitt 5 bis 7 dieser Datei; KKH Offline liest sie von hier.
-- **Wann:** Der Nutzer gibt eine neue Regel vor oder berichtigt eine. Dann immer fragen: Passt sie auch für das andere Programm?
+- **Wann:** Der Nutzer gibt eine neue Regel vor oder berichtigt eine. Dann immer selbst prüfen, ob sie auch für das andere Programm passt; nachfragen nur, wenn es unklar ist.
 - **Passt für beide** (Arten, Titel, Zeiten, Verzeichnis, `unsicher`, Tabelle): hier in Abschnitt 5 oder 6 ändern, nicht in `kkh-offline\SKILL.md` wiederholen.
 - **Passt nur für eines** (Chrome, YouTube, live senden, Ablauf beim Start; Videodatei, `offline.js`, Aufräumen): nur in dessen Datei. Geht dasselbe Ziel dort mit anderen Befehlen, in beiden Dateien passend ausdrücken.
 - **Abschnitt „Grenzen“:** Er steht in beiden Dateien. Gilt eine neue Grenze für beide, dort beide ändern.
