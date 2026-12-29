@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.11'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.0'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -239,7 +239,7 @@
   // Der ganze Gottesdienst am Stück, ohne Kapitelgrenzen. Live (jetzt): wie bei YouTube einfach am aktuellen Punkt mitlaufen
   const ganzerEintrag = v => ({ id: 'ganz', t: 0, titel: istLive(v) ? 'Live mithören' : 'Ganzer Gottesdienst' }), ganzStueck = v => ({ ...stueck(v, ganzerEintrag(v), [ganzerEintrag(v)]), jetzt: istLive(v) || undefined });
   const ganzKnopf = v => spielknopf(v.id, 'ganz', ganzerEintrag(v).titel, () => Spieler.spiele([ganzStueck(v)], 0, melde));
-  // Teilen: YouTube-Link mit Startzeit und kurzem Text. Nie einen Link zur App: er würde ohne Zugang nichts nützen, der Zugangscode bleibt hier.
+  // Teilen bei YouTube: Link mit Startzeit und kurzem Text. Nie einen Link zur App: er würde ohne Zugang nichts nützen, der Zugangscode bleibt hier.
   async function teile(text) {
     if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); melde('Kopiert. Du kannst den Text jetzt einfügen, z. B. in WhatsApp.'); } catch (e) { prompt('Zum Teilen kopieren:', text); }
@@ -247,7 +247,26 @@
   const kurzlink = (id, t) => K.nurTon(id) ? '' : 'https://youtu.be/' + id + (t ? '?t=' + t : '');
   const vonBis = (t, ende) => K.zeit(t) + (ende > t ? '–\n' + K.zeit(ende) : ''), dauer = (t, ende) => 'Dauer: ' + K.zeit(ende - t);
   const teilbar = s => !K.nurTon(s.video) || !!s.teilen; // Eintrag im Player oder in einer Playlist; teilen setzt stueck()
-  const teileStueck = s => teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? K.zeit(s.t) + ' bis ' + K.zeit(s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
+  // Gottesdienste nur mit Ton: Der Abschnitt wird auf dem Gerät ausgeschnitten (schnitt.js) und als Datei verschickt. Es gelten nur Art und Zeiten aus den freigegebenen Daten, nie ein eigener Vorschlag.
+  let tonDatei = null, tonAuftrag = null; const kannTeilen = f => { try { return !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } };
+  function teileTon(s) {
+    const v = daten.videos.find(x => x.id === s.video), k = v && v.kapitel.find(x => x.id === s.kid); if (!k || !K.darfTeilen(v.id, k)) return melde('Dieser Eintrag lässt sich erst teilen, wenn er freigegeben ist.');
+    const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
+  }
+  async function bereiteDatei(v, x) {
+    if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
+    const lies = async (von, bis) => { // Bytes von bis bis - 1
+      for (;;) { if (!tonAdressen.get(v.id)) await bereiteTon(); const r = await fetch(tonAdressen.get(v.id), { headers: { Range: 'bytes=' + von + '-' + (bis - 1) }, signal: a.signal, cache: 'no-store' }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (r.status !== 403 || neu) throw new Error('Fehler ' + r.status); neu = true; await bereiteTon(true); }
+    };
+    try {
+      const b = await Schnitt.schneide(lies, x.t, x.ende, { titel: x.titel, von: 'Klosterkirche Hennef', album: 'Gottesdienst vom ' + x.info }, v.id); if (a.signal.aborted) return;
+      const name = K.dateiname(v, x.titel); tonDatei = ['audio/x-m4a', 'audio/mp4'].map(type => new File([b], name, { type })).reduce((p, q) => kannTeilen(p) ? p : kannTeilen(q) ? q : p); zeige('Fertig, ' + (b.length / 1e6).toFixed(1).replace('.', ',') + ' MB', kannTeilen(tonDatei) && 'toSenden', 'toLaden');
+    } catch (e) { if (!a.signal.aborted) zeige('Der Abschnitt lässt sich gerade nicht laden. Bitte Internetverbindung prüfen.', 'toNochmal'); }
+  }
+  $('dTon').addEventListener('close', () => { if (tonAuftrag) tonAuftrag.abort(); tonAuftrag = tonDatei = null; });
+  $('toSenden').onclick = async () => { try { await navigator.share({ files: [tonDatei] }); $('dTon').close(); } catch (e) { if (e.name !== 'AbortError') { $('toSenden').hidden = true; $('toStand').textContent = 'Senden geht hier nicht. Bitte herunterladen und die Datei von dort verschicken.'; } } };
+  $('toLaden').onclick = () => { const l = el('a'), u = URL.createObjectURL(tonDatei); l.href = u; l.download = tonDatei.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); $('dTon').close(); };
+  const teileStueck = s => K.nurTon(s.video) ? teileTon(s) : teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? K.zeit(s.t) + ' bis ' + K.zeit(s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
   const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
   let gefunden = [], uebrige = []; // gefunden: was der große Play-Knopf und Zufall spielen, nur VORTRAG; uebrige Musik nur, wenn davon nichts in der Liste ist
   const VORTRAG = ['Chorlied', 'Gruppenlied', 'Kinderchor', 'Orchester'];

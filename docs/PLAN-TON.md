@@ -165,6 +165,8 @@ Entschieden: **Lieder werden als Audiodatei geteilt, alles andere als YouTube-Li
 
 - **Festgelegt am 28.12.2026, eingebaut in 3.10:** Als Ton geteilt werden dürfen nur Gemeinsamer Gesang, Gruppenlied, Chorlied, Psalm/Lesung, Gedichte/Anspiele, Kinderchor, Orchester und Weitere Lieder (`darfTeilen` in `kern.js`). Das geht dem Rest dieses Abschnitts vor. Bei Gottesdiensten nur mit Ton fehlt „Teilen“ sonst ganz, auch beim ganzen Gottesdienst.
 - Beim Bauen der Dateien die Kategorie aus den freigegebenen Daten nehmen, nicht aus einem eigenen, noch nicht bestätigten Vorschlag.
+- **Eingebaut für 4.0 (29.12.2026):** `schnitt.js` schneidet auf dem Gerät. Gilt für Gottesdienste nur mit Ton; bei YouTube wird weiter der Link geteilt. „Teilen“ öffnet ein Fenster mit „Senden“ und „Herunterladen“.
+- **Voraussetzung bei Cloudflare:** Der Bucket `kkh-aufnahmen` braucht eine CORS-Regel, die der Adresse der App das Lesen erlaubt (GET, Kopfzeile `range`). Zum Abspielen ist sie nicht nötig, zum Schneiden schon.
 - Die App lädt nur den Abschnitt des Liedes, schneidet auf dem Handy und wandelt nichts um. Bei Cloudflare wird nichts zusätzlich gespeichert.
 - Geschnitten wird wie beim Abspielen, mit 2 Sekunden Ruhe davor und danach.
 - Dateiname mit Anlass: `2026-12-25 1. Weihnachtstag - Das ist der Tag.m4a`. Ohne Titel steht dort die Art, zum Beispiel „Orchester“.
@@ -213,6 +215,8 @@ Geht vor allen anderen Stufen und ersetzt dort, wo es abweicht, die übrigen Abs
 - **Kapitel** sind nur Sprungmarken, der Ton wird nie zerschnitten.
 - **KKH Offline** (`laptop/offline.js`, Skill `laptop/kkh-offline`): Pegel, Folien und Spracherkennung laufen auf dem Laptop, Claude bekommt nur Übersichten und entscheidet. Regeln der Einteilung wie bei KKH Live. Beim 19.03.2023 Verbrauch und Genauigkeit prüfen, erst danach der Automatismus. Alle 61 kommen hinein, auch der 14.02.2022.
 - **Reihenfolge:** ein Gottesdienst ganz, dann KKH Offline (Kapitel direkt aus der Datei, ohne Chrome), dann drei weitere, dann der Rest von neu nach alt. KKH Live hat Vorrang.
+- **Ziel: alles bei GitHub,** Laptop und Kirchenrechner liefern nur die Aufnahme: `PLAN-OFFLINE-GIT.md`.
+- **Version 4.0**, sobald der erste Gottesdienst aus Cloudflare mit Kapiteln in der App steht. Korrekturen davor zählen als 3.10, 3.11 weiter.
 
 **Merken für später**
 - 17.09.2023: Die Datei ist 1,5 Stunden länger als der Gottesdienst in der App. Hineinschauen, vielleicht steckt davor eine fehlende Aufnahme.

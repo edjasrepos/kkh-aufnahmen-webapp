@@ -115,3 +115,13 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 - „Grüße und Bekanntmachungen“: Berichte/Beiträge, `unsicher`.
 - Lesung oder Psalm: Psalm/Lesung mit Bibelstelle. Mehrere Gedichte: „Gedicht (1. Gedicht)“, „Gedicht (2. Gedicht)“.
 - Taufe ist ein Eintrag. Abendmahl: „Beichte und Absolution“, „Abendmahl: Einsetzungsworte“, die Lieder dazwischen einzeln.
+
+## 7. Regeln abgleichen (KKH Live und KKH Offline)
+Beide teilen nach denselben Regeln ein. Gemeinsames steht nur einmal, in Abschnitt 5 bis 7 dieser Datei; KKH Offline liest sie von hier.
+- **Wann:** Der Nutzer gibt eine neue Regel vor oder berichtigt eine. Dann immer fragen: Passt sie auch für das andere Programm?
+- **Passt für beide** (Arten, Titel, Zeiten, Verzeichnis, `unsicher`, Tabelle): hier in Abschnitt 5 oder 6 ändern, nicht in `kkh-offline\SKILL.md` wiederholen.
+- **Passt nur für eines** (Chrome, YouTube, live senden, Ablauf beim Start; Videodatei, `offline.js`, Aufräumen): nur in dessen Datei. Geht dasselbe Ziel dort mit anderen Befehlen, in beiden Dateien passend ausdrücken.
+- **Abschnitt „Grenzen“:** Er steht in beiden Dateien. Gilt eine neue Grenze für beide, dort beide ändern.
+- Widersprechen sich die Dateien, gilt die neuere Vorgabe des Nutzers; ist das unklar, fragen. Eigene Erfahrungen nur vorschlagen, nicht selbst zur Regel machen.
+- **Ablauf:** Erst die laufende Auswertung fertig machen. Dann `git pull`, nur die betroffenen `SKILL.md` ändern, Commit und `git push` nach `main`. Das Repo ist öffentlich: keine Titel aus Gottesdiensten, Links, Kennungen oder Namen. Klappt der Push nicht, das melden.
+- Zum Schluss in einem Satz melden, was geändert wurde und ob es für beide gilt oder warum nur für eines.
