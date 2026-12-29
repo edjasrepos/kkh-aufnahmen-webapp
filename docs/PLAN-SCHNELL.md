@@ -65,6 +65,15 @@ Der Test läuft neben dem bisherigen Ablauf: eigenes Zeichen `.zwei` im Eingang,
 - **Gedichte** (Kinder und Erwachsene) werden „Gedichte/Anspiele“, immer `unsicher`: durch Ansage, Reime oder viele Sprecherpausen ab 2,5 Sekunden. „Kindergedichte“ nur, wenn von Kindern die Rede ist. Klingt es nach Gebet oder Grüßen, geht das vor.
 - Nach jedem Gottesdienst bekommt Edja die Dauer jedes Schritts, und eine Meldung, sobald Durchlauf 1 fertig ist.
 
+## Vorgemerkt für KKH Live
+Wunsch von Edja, 29.12.2026. Erst nach den Testgottesdiensten und nur, was sich bewährt hat, in `laptop/kkh-kapitel/SKILL.md` übernehmen. Den Text vorher zeigen; auf `main` nur mit seinem Ja. Am Programm `live.js` ändert sich nichts.
+1. **Klare Folie: nicht mehr nach dem Titel hören.** Steht Nummer oder Titel gut lesbar da, reichen Folie und Pegel für Titel, Anfang und Ende. Weiter gehört wird am Anfang der Übertragung, bei unklarer Folie und wenn die Folie nicht zum Pegel passt. Spart Zeit und Abo.
+2. Folie „Kinder“: Lieder darunter sind Kinderchor, Gesprochenes sind Gedichte/Anspiele, „Kindergedichte“.
+3. Ein einzelner Bibelspruch auf der Folie zwischen den Teilen ist keine Predigt. Bibeltext mit Versnummern schon.
+4. Gedichte, auch von Erwachsenen: Ansage, Reime oder viele Sprecherpausen ab 2,5 Sekunden. „Kindergedichte“ nur bei Kindern, sonst „Gedicht“.
+5. Rund eine Minute Musik ohne ein gesungenes Wort ist wohl Orchester, `unsicher`.
+Nicht nötig: Folien grau machen, dort sieht Claude das Bild selbst. Ohne Claude geht KKH Live nicht, weil bei YouTube nichts heruntergeladen wird.
+
 ## Danach
 1. Werte einstellen, etwa zehn Anfänge von Edja anhören lassen.
 2. Reinhören bei fehlenden Titeln, grobe Kapitel für den Rest, Eintragen, eigener Ablauf mit Vorrang vor dem Altbestand.
