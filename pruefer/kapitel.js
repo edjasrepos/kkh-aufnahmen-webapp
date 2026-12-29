@@ -111,5 +111,5 @@ async function eintragen() {
   for (const n of ['video/' + id + '.webm', ...['ton.flac', 'mess.tgz', 'paket.tgz', 'tabelle.json', ...Array.from({ length: O.TEILE }, (_, i) => 'teil-' + i + '.json')].map(n => weg(id) + n), 'video/' + id + '.fertig']) await ruf('DELETE', n); console.log('Video gelöscht');
 }
 const SCHRITTE = { nachsehen, fragen, warten, eintragen, probe };
-module.exports = { imFenster, waehle, tabelleAus };
+module.exports = { imFenster, waehle, tabelleAus, liste, gibVerzeichnis };
 if (require.main === module) (SCHRITTE[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });

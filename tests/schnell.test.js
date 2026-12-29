@@ -1,0 +1,51 @@
+// Schneller erster Lauf: Lieder aus Lautstärke und Folien, mit nachgebildeten Pegelwerten (hohe Zahl = leise).
+const test = require('node:test'), a = require('node:assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process'), S = require('../pruefer/schnell.js'), U = require('../pruefer/umschlag.js'), K = require('../kern.js');
+const bau = (...l) => l.flatMap(([art, s]) => Array.from({ length: Math.round(s * S.JE) }, (_, i) => ({ still: 72, lied: 25 + i % 3, vorspiel: 42 + i % 4, rede: i % 14 < 5 ? 52 : 30 + i % 5 })[art]));
+const nah = (x, y, um = 1) => a.ok(Math.abs(x - y) <= um, x + ' statt ' + y), V = S.buch('GL 291: Großer Gott\nGB 20: Nun danket\n# Rest\nПеснь возрождения 12: Слава\nGL 7: Eins\nGB 7: Zwei');
+
+test('Beginn mit dem Vorspiel, nicht erst mit dem Gesang; keine lange Ruhe', () => {
+  const l = S.lieder(bau(['rede', 60], ['still', 9], ['vorspiel', 14], ['still', 2], ['lied', 120], ['still', 10], ['rede', 90])); a.equal(l.length, 1); nah(l[0].von, 69); a.ok(l[0].von <= 69); nah(l[0].bis, 205); a.ok(l[0].bis >= 205);
+});
+test('Vorspiel direkt nach der Ansage, Rede direkt nach dem Lied', () => { const l = S.lieder(bau(['rede', 60], ['vorspiel', 12], ['lied', 100], ['rede', 60])); a.equal(l.length, 1); nah(l[0].von, 60, 2); nah(l[0].bis, 172, 3); });
+test('Strophenpausen und Nachspiel gehören dazu, ein Räuspern nicht', () => {
+  let l = S.lieder(bau(['rede', 60], ['still', 5], ['lied', 50], ['still', 4], ['lied', 50], ['still', 5], ['vorspiel', 10], ['still', 12], ['rede', 60])); a.equal(l.length, 1); nah(l[0].von, 65); nah(l[0].bis, 184);
+  l = S.lieder(bau(['rede', 60], ['still', 4], ['vorspiel', 1], ['still', 4], ['lied', 60], ['still', 4], ['vorspiel', 1], ['still', 20], ['rede', 60])); a.equal(l.length, 1); nah(l[0].von, 69); nah(l[0].bis, 129);
+});
+test('Zwei Lieder: lange Pause trennt, kurze nur mit neuer Folie', () => {
+  a.equal(S.lieder(bau(['lied', 90], ['still', 12], ['lied', 90])).length, 2); const b = bau(['still', 5], ['lied', 90], ['still', 4], ['lied', 90], ['still', 9]); a.equal(S.lieder(b).length, 1);
+  const l = S.lieder(b, [105]); a.equal(l.length, 2); nah(l[0].bis, 95); nah(l[1].von, 99); a.ok(l[0].bis <= l[1].von);
+});
+test('Rede, Stille und leere Aufnahmen ergeben kein Lied', () => { a.deepEqual(S.lieder(bau(['rede', 400])), []); a.deepEqual(S.lieder([]), []); });
+test('Ton wird zu Pegelwerten, egal wie er zerteilt ist', () => { const p = Buffer.alloc(64000); for (let i = 0; i < 32000; i++) p.writeInt16LE(i < 16000 ? 3277 : 0, i * 2); const x = S.klang([p]).b; a.equal(x.length, 40); a.equal(x[0], 20); a.ok(x[39] > 90); a.deepEqual(S.klang([p.subarray(0, 777), p.subarray(777, 5000), p.subarray(5000)]).b, x); });
+test('Stehende Töne sind Musik, gleitende Rede', () => {
+  const klang = f => { const p = Buffer.alloc(16000 * 20 * 2); let w = 0; for (let i = 0; i < p.length / 2; i++) { w += 2 * Math.PI * f(i / 16000) / 16000; p.writeInt16LE(Math.round(4000 * (Math.sin(w) + .5 * Math.sin(2 * w) + .3 * Math.sin(3 * w))), i * 2); } const { b, stet } = S.klang([p]); return S.arten(b, stet).je.slice(2, -2).join(''); };
+  a.match(klang(t => [220, 262, 330, 294][Math.floor(t) % 4]), /^M+$/); a.match(klang(t => 220 + 80 * Math.sin(t * 9)), /^R+$/);
+});
+test('Folien deuten', () => {
+  const d = (t, n = 3) => { const x = S.deute(t, V); return x && [x.kat, x.titel, x.sicher].slice(0, n); };
+  a.deepEqual(d('Gemeinsamer Gesang\nGL 291\nStrophen 1-3'), ['Gemeinsamer Gesang', 'GL 291: Großer Gott', true]); a.deepEqual(d('6B 20'), ['Gemeinsamer Gesang', 'GB 20: Nun danket', true]); a.deepEqual(d('GL 999'), ['Gemeinsamer Gesang', 'GL 999', false]); a.deepEqual(d('Песнь возрождения № 12'), ['Gemeinsamer Gesang', 'Песнь возрождения 12: Слава', true]);
+  a.deepEqual(d('Chorlied\n„Erfundener Titel“'), ['Chorlied', 'Erfundener Titel', true]); a.deepEqual(d('Gruppenlied: Noch ein Titel'), ['Gruppenlied', 'Noch ein Titel', true]); a.deepEqual(d('Jungschar Lied\nDritter Titel', 2), ['Kinderchor', 'Dritter Titel']); a.deepEqual(d('Johannes 3, 16-18', 2), ['Predigt', 'Johannes 3, 16-18']); a.equal(d('Klosterkirche Hennef'), null); a.equal(d(''), null);
+});
+test('Lied, Folie und Ansage zusammen', () => {
+  const F = { folien: [{ nr: 1, von: 0, bis: 100, bild: 1 }, { nr: 2, von: 100, bis: 300, bild: 21 }] }, je = new Map([[1, S.deute('GL 291', V)], [2, S.deute('Chorlied: Erfunden', V)]]); a.deepEqual(S.wechselAus(F, je), [100]);
+  const x = (von, bis) => ({ von, bis, ton: von, aus: bis }), l = S.kapitel([x(20, 90), x(110, 280), x(400, 500)], F, je, [[5, 15, 'Wir singen das Lied 20']], V); a.deepEqual(l.map(k => [k.kat, k.titel, !!k.unsicher]), [['Gemeinsamer Gesang', 'GB 20: Nun danket', true], ['Chorlied', 'Erfunden', false], ['Weitere Lieder', '', true]]); // die erste Folie war vom letzten Mal
+  a.equal(S.gesagt('Lied Nummer 7', V).titel, '');
+});
+test('Vergleich zählt nur, was „Nur Lieder“ zeigt', () => {
+  const soll = [{ von: '1:00', bis: '3:00', kat: 'Chorlied', titel: 'Eins' }, { von: '4:00', bis: '6:00', kat: 'Gemeinsamer Gesang', titel: 'GL 7: Eins' }, { von: '7:00', bis: '9:00', kat: 'Gruppenlied', titel: 'Zwei' }, { von: '10:00', bis: '30:00', kat: 'Predigt', titel: '' }];
+  const { zahlen: z } = S.vergleiche([{ von: 70, bis: 180, kat: 'Chorlied', titel: 'Eins', quelle: 'folie' }, { von: 240, bis: 360, kat: 'Weitere Lieder', titel: '', unsicher: true }, { von: 700, bis: 800, kat: 'Weitere Lieder', titel: '' }], soll);
+  a.deepEqual([z.lieder, z.gefunden, z.vorspielWeg, z.ruheDavor, z.endeWeg, z.titelGleich, z.zuviel, z.gemeinsamDrin], [2, 1, 1, 0, 0, 1, 1, 1]); a.equal(S.summe([z, z]).lieder, 4);
+});
+const hat = p => !spawnSync(p, ['--version']).error;
+test('ganzer Test bei GitHub: liest nur, verrät nichts', { skip: hat('ffmpeg') && hat('tesseract') ? false : 'ffmpeg oder tesseract fehlt' }, t => {
+  const w = fs.mkdtempSync(path.join(os.tmpdir(), 'kkh-sn-')), p = (...x) => path.join(w, ...x), ID = 'to220221002'; t.after(() => fs.rmSync(w, { recursive: true, force: true })); for (const d of ['s3', 'e/bilder', 'tmp']) fs.mkdirSync(p(d), { recursive: true });
+  const leg = (n, b) => fs.writeFileSync(p('s3', n.replace(/\//g, '~')), b), json = (n, x) => fs.writeFileSync(p('e', n), JSON.stringify(x)); a.equal(spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', "aevalsrc='if(lt(t,10),0,if(lt(t,100),0.1*sin(2*PI*440*t),0))':d=120:s=48000", '-c:a', 'aac', p('ton.m4a')]).status, 0);
+  json('folien.json', { folien: [{ nr: 1, von: 0, bis: 5, bild: 1 }, { nr: 2, von: 5, bis: 120, bild: 2 }] }); json('text.json', { teile: [], fertig: [], stellen: [] });
+  const bild = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=white:s=960x540', '-vf', "drawtext=text='Chorlied\\: Morgenstern':fontsize=60:x=60:y=200", '-frames:v', '1', p('e/bilder/00002.jpg')]).status === 0;
+  a.equal(spawnSync('tar', ['-czf', p('s3', 'kkh-eingang~arbeit~' + ID + '~ergebnis.tgz'), '-C', p('e'), '.']).status, 0); leg('kkh-eingang/arbeit/' + ID + '/eingetragen.json', JSON.stringify({ gottesdienste: [{ kapitel: [{ von: '0:10', bis: '1:40', kat: 'Chorlied', titel: 'Morgenstern' }] }] })); leg(K.tonDatei(ID), fs.readFileSync(p('ton.m4a')));
+  const code = K.neuerCode(), mein = K.neuerCode(), vorher = fs.readdirSync(p('s3')); fs.writeFileSync(p('v.txt'), U.verschliesse({ text: 'GL 291: Großer Gott' }, U.adresse(code)));
+  fs.writeFileSync(p('netz.js'), `const fs=require('fs'),d=${JSON.stringify(p('s3') + '/')};globalThis.fetch=async(u,o={})=>{const x=new URL(u);if(x.host==='api.github.com')return new Response(fs.readFileSync(${JSON.stringify(p('v.txt'))}));if(x.searchParams.get('list-type')){return new Response('<L>'+fs.readdirSync(d).filter(n=>n.startsWith('kkh-eingang~')).map(n=>'<Contents><Key>'+n.slice(12).replace(/~/g,'/')+'</Key><LastModified>2026-12-29T10:00:00Z</LastModified><Size>1</Size></Contents>').join('')+'</L>');}const f=d+x.pathname.slice(1).replace(/\\//g,'~');if(o.method==='DELETE')throw new Error('darf nicht löschen');if(o.method==='PUT'){fs.writeFileSync(f,o.body);return new Response('');}return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response('',{status:404});};`);
+  const los = (x, ...arg) => { const r = spawnSync(process.execPath, ['-r', p('netz.js'), path.join(__dirname, '../pruefer/schnell.js'), 'test', ...arg], { encoding: 'utf8', env: { ...process.env, RUNNER_TEMP: p('tmp'), REPO: 'x/y', GITHUB_TOKEN: 't', R2_KONTO: 'konto', R2_SCHLUESSEL_ID: 'a', R2_SCHLUESSEL: 'b', ZUGANGSCODE: code, AUFTRAG: '', ...x } }); return { code: r.status, aus: r.stdout + r.stderr }; };
+  let r = los({}); a.equal(r.code, 0, r.aus); a.match(r.aus, /davon gefunden: 1\n/); a.match(r.aus, /zu spät: 0\n/); if (bild) a.match(r.aus, /Titel gleich: 1\n/); a.deepEqual(fs.readdirSync(p('s3')), vorher, 'ohne Auftrag wird nichts geschrieben'); a.ok(!/221002|Morgenstern|konto|0:10/.test(r.aus)); a.deepEqual(fs.readdirSync(p('tmp')), []);
+  r = los({ AUFTRAG: U.verschliesse({ offenAn: U.adresse(mein) }, U.adresse(code)) }); a.equal(r.code, 0, r.aus); a.match(U.oeffne(/VERSCHLOSSEN (\S+)/.exec(r.aus)[1], mein).url, /probe\/schnell\.json/); a.equal(JSON.parse(fs.readFileSync(p('s3', 'kkh-eingang~probe~schnell.json')))[0].ist.length, 1); a.ok(!/221002|Morgenstern/.test(r.aus)); r = los({}, '99'); a.equal(r.code, 1); a.match(r.aus, /zwischen 1 und 20/);
+});
