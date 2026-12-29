@@ -122,3 +122,8 @@ test('Balken uneins: Die Lesung der ganzen Folie entscheidet, wenn sie eine der 
   const l = (deu, rus) => S.liesBild(async (s, x) => ({ deubalken: 'Liederschat 977° |\n', rusbalken: 'Недегзсвай 377 |\n', deu6: deu, rus6: rus, deu3: deu })[s + x] || '', nummern);
   const x = await l('Liederschatz 377\n', 'Недегзспаех 377\n'); a.deepEqual([x.titel, x.sicher], ['GL 377: Morgen', true]); a.equal((await l('Liederschatz 24\n', '24\n')).sicher, false); a.equal((await l('', '')).sicher, false);
 });
+test('Russische Worte zählen mit: Verzeichnis und Titelanfang', () => {
+  a.deepEqual(S.wortliste('Всё, что дышит!'), ['все', 'что', 'дышит']); a.deepEqual(S.wortliste('Großer Gott'), K.woerter('Großer Gott'));
+  const v = S.buch(PV + '5: Утро светлое настало снова\n' + PV + '6: Вечер тихий наступает скоро'), t = [[102, 108, 'Вечер тихий наступает'], [109, 114, 'скоро над землёй']]; a.equal(S.ausVerzeichnis(t, 100, 200, v), PV + '6: Вечер тихий наступает скоро'); a.equal(S.ausVerzeichnis([[102, 108, 'Вечер был долгий']], 100, 200, v), '');
+  a.equal(S.anfangsworte([[102, 108, 'Солнце встаёт над полями'], [109, 114, 'люди идут домой.']], 100, 200), 'Солнце встаёт над полями люди идут домой');
+});

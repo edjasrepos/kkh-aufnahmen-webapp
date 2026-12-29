@@ -62,8 +62,18 @@ async function nachlesen(bild) {
   for (const f of ['scale=iw*2:-1', 'crop=iw/2:ih/4:iw/2:0,scale=iw*3:-1', 'crop=iw/2:ih/4:iw/2:ih*3/4,scale=iw*3:-1', 'crop=iw/2:ih/4:0:0,scale=iw*3:-1']) { const z = path.join(TMP, 'nachlesen.png'); O.prog('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', bild, '-vf', f, z]); const t = R.bibelstelle([await S.lesen(z, 'deu', '6')]); if (t) return t; } return '';
 }
 // Kurze Titel von der Folie („Lobe den Herren“) mit vollständigen aus der App anreichern. Falsch ist der kurze nicht: Ergänzt wird nur, was mit denselben Worten beginnt und eindeutig ist. Dieselbe Art zählt zuerst. Nur eine andere Art oder nur ein Wort: unsicher
+// Vortragslied ohne Titel von der Folie, in dem auf Deutsch fast nichts zu verstehen war (höchstens 1 Wort je 4 Sekunden): Aus russischem Gesang macht die deutsche Erkennung einzelne erfundene Halbsätze
+function vielleichtRussisch(k, text, gehoert) {
+  if (!K.istMusik(k) || k.kat === K.GESANG) return false; if (!k.titel) return true; if (!k.unsicher || k.titel !== S.anfangsworte(text, k.von, k.bis)) return false;
+  const e = Math.min(k.bis, k.von + 60), schnitt = (a, b) => Math.max(0, Math.min(b, e) - Math.max(a, k.von)), sek = (gehoert || []).reduce((n, [a, b]) => n + schnitt(a, b), 0), worte = text.filter(x => x[0] >= k.von - 1 && x[0] < e).flatMap(x => x[2].match(/\p{L}{2,}/gu) || []).length; return sek >= 20 && worte <= sek / 4;
+}
+// x: auf Russisch gehört. Die Art von der Folie bleibt; der Titel bleibt unsicher
+function russisch(k, x, V) {
+  const n = { ...k, unsicher: true }, worte = x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []; if (worte.length < (k.titel ? 8 : 4)) return n; const t = S.ausVerzeichnis(x, k.von, k.bis, V), folie = k.quelle === 'folie';
+  if (t) return folie ? { ...n, titel: t.slice(t.indexOf(': ') + 2) } : { ...n, kat: K.GESANG, art: K.GESANG, titel: t }; const a = S.anfangsworte(x, k.von, k.bis); return { ...n, titel: a || k.titel || '', ...(k.kat === 'Orchester' && !folie && { kat: 'Weitere Lieder', art: 'Weitere Lieder' }) };
+}
 function reicher(k, alle) {
-  if (!K.istMusik(k) || k.kat === K.GESANG || !k.titel) return k; const w = t => K.woerter(t).join(' '), kurz = w(k.titel); if (kurz.length < 5) return k;
+  if (!K.istMusik(k) || k.kat === K.GESANG || !k.titel) return k; const w = t => S.wortliste(t).join(' '), kurz = w(k.titel); if (kurz.length < 5) return k;
   for (const selbe of [true, false]) {
     const l = alle.filter(x => K.istMusik(x) && x.kat !== K.GESANG && !x.unsicher && x.titel && (x.kat === k.kat) === selbe), lang = new Map(); for (const x of l) if (w(x.titel).startsWith(kurz + ' ')) lang.set(w(x.titel), x.titel); if (!lang.size) continue;
     const s = [...lang.keys()].sort((a, b) => a.length - b.length), voll = s[s.length - 1]; if (!s.every(x => voll === x || voll.startsWith(x + ' '))) return k; // zwei verschiedene Lieder beginnen so
@@ -84,8 +94,7 @@ async function lauf2() {
   const m = await S.hoereLieder(d.ist, { folien: d.folien, gemeinde: S.nurGemeinde(g.datum, d, je) }, je, V, hoere, { text: d.text, gehoert: d.gehoert, ganz: true }); d.ist = m.musik; d.text = m.text; d.gehoert = m.gehoert;
   if (!d.datum) d.datum = g.datum; const r = await R.gottesdienst(d, hoere, async f => { const bild = path.join(o, 'bilder', String(f.bild).padStart(5, '0') + '.jpg'); if (!fs.existsSync(bild)) return ''; gelesen++; return nachlesen(bild); });
   // Lieder ohne Titel sind oft russisch
-  for (const k of r.kapitel) if (K.istMusik(k) && k.kat !== K.GESANG && !k.titel) { const x = await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'); k.unsicher = true; if ((x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []).length < 4) continue;
-    const t = S.ausVerzeichnis(x, k.von, k.bis, V); if (t) Object.assign(k, { kat: K.GESANG, art: K.GESANG, titel: t }); else { k.titel = S.anfangsworte(x, k.von, k.bis) || ''; if (k.kat === 'Orchester') k.kat = k.art = 'Weitere Lieder'; } }
+  for (let i = 0; i < r.kapitel.length; i++) if (vielleichtRussisch(r.kapitel[i], d.text, d.gehoert)) { const k = r.kapitel[i]; r.kapitel[i] = russisch(k, await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'), V); }
   // Zuletzt, was am wenigsten drängt: Wird am Ende einer Predigt gebetet?
   const vorher = r.kapitel.length; r.kapitel = await R.schlussgebete(r.kapitel, hoere, d, d.datum, () => Date.now() - uhr < SCHLUSSZEIT); console.log('Gebete am Ende einer Predigt: ' + (r.kapitel.length - vorher) + ', nach ' + sekunden(uhr));
   const { app } = await zeichen(id), andere = (await appDaten()).filter(v => v.id !== app && v.id !== id).flatMap(v => v.kapitel); let mehr = 0; // beim Vergleich zählt der Gottesdienst selbst nicht mit
@@ -113,5 +122,5 @@ async function mitAuftrag(was) {
   if (a.id ? !da.includes(a.id) : da.length !== 1) throw panne(a.id ? 'Dieser Gottesdienst wartet nicht auf eine Freigabe.' : 'Es warten ' + da.length + ' Gottesdienste auf die Freigabe.'); const l = Array.isArray(a.aendern) ? a.aendern : []; berichtige([], l); for (const x of l) if (!x.weg && !K.KATEGORIEN.includes(x.kat)) throw panne('Eine Berichtigung nennt eine unbekannte Art.');
   await lege(weg(a.id || da[0]) + 'frei.json', { aendern: l }); console.log('Durchlauf 2 ist freigegeben, Berichtigungen: ' + l.length);
 }
-module.exports = { reicher, stand, berichtige, versatz };
+module.exports = { vielleichtRussisch, russisch, reicher, stand, berichtige, versatz };
 if (require.main === module) ({ nachsehen, lauf1, lauf2, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });

@@ -122,9 +122,9 @@ const stellen = l => l.filter(k => k.kritisch).map(k => [Math.max(0, Math.floor(
 const ANREDE = /\b(?:lieber|treuer|ewiger|himmlischer|geliebter|barmherziger|großer|herr|ja,? du)\b[^.?!]{0,40}\b(?:vater|jesus|jesu|gott|heiland|herr)\b|\b(?:ich|wir) (?:möchten? dir |danken? dir)|\bim namen jesu/i;
 // Reime: Enden von Zeilen, die eine oder zwei Zeilen weiter gleich klingen. Zeilen trennt die Spracherkennung mit Satzzeichen
 // Verglichen wird ab dem betonten Vokal, nach dem Klang: „her“ und „Mär“, „spitzen“ und „sitzen“
-const klangEnde = z => { const w = K.woerter(z).pop() || '', k = w.replace(/ß/g, 'ss').replace(/äu/g, 'eu').replace(/ä|ö/g, 'e').replace(/ü|y/g, 'i').replace(/ie/g, 'i').replace(/([aeiou])h/g, '$1').replace(/(.)\1/g, '$1').replace(/ck/g, 'k').replace(/dt|d$/g, 't').replace(/b$/, 'p').replace(/g$/, 'k'), g = [...k.matchAll(/[aeiou]+/g)]; if (!g.length) return null; const l = g[g.length - 1], ab = g.length > 1 && /^e[nrsmt]{0,2}$/.test(k.slice(l.index)) ? g[g.length - 2] : l, ende = k.slice(ab.index); return ende.length >= 2 ? { w, ende } : null; };
+const klangEnde = z => { const w = S.wortliste(z).pop() || '', k = w.replace(/ß/g, 'ss').replace(/äu/g, 'eu').replace(/ä|ö/g, 'e').replace(/ü|y/g, 'i').replace(/ie/g, 'i').replace(/([aeiou])h/g, '$1').replace(/(.)\1/g, '$1').replace(/ck/g, 'k').replace(/dt|d$/g, 't').replace(/b$/, 'p').replace(/g$/, 'k'), g = [...k.matchAll(/[aeiou]+/g)]; if (!g.length) return null; const l = g[g.length - 1], ab = g.length > 1 && /^e[nrsmt]{0,2}$/.test(k.slice(l.index)) ? g[g.length - 2] : l, ende = k.slice(ab.index); return ende.length >= 2 ? { w, ende } : null; };
 function reime(text) {
-  const z = String(text).split(/[,;.:!?\n]+/).filter(x => K.woerter(x).length >= 3).map(klangEnde); let n = 0; z.forEach((x, i) => { if (x && [1, 2].some(d => z[i + d] && z[i + d].w !== x.w && z[i + d].ende === x.ende)) n++; }); return { n, zeilen: z.length };
+  const z = String(text).split(/[,;.:!?\n]+/).filter(x => S.wortliste(x).length >= 3).map(klangEnde); let n = 0; z.forEach((x, i) => { if (x && [1, 2].some(d => z[i + d] && z[i + d].w !== x.w && z[i + d].ende === x.ende)) n++; }); return { n, zeilen: z.length };
 }
 const gereimt = text => { const r = reime(text); return r.n >= 2 && r.n / r.zeilen >= .2; }; // in 184 Redestellen höchstens .13
 // Gesprochene Bibelstelle: „Lukas-Evangelium, Kapitel 18, die Verse 1 bis 8“
@@ -205,7 +205,7 @@ async function gottesdienst(d, hoere, nachlesen = async () => '') {
 const sek = x => typeof x === 'number' ? x : K.sekunden(String(x));
 function vergleiche(ist, soll, ton) {
   const g = S.deutlich(ton).grenze, laut = (a, e) => { let n = 0; for (let i = Math.max(0, Math.round(a * JE)); i < Math.min(ton.b.length, e * JE); i++) if (ton.b[i] < g) n++; return n / JE; }, y = soll.filter(k => !K.istMusik(k) && k.bis).map(k => ({ ...k, a: sek(k.von), e: sek(k.bis) })), x = ist.filter(k => !K.istMusik(k)), zahl = {}, zeilen = [];
-  const plus = (n, w = 1) => zahl[n] = (zahl[n] || 0) + w, w = t => K.woerter(t || '').join(' ');
+  const plus = (n, w = 1) => zahl[n] = (zahl[n] || 0) + w, w = t => S.wortliste(t || '').join(' ');
   for (const k of y) {
     const da = x.filter(q => Math.min(q.bis, k.e) - Math.max(q.von, k.a) > 0).sort((p, q) => Math.min(q.bis, k.e) - Math.max(q.von, k.a) - Math.min(p.bis, k.e) + Math.max(p.von, k.a)), q = da[0]; plus(k.kat); if (laut(k.a, k.e) < 10) { plus('fast nur Ruhe'); if (!q) continue; }
     const fehlt = laut(k.a, k.e) - da.reduce((n, p) => n + laut(Math.max(p.von, k.a), Math.min(p.bis, k.e)), 0), gut = q && q.kat === k.kat, titel = q && k.titel && w(q.titel) === w(k.titel), weg = fehlt > 5;

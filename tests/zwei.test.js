@@ -67,6 +67,14 @@ test('Folie „Gedicht“: Danach beginnt etwas Neues', async () => {
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['lied', 100], ['still', 10], ['rede', 100], ['still', 5], ['rede', 70], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), d = { ...t, gelesen: { ...texte, 5: { deu3: 'Gedicht\n\n' } }, folien: folien(t.b.length / S.JE, [105, 1012, 2], [1128, 1233, 5]), ist: [lied(0, 100), lied(1020, 1120), lied(1315, 1415)] };
   const r = (await R.gottesdienst(d, sagt([[1236, 1240, 'Ich habe noch Grüße von Geschwistern.']]))).kapitel; a.deepEqual(kurz(r).slice(3, 5), [['Gedicht', 1130, 1230, true], ['Grüße und Bekanntmachungen', 1235, 1305, false]]);
 });
+test('Russisches Vortragslied ohne Titel auf der Folie: auf Russisch nachhören, die Art bleibt', () => {
+  const k = { von: 100, bis: 260, kat: 'Gruppenlied', art: 'Gruppenlied', titel: 'Er kommt in die Welt', unsicher: true, quelle: 'folie' }, wenig = [[110, 120, 'Er kommt in die Welt.']], g = [[99, 128]], V = S.buch('Песнь возрождения 5: Утро светлое настало снова');
+  a.equal(Z.vielleichtRussisch(k, wenig, g), true); a.equal(Z.vielleichtRussisch({ ...k, titel: '' }, [], []), true); a.equal(Z.vielleichtRussisch({ ...k, titel: 'Lied von der Folie' }, wenig, g), false); a.equal(Z.vielleichtRussisch({ ...k, kat: K.GESANG }, wenig, g), false);
+  a.equal(Z.vielleichtRussisch(k, [...wenig, [120, 127, 'und alle Menschen sehen ihn heute in seinem hellen Licht']], g), false); // deutsch gut zu verstehen
+  const l = t => [[105, 112, t]]; let x = Z.russisch(k, l('Солнце встаёт над полями, люди выходят работать, птицы поют'), V); a.deepEqual([x.kat, x.titel, x.unsicher], ['Gruppenlied', 'Солнце встаёт над полями, люди выходят работать, птицы поют', true]);
+  x = Z.russisch(k, l('Утро светлое настало снова, утро светлое настало снова'), V); a.deepEqual([x.kat, x.titel, x.unsicher], ['Gruppenlied', 'Утро светлое настало снова', true]); a.equal(Z.russisch({ ...k, titel: '', quelle: 'keine' }, l('Утро светлое настало снова'), V).kat, K.GESANG);
+  x = Z.russisch(k, l('Да, да'), V); a.deepEqual([x.titel, x.unsicher], [k.titel, true]);
+});
 test('Taufe direkt nach der Predigt: Die Bibelfolie zeigt das Ende der Predigt', async () => {
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['rede', 400], ['still', 10], ['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), n = t.b.length / S.JE, d = { ...t, gelesen: texte, folien: folien(n, [105, 1012, 2], [1545, 2452, 3]), ist: [lied(0, 100), lied(1430, 1530), lied(2450, 2550)] };
   const r = await R.gottesdienst(d, sagt([[1030, 1040, 'Ich taufe dich im Namen des Vaters.']])); a.deepEqual(kurz(r.kapitel).slice(1, 3), [['Römer 12, 17-21', 110, 1010, false], ['Taufe', 1020, 1420, false]]);
