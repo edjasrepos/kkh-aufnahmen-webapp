@@ -21,6 +21,6 @@ test('ganzer Ablauf: messen, hören, sammeln', { skip: spawnSync('ffmpeg', ['-ve
   const { url } = U.oeffne(/VERSCHLOSSEN (\S+)/.exec(r.aus)[1], mein); a.match(url, new RegExp('^https://konto\\.eu\\.r2\\.cloudflarestorage\\.com/kkh-eingang/arbeit/' + ID + '/ergebnis\\.tgz\\?.*X-Amz-Expires=86400'));
   fs.mkdirSync(p('da', ID), { recursive: true }); a.equal(spawnSync('tar', ['-xzf', p('s3', 'kkh-eingang~arbeit~' + ID + '~ergebnis.tgz'), '-C', p('da', ID)]).status, 0); const aus = (...x) => spawnSync(process.execPath, [path.join(__dirname, '../laptop/offline.js'), ID, ...x], { encoding: 'utf8', env: { ...process.env, KKH_OFFLINE: p('da') } }).stdout;
   a.match(aus('stand'), /^Dauer 2:00, Text an (\d+) von \1 Stellen, 1 verschiedene Folien, steht/); a.match(aus('ueberblick'), /Wir singen/); a.ok(!/Vielen/.test(aus('text'))); a.match(aus('folien'), /F1: 0:00/);
-  leg('kkh-eingang/video/ton20230101.webm', 'fremd'); r = ruf('haus3', {}, 'aufraeumen'); a.match(r.aus, /^Aufgeräumt\n$/); a.deepEqual(fs.readdirSync(p('s3')), ['kkh-eingang~video~ton20230101.webm']);
+  leg('kkh-eingang/video/ton20230101.webm', 'fremd'); r = ruf('haus3', {}, 'aufraeumen'); a.match(r.aus, /^Aufgeräumt\n$/); a.deepEqual(fs.readdirSync(p('s3')), ['kkh-eingang~ton~' + ID + '.m4a', 'kkh-eingang~video~ton20230101.webm']); // der Ton wartet aufs Eintragen
   a.ok(!/221002|02\.10|Aufnahme|konto|singen/.test(alles.join('')), 'öffentliches Protokoll nennt nichts');
 });
