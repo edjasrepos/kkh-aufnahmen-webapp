@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.5'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.6'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -256,7 +256,7 @@
     const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', '), x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join('\n'); tonLink = tonText + '\n\nIn der App öffnen (nur mit Zugang):\n' + heim() + '#g=' + v.id + '.' + k.id; $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
   }
   async function bereiteDatei(v, x) {
-    if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toText').hidden = !knoepfe.includes('toSenden'); $('toText').textContent = 'WhatsApp zeigt Titel und Datum nicht an. Sie werden beim Senden kopiert: Füge sie danach im Chat ein.'; }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
+    if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toLink').hidden = $('toLinkInfo').hidden = !knoepfe.length; /* erst zeigen, wenn auch die Audiodatei fertig ist */ $('toText').hidden = !knoepfe.includes('toSenden'); $('toText').textContent = 'WhatsApp zeigt Titel und Datum nicht an. Sie werden beim Senden kopiert: Füge sie danach im Chat ein.'; }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
     const lies = async (von, bis) => { // Bytes von bis bis - 1
       for (;;) { if (!tonAdressen.get(v.id)) await bereiteTon(); const r = await fetch(tonAdressen.get(v.id), { headers: { Range: 'bytes=' + von + '-' + (bis - 1) }, signal: a.signal, cache: 'no-store' }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (r.status !== 403 || neu) throw new Error('Fehler ' + r.status); neu = true; await bereiteTon(true); }
     };
@@ -697,7 +697,10 @@
   const pushStand = () => json(lies('push') || 'null') || {}; // { wahl: 'tage' | 'alle' | 'aus', endpoint, zeit }
   const zu64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), pause = ms => new Promise(f => setTimeout(f, ms));
   let push = null, gewuenscht = null;
-  function zeigeGewuenscht() { const g = gewuenscht; if (!g || !sichtbare().length) return; /* noch kein Zugang: nach der Eingabe des Codes */ gewuenscht = null; if (sichtbare().some(x => x.id === g.video)) zeigeGottesdienst(g); else if (g.kid) melde('Der geteilte Eintrag ist in der App nicht mehr da.'); }
+  function zeigeGewuenscht() { const g = gewuenscht; if (!g || !sichtbare().length) return; /* noch kein Zugang: nach der Eingabe des Codes */ gewuenscht = null; if (sichtbare().some(x => x.id === g.video)) zeigeGottesdienst(g);
+    if (!g.kid) return; const v = daten.videos.find(x => x.id === g.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === g.kid); if (!k) return melde('Der geteilte Eintrag ist in der App nicht mehr da.');
+    // Geteilter Link: gleich von vorn abspielen. Verlangt der Browser erst ein Tippen, steht der Eintrag im Player bereit
+    const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); }
   // Datei über die Schnittstelle: aendere(alter Text oder null) liefert den neuen Text, null löscht
   async function legeDatei(url, token, aendere) {
     const k = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
@@ -777,7 +780,7 @@
     if (w && w !== 'aus') { if (Notification.permission === 'granted') try { await meldeAn(w); } catch (e) { /* beim nächsten Öffnen wieder */ } return; } // Adresse hat sich geändert oder ist alt: still erneuern
     if (!w && (push.frei || verwaltet()) && Notification.permission !== 'denied' && daten.videos.length && !document.hidden && !document.querySelector('dialog[open]')) $('dPush').showModal();
   }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async e => { const id = (e.data || {}).zeige; if (!id) return; gewuenscht = id; await lade(); zeigeGewuenscht(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async e => { const id = (e.data || {}).zeige; if (!id) return; gewuenscht = { video: id }; await lade(); zeigeGewuenscht(); });
 
   // ---------- Player-Stand merken ----------
   // Wiedergabeliste nur bei Änderung, Stelle laufend. Nur auf diesem Gerät; ändert sich allein durch Bedienung des Players.
