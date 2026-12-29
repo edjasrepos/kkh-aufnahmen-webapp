@@ -91,7 +91,9 @@ function buch(text) { // Zeilen „GL 291: Titel“
   const m = new Map(); for (const z of String(text).split('\n')) { const x = /^\W*(GB|GL|Песнь возрождения) (\d{1,4}): (.+?)\s*$/.exec(z); if (x) m.set(x[1] + ' ' + x[2], x[3]); } return m;
 }
 // Nummer in der Ansage oder auf der Folie: „Liederschatz 141“ (GL), „Wolga Gesangbuch 10, 1-5“ (GB). Die Texterkennung verstümmelt „Gesangbuch“ gern
-const strophen = t => { const m = /^\s*,\s*(\d{1,2})(?:\s*([-+–])\s*(\d{1,2}))?(?!\d)/.exec(t); return m ? ' (Str. ' + m[1] + (m[3] ? '-' + m[3] : '') + ')' : ''; };
+const strophen = t => { // „, 1-3+8“ wird „ (Str. 1-3, 8)“, „, 4+5“ wird „ (Str. 4-5)“
+  const m = /^\s*,\s*(\d{1,2}(?:\s*[-+–]\s*\d{1,2})*)(?!\d)/.exec(t); if (!m) return ''; const l = m[1].split('+').map(x => x.split(/[-–]/).map(Number)).reduce((r, x) => { const v = r[r.length - 1]; if (v && x[0] === v[v.length - 1] + 1) r[r.length - 1] = [v[0], x[x.length - 1]]; else r.push(x); return r; }, []); return ' (Str. ' + l.map(x => x.length > 1 ? x[0] + '-' + x[x.length - 1] : x[0]).join(', ') + ')';
+};
 function nummer(text, verzeichnis = new Map()) {
   const t = String(text).replace(/\s+/g, ' '); let m, b; if ((m = /Песнь\s+возрождения\D{0,5}(\d{1,4})/i.exec(t))) b = 'Песнь возрождения '; else if ((m = /lieders?c?hatz\D{0,12}(\d(?: ?\d){0,3})(?!\d)/i.exec(t))) b = 'GL '; else if ((m = /(?:wolga|gesan(?!g(?!\p{L}))\p{L}+|gbuch)[^\d]{0,25}(\d{1,4})(?!\d)/iu.exec(t))) b = 'GB ';
   else if ((m = /(?:^|[^\p{L}\d])[G6]\s?([BL8])\.?\s*(?:Nr\.?\s*)?(\d{1,4})(?!\d)/u.exec(t))) { b = m[1] === 'L' ? 'GL ' : 'GB '; m[1] = m[2]; } if (!m) return null;
@@ -102,30 +104,39 @@ function deute(text, verzeichnis = new Map()) {
   const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
   for (let i = 0; i < z.length; i++) {
     const m = /(?:^|[^\p{L}])((?:Gemeinsames? |Männer|Frauen|Jugend|Kinder|Gemischter )?(?:Chorlied|Chor|Gruppenlied|Kinderchor|Kinderlied|Jungschar(?:[ -]?lied)?|Orchester|Musikstück|Lied|Solo|Duett))(?!\p{L})\s*:?\s*(.*)$/iu.exec(z[i]); if (!m || alles.length > 200 && z[i].length > 90) continue;
-    const kat = K.kategorie(/jungschar/i.test(m[1]) ? 'Kinderlied' : m[1]), gut = t => (t.match(/\p{L}{3,}/gu) || []).length >= 2, dazu = m[2] || z.slice(i + 1).find(q => gut(q) && !/klosterkirche|gottesdienst/i.test(q)) || '', titel = dazu.replace(/^["„“”«»'\s]+|["„“”«»'\s]+$/g, '').slice(0, 200); return { kat, art: m[1], titel: gut(titel) || m[2] && wort(titel) ? titel : '', sicher: !!titel };
+    const kat = K.kategorie(/jungschar/i.test(m[1]) ? 'Kinderlied' : m[1]), gut = t => (t.match(/\p{L}{3,}/gu) || []).length >= 2, dazu = m[2] || z.slice(i + 1).find(q => gut(q) && !/klosterkirche|gottesdienst/i.test(q)) || '', titel = dazu.replace(/^["„“”«»'\s]+|["„“”«»'\s]+$/g, '').slice(0, 200); return { kat, art: m[1], ...(gut(titel) || m[2] && /\p{L}{4}/u.test(titel) ? { titel, sicher: true } : { titel: '', sicher: false }) };
   }
   const x = z.length < 25 && z.find(q => K.erkenne(q).art === 'Predigt'); if (x) return { kat: 'Predigt', art: 'Predigt', titel: K.erkenne(x).titel, sicher: true };
   const einzig = alles.length < 30 && /(?:^|\D)(\d{3,4})\D*$/.exec(alles), l = einzig ? ['GL ', 'GB '].map(b => b + +einzig[1]).filter(n => verzeichnis.has(n)) : []; if (l.length === 1) return { kat: K.GESANG, art: K.GESANG, titel: l[0] + ': ' + verzeichnis.get(l[0]), sicher: false }; // Buch unlesbar, die Nummer gibt es nur in einem
   return null;
 }
 function ruf(prog, args, stuecke) { return new Promise((gut, schlecht) => { const p = spawn(prog, args, { stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, OMP_THREAD_LIMIT: '1', ...(process.env.TESSDATA_PREFIX && { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX }) } }), l = stuecke || []; p.stdout.on('data', x => l.push(x)); p.on('error', () => schlecht(panne('Ein Hilfsprogramm fehlt.'))); p.on('close', c => c === 0 ? gut(l) : schlecht(panne('Ein Hilfsprogramm ist gescheitert.'))); }); }
-const lesen = async (bild, sprache, art = '11') => Buffer.concat(await ruf('tesseract', [bild, '-', '-l', sprache, '--psm', art])).toString('utf8');
+const lesen = async (bild, sprache, art) => Buffer.concat(await ruf('tesseract', [bild, '-', '-l', sprache, '--psm', art])).toString('utf8');
+// Art 6 (ein Textblock) liest die Nummern am besten, Art 3 Titel vor einem Foto. Russisch nur, wenn es danach aussieht. lies(sprache, art) gibt den Text
+async function liesBild(lies, verzeichnis) {
+  const a = await lies('deu', '6'), d = deute(a, verzeichnis), zahl = t => (/\d{1,4}/.exec(t || '') || [''])[0];
+  if (d && d.kat !== K.GESANG && !K.MUSIK.includes(d.kat)) return d;
+  if (!d || d.kat !== K.GESANG) { const x = deute(await lies('deu', '3'), verzeichnis); if (x && (!d || x.titel || !d.titel)) return x; if (d) return { ...d, sicher: false }; const r = nummer(await lies('rus', '6'), verzeichnis); return r && /^П/.test(r.titel) ? r : null; }
+  const b = await lies('rus', '6'), r = nummer(b, verzeichnis); if (r && /^П/.test(r.titel)) return r; const n = zahl(d.titel); if (new RegExp('(^|\\D)' + n + '(?!\\d)').test(b)) return d; // beide Lesungen nennen dieselbe Nummer
+  const x = deute(await lies('deu', '3'), verzeichnis); return x && x.kat === K.GESANG && zahl(x.titel) === n ? d : { ...d, sicher: false };
+}
 // Jeder Abschnitt einzeln: Ist das Video unruhig, gelten Folien, die nur in der Nummer abweichen, sonst als dieselbe
 async function liesFolien(F, ordner, verzeichnis) { // Map: Bild -> Deutung oder null
   const je = new Map(), offen = [], gelesen = {}; for (const q of F.folien) if (!offen.some(x => x.bild === q.bild)) offen.push(q);
   await Promise.all(Array.from({ length: Math.max(1, os.cpus().length) }, async () => { for (let q; (q = offen.shift());) {
-    const bild = path.join(ordner, 'bilder', String(q.bild).padStart(5, '0') + '.jpg'); let d = null; if (fs.existsSync(bild)) try { const t = gelesen[q.bild] = [await lesen(bild, 'deu')]; d = deute(t[0], verzeichnis); if (process.env.LESEPROBE) t.push(...await Promise.all([lesen(bild, 'rus'), lesen(bild, 'deu', '6'), lesen(bild, 'rus', '6'), lesen(bild, 'deu', '3')])); if (!d || !d.sicher) { if (!t[1]) t.push(await lesen(bild, 'rus')); const x = nummer(t[1], verzeichnis); if (x && /^П/.test(x.titel)) d = x; } } catch (x) { if (x.message.includes('fehlt')) throw x; } je.set(q.bild, d);
+    const bild = path.join(ordner, 'bilder', String(q.bild).padStart(5, '0') + '.jpg'), g = gelesen[q.bild] = {}; let d = null; if (fs.existsSync(bild)) try { d = await liesBild(async (s, a) => g[s + a] = await lesen(bild, s, a), verzeichnis); } catch (x) { if (x.message.includes('fehlt')) throw x; } je.set(q.bild, d);
   } })); je.gelesen = gelesen; return je;
 }
 const schluessel = d => d && K.MUSIK.includes(d.kat) ? d.kat + '|' + K.woerter(d.titel).join(' ') : null;
 const folge = (F, je) => F.folien.map(q => ({ von: q.von, bis: q.bis, lied: schluessel(je.get(q.bild)) || '' }));
 // Lieder, Folien und der schon erkannte Text zusammen. Unklares ist unsicher, unklare Art wird „Weitere Lieder“
 function kapitel(l, F, je, text = [], verzeichnis = new Map()) {
-  return l.map(x => {
-    const z = F.folien.map(q => ({ q, d: je.get(q.bild), n: Math.min(q.bis, x.bis - 5) - Math.max(q.von, x.von - 20) })).filter(y => y.n > 0 && schluessel(y.d)).sort((p, q) => q.n - p.n)[0], alt = z && z.q === F.folien[0]; // die erste Folie kann noch vom letzten Mal sein
+  return l.map((x, i) => {
+    const z = F.folien.map(q => ({ q, d: je.get(q.bild), n: Math.min(q.bis, x.bis - 5) - Math.max(q.von, x.von - 20) })).filter(y => y.n > 0 && schluessel(y.d) && !(i && x.von - l[i - 1].bis < 60 && y.q.von < l[i - 1].von + 20 && y.q.bis < (x.von + x.bis) / 2)).sort((p, q) => q.n - p.n)[0], alt = z && z.q === F.folien[0]; // die erste Folie kann noch vom letzten Mal sein
     const an = text.filter(t => t[1] > x.von - 40 && t[0] < x.von + 5).map(t => t[2]).join(' '), sag = nummer(an, verzeichnis) || gesagt(an, verzeichnis), k = { von: x.von, bis: x.bis, ton: x.ton, aus: x.aus };
     if (z && !(alt && sag && sag.titel !== z.d.titel)) return { ...k, kat: z.d.kat, art: z.d.art, titel: z.d.titel, quelle: 'folie', ...((alt || !z.d.sicher) && { unsicher: true }) };
-    if (sag) return { ...k, kat: sag.kat, art: sag.art, titel: sag.titel, quelle: 'ansage', unsicher: true }; return { ...k, kat: 'Weitere Lieder', art: 'Weitere Lieder', titel: '', quelle: 'keine', unsicher: true };
+    if (sag) return { ...k, kat: sag.kat, art: sag.art, titel: sag.titel, quelle: 'ansage', unsicher: true }; if (i && i === l.length - 1 && x.bis - x.von <= 90) return { ...k, kat: K.GESANG, art: K.GESANG, titel: '', quelle: 'keine', unsicher: true }; // der kurze Schlussvers
+    return { ...k, kat: 'Weitere Lieder', art: 'Weitere Lieder', titel: '', quelle: 'keine', unsicher: true };
   });
 }
 // „Wir singen Lied 291“ ohne Buch: nur, wenn die Nummer in genau einem Buch steht
@@ -148,7 +159,6 @@ const summe = l => Object.fromEntries(TEXT.map(([n]) => [n, l.reduce((s, x) => s
 async function test(anzahl) {
   const e = process.env, O = require('./offline.js'), C = require('./kapitel.js'), U = require('./umschlag.js'), offenAn = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').offenAn : '', l = await C.liste('kkh-eingang', 'arbeit/');
   const zeit = n => (l.find(x => x.name === n) || { zeit: 0 }).zeit, ids = l.map(x => (/^arbeit\/([^/]+)\/eingetragen\.json$/.exec(x.name) || [])[1]).filter(id => id && K.nurTon(id) && zeit('arbeit/' + id + '/ergebnis.tgz')).sort((a, b) => zeit('arbeit/' + b + '/eingetragen.json') - zeit('arbeit/' + a + '/eingetragen.json')).slice(0, anzahl);
-  if (offenAn) process.env.LESEPROBE = '1'; // Folien auf mehrere Arten lesen, zum Vergleichen
   if (!ids.length) throw panne('Kein fertiger Gottesdienst mit Messwerten da.'); const V = buch(await C.gibVerzeichnis()), alle = [], genaues = [], stetMusik = [], stetRede = []; console.log('Gottesdienste im Test: ' + ids.length + ', Titel im Verzeichnis: ' + V.size);
   for (const id of ids) {
     const o = fs.mkdtempSync(path.join(e.RUNNER_TEMP || os.tmpdir(), 'kkh-schnell-')), f = n => path.join(o, n);
@@ -164,5 +174,5 @@ async function test(anzahl) {
   const reihe = l => l.length ? [.1, .5, .9].map(p => anteil(l, p)).join(' / ') : '-'; console.log('Stehende Töne (wenig / Mitte / viel): Musik ' + reihe(stetMusik) + ', Predigt ' + reihe(stetRede)); // zum Vergleich mit REGEL.gewichte
   if (offenAn) { await O.ruf('PUT', 'probe/schnell.json', JSON.stringify(genaues)); console.log('VERSCHLOSSEN ' + U.verschliesse({ url: await O.adresse('probe/schnell.json', 'GET', 21600), weg: await O.adresse('probe/schnell.json', 'DELETE', 21600) }, offenAn)); }
 }
-module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, gesagt, deute, liesFolien, folge, kapitel, vergleiche, summe };
+module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, gesagt, deute, liesFolien, liesBild, folge, kapitel, vergleiche, summe };
 if (require.main === module) (async () => { if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });
