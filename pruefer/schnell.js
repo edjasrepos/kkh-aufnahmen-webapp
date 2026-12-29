@@ -101,7 +101,7 @@ function nummer(text, verzeichnis = new Map()) {
 function deute(text, verzeichnis = new Map()) {
   const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
   for (let i = 0; i < z.length; i++) {
-    const m = /(?:^|[^\p{L}])((?:Gemeinsames? |Männer|Frauen|Jugend|Kinder|Gemischter )?(?:Chorlied|Chor|Gruppenlied|Kinderchor|Kinderlied|Jungschar(?:lied)?|Orchester|Musikstück|Lied|Solo|Duett))(?!\p{L})\s*:?\s*(.*)$/iu.exec(z[i]); if (!m || alles.length > 200 && z[i].length > 90) continue;
+    const m = /(?:^|[^\p{L}])((?:Gemeinsames? |Männer|Frauen|Jugend|Kinder|Gemischter )?(?:Chorlied|Chor|Gruppenlied|Kinderchor|Kinderlied|Jungschar(?:[ -]?lied)?|Orchester|Musikstück|Lied|Solo|Duett))(?!\p{L})\s*:?\s*(.*)$/iu.exec(z[i]); if (!m || alles.length > 200 && z[i].length > 90) continue;
     const kat = K.kategorie(/jungschar/i.test(m[1]) ? 'Kinderlied' : m[1]), gut = t => (t.match(/\p{L}{3,}/gu) || []).length >= 2, dazu = m[2] || z.slice(i + 1).find(q => gut(q) && !/klosterkirche|gottesdienst/i.test(q)) || '', titel = dazu.replace(/^["„“”«»'\s]+|["„“”«»'\s]+$/g, '').slice(0, 200); return { kat, art: m[1], titel: gut(titel) || m[2] && wort(titel) ? titel : '', sicher: !!titel };
   }
   const x = z.length < 25 && z.find(q => K.erkenne(q).art === 'Predigt'); if (x) return { kat: 'Predigt', art: 'Predigt', titel: K.erkenne(x).titel, sicher: true };

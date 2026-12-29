@@ -11,9 +11,10 @@ Stand 29.12.2026. Ergänzt `PLAN-OFFLINE-GIT.md`. **Gebaut ist nur der Trockente
 | Dauer (geschätzt) | Lieder nach 2–3 min, fehlende Titel nach 4–5 min | 30–50 min |
 
 - „Nur Lieder“ in der App heißt: Musik ohne Gemeinsamen Gesang.
-- **Anfang und Ende:** vom sicheren Gesang aus rückwärts und vorwärts bis zum letzten Ton, der noch dazugehört. Kurze Pausen (vor dem Gesang bis 5, zwischen Strophen bis 7 Sekunden) gehören zum Lied, wenn danach mindestens 3 Sekunden Musik kommen. Rede erkennt das Programm an kurzen Einbrüchen und gleitenden Tönen. Keine eigene Zugabe, die App spielt schon 2 Sekunden davor und danach mit.
+- **Anfang und Ende:** Je Sekunde schätzt das Programm aus Lautstärke, Streuung, kurzen Einbrüchen und stehenden Tönen, ob Musik zu hören ist. Daraus werden ganze Stücke, danach die Ränder auf den ersten und letzten Ton gesetzt. Stille ab 10 Sekunden trennt immer, ab 7 Sekunden nur ohne gleiche Folie. Keine eigene Zugabe, die App spielt schon 2 Sekunden davor und danach mit.
+- **Folien:** „Liederschatz 141“ ist GL 141, „Wolga Gesangbuch 10, 1-5“ ist GB 10 (Str. 1-5), „Песнь Возрождения 851“. „Gruppenlied“ steht mit oder ohne Titel. Zwischen den Teilen steht eine neutrale Folie („Gottesdienst“ und Datum). Jeder Folienabschnitt wird einzeln gelesen: In unruhigen Videos gelten Folien, die nur in der Nummer abweichen, sonst als dieselbe.
 - **Titel:** Folie, sonst Ansage, sonst leer. Ohne Folie immer `unsicher`. Unklare Art: „Weitere Lieder“. Kurzes Reinhören mit Whisper ist noch nicht gebaut; der Test nutzt den schon erkannten Text.
-- Die Werte stehen in `REGEL` in `pruefer/schnell.js` und sind bisher nur an künstlichem Ton geprüft.
+- Die Werte stehen in `REGEL` in `pruefer/schnell.js` und sind an 8 Gottesdiensten eingestellt (29.12.2026). Neue Gottesdienste sind die eigentliche Probe.
 
 ## Trockentest
 `node pruefer/schnell.js test 3` bei GitHub, Entwurf des Ablaufs: `docs/schnell-probe.yml`. Liest nur Fertiges, trägt nichts ein. Messwerte alter Gottesdienste werden 14 Tage nach dem Eintragen gelöscht.
