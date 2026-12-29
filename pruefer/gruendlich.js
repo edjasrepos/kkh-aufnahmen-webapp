@@ -56,17 +56,18 @@ function ablauf(lieder, ton, folien, dauer) {
   }
   // Lange Rede ohne Bibelfolie: Predigt, wenn sonst Predigten da sind oder keine Beiträge auf Folien; sonst unklar
   for (const g of luecken) if (!g.predigt.length) for (const t of g.teile) if (t.bis - t.von >= PREDIGT) { t.lang = true; if (mitFolie) t.predigt = true; }
-  const erste = luecken.findIndex(g => g.teile.some(t => t.predigt || t.lang)), letzte = luecken.findLastIndex(g => g.teile.some(t => t.predigt || t.lang)), schluss = luecken.findLastIndex(g => g.laenge >= 60), r = [];
-  luecken.forEach((g, i) => { let nachPredigt = false; g.teile.forEach((t, j) => {
+  let zuletzt = -9; const erste = luecken.findIndex(g => g.teile.some(t => t.predigt || t.lang)), letzte = luecken.findLastIndex(g => g.teile.some(t => t.predigt || t.lang)), schluss = luecken.findLastIndex(g => g.laenge >= 60), r = [];
+  luecken.forEach((g, i) => { let nachPredigt = false; const abstand = i - zuletzt; g.teile.forEach((t, j) => {
     const n = t.bis - t.von, neu = (kat, art, titel = '', kritisch = false) => r.push({ von: t.von, bis: t.bis, kat, art, titel, unsicher: kritisch, kritisch });
     if (g.laenge < ZWISCHEN && !t.predigt) { if (i === erste - 1 || i > schluss && i > letzte) r.push({ von: t.von, bis: t.bis, kat: i < erste ? ANFANG : BEITRAG, art: i < erste ? 'Begrüßung' : BEITRAG, titel: '', kritisch: true, nurWenn: true }); return; } // nur, wenn wirklich begrüßt oder gegrüßt wird
-    if (t.predigt) { neu('Predigt', 'Predigt', t.titel || '', !t.titel); nachPredigt = true; }
+    if (n < 20 && !t.predigt && g.teile.length > 1 && i < schluss) return; // Reste neben anderem
+    if (t.predigt) { neu('Predigt', 'Predigt', t.titel || '', !t.titel); nachPredigt = true; zuletzt = i; }
     else if (t.lang) neu(BEITRAG, BEITRAG, '', true);
     else if (i === schluss && i > letzte && n >= 60) neu(GEBET, 'Gebet', 'Schlussgebet, Vaterunser und Segen');
     else if (i > schluss && i > letzte || i > letzte && letzte >= 0) neu(BEITRAG, BEITRAG, '', true); // nach der letzten Predigt: Grüße, Bekanntmachungen, Beiträge
-    else if (i < erste) neu(ANFANG, 'Begrüßung', '', n > 90);
+    else if (i < erste) n > 150 ? neu(GEBET, 'Gebet', '', true) : neu(ANFANG, 'Begrüßung', '', n > 90);
     else if (g.teile.slice(j + 1).some(x => x.predigt)) neu(GEBET, 'Gebet', '', n > 240); // vor der Predigt
-    else if (nachPredigt || mitFolie) neu(GEBET, 'Gebet', '', n > 200); // nach der Predigt oder zwischen zwei Liedern dazwischen
+    else if (nachPredigt || mitFolie && abstand === 1) neu(GEBET, 'Gebet', '', n > 200); // nach der Predigt oder zwischen zwei Liedern dazwischen
     else neu(i === erste && j === 0 ? ANFANG : BEITRAG, i === erste && j === 0 ? 'Begrüßung' : BEITRAG, '', true);
   }); }); return r;
 }

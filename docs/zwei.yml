@@ -17,7 +17,7 @@ on:
         default: ''
 permissions:
   contents: write # nur zum Eintragen der verschlossenen Tabelle
-concurrency: zwei
+concurrency: ${{ inputs.schritt == 'zeigen' && 'zwei-zeigen' || 'zwei' }} # Zeigen wartet nicht auf einen laufenden Durchlauf
 env:
   SCHRITT: ${{ inputs.schritt || 'lauf1' }}
   KKH_OFFLINE: /tmp/haus

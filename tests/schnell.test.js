@@ -62,3 +62,13 @@ test('Rest: grobe Kapitel zwischen den Liedern, immer unsicher, ohne Überschnei
   const r = S.rest([{ von: 200, bis: 400 }, { von: 2500, bis: 2700 }], F, je, still, 3000); a.deepEqual(r.map(x => [x.von, x.bis, x.kat, x.titel]), [[10, 200, 'Begrüßung/Einleitung', ''], [400, 2500, 'Predigt', 'Römer 8'], [2700, 2990, 'Gebet/Abschluss', 'Schlussgebet, Vaterunser und Segen']]); a.ok(r.every(x => x.unsicher && K.KATEGORIEN.includes(x.kat)));
   a.deepEqual(S.rest([], F, je, Array(3000).fill(true), 3000), []); a.deepEqual(S.zeilen([{ von: 65, bis: 70, kat: 'Chorlied', titel: 'T' }]), [{ von: '1:05', bis: '1:10', kat: 'Chorlied', art: 'Chorlied', titel: 'T' }]);
 });
+test('Hören: erst der Anfang, die Ansage nur bei Bedarf, und nur solange Zeit ist', async () => {
+  const V = S.buch('GL 84: Stille Nacht, heilige Nacht! Alles schläft'), F = { folien: [] }, l = [{ von: 100, bis: 300, ton: 100, aus: 300 }, { von: 400, bis: 600, ton: 400, aus: 600 }];
+  const rufe = [], hoere = async (a, b) => { rufe.push([a, b]); return a < 300 && b > 105 ? [[105, 110, 'Stille Nacht, heilige Nacht, alles schläft, einsam wacht']] : []; };
+  const r = await S.hoereLieder(l, F, new Map(), V, hoere); a.deepEqual(rufe, [[99, 128], [399, 428], [372, 401]]); a.equal(r.musik[0].kat, 'Gemeinsamer Gesang'); a.match(r.musik[0].titel, /^GL 84/); a.equal(r.musik[1].kat, 'Weitere Lieder');
+  const g = await S.hoereLieder(l, F, new Map(), V, hoere, { text: r.text, gehoert: r.gehoert, ganz: true }); a.equal(g.mal, 1); a.equal(g.musik[1].kat, 'Orchester'); // lange gehört, kein Wort
+  rufe.length = 0; const z = await S.hoereLieder(l, F, new Map(), V, hoere, { darf: () => false }); a.equal(rufe.length, 0); a.equal(z.musik.length, 2); a.ok(z.aus > 0);
+});
+test('Verzeichnis: wenige gleiche Worte reichen nicht', () => {
+  const V = S.buch('GL 84: Stille Nacht, heilige Nacht! Alles schläft'); a.equal(S.ausVerzeichnis([[10, 15, 'Heilige Nacht, du bist so schön und still']], 10, 100, V), '');
+});

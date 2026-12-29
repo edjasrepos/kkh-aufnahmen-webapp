@@ -56,6 +56,12 @@ Der Test läuft neben dem bisherigen Ablauf: eigenes Zeichen `.zwei` im Eingang,
 | lange Ruhe in Kapiteln | 0 |
 | gehört je Gottesdienst | rund 95 s |
 
+**Erster unbekannter Gottesdienst (29.12.2026):** alle 7 Lieder im Filter, beide Predigten mit Titel, keine lange Ruhe. Durchlauf 1 brauchte 12 min 41 s, Durchlauf 2 6 min 16 s. Daraus gelernt, an allen 9 nachgerechnet (102 von 102 Liedern gefunden, keines beginnt mehr zu spät):
+- Das Vorspiel wird bis 12 statt 7 Sekunden vor dem klaren Beginn gesucht.
+- Durchlauf 1 hört in Stücken von 29 Sekunden: erst den Anfang, die Ansage nur bei Bedarf, höchstens bis 6 Minuten nach Beginn. Den Rest hört Durchlauf 2 gründlicher.
+- Gesungene Worte werden mit dem Liederverzeichnis verglichen; lange gehört und kein Wort heißt Orchester.
+- Nach jedem Gottesdienst bekommt Edja die Dauer jedes Schritts, und eine Meldung, sobald Durchlauf 1 fertig ist.
+
 ## Danach
 1. Werte einstellen, etwa zehn Anfänge von Edja anhören lassen.
 2. Reinhören bei fehlenden Titeln, grobe Kapitel für den Rest, Eintragen, eigener Ablauf mit Vorrang vor dem Altbestand.

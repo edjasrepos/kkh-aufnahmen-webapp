@@ -18,6 +18,7 @@ const REGEL = {
   wechsel: 12,      // so deutlich muss es sein, dass Musik beginnt oder endet; höher = weniger, längere Stücke
   mindest: 25,      // kürzere Stücke sind kein Lied (Sekunden)
   klar: 3,          // Stücke, die im Mittel weniger nach Musik klingen, fallen weg
+  vorspiel: 12,     // so weit vor dem klaren Beginn wird nach den ersten Tönen nach einer Ruhe gesucht
   zuLang: 10,       // so lange Stille trennt immer
   pause: 7,         // so lange Stille trennt zwei Lieder, wenn die Folie nichts anderes sagt
   // Gewichte für „ist Musik“, eingestellt am 29.12.2026 an 8 Gottesdiensten mit fertigen Kapiteln. Je Fenster (3 und 10 Sekunden): Lautstärke, Streuung, Einbrüche, stehende Töne; zuletzt der Grundwert
@@ -63,7 +64,7 @@ function stuecke(w, R = REGEL) {
 }
 // Ränder säubern, auf 50 ms genau: Stille und einzelne Geräusche weg, ebenso Rede, die hinter (oder vor) einer Pause noch daran hängt. Das Vorspiel bleibt
 function saubere(w, a, e, R = REGEL) {
-  let vor = 0, z0 = 0; for (let i = 1; i <= 7 && a - i >= 0; i++) { if (w.still[a - i]) { if (z0 / Math.max(1, i - 1) > -5) vor = i - 1; break; } z0 += w.punkte[a - i]; } a -= vor; // die ersten Töne nach einer Pause klingen oft noch nicht klar nach Musik
+  let vor = 0, z0 = 0; for (let i = 1; i <= R.vorspiel && a - i >= 0; i++) { if (w.still[a - i]) { if (z0 / Math.max(1, i - 1) > -5) vor = i - 1; break; } z0 += w.punkte[a - i]; } a -= vor; // die ersten Töne nach einer Pause klingen oft noch nicht klar nach Musik
   while (e - a > R.mindest && !w.still[e - 1] && w.mitte[e - 1] >= w.spitze + R.verklungen && w.mitte[e - 2] >= w.spitze + R.verklungen) e--; // Nachhall und Geräusche nach dem letzten Ton
   const inseln = []; let v = null; const ende = Math.min(w.n, e + 1) * JE, anfang = Math.max(0, a - 2) * JE; for (let i = anfang; i <= ende; i++) if (i < ende && !w.lang[i]) { if (v === null) v = i; } else if (v !== null) { inseln.push([v / JE, i / JE]); v = null; }
   const mittel = l => { let z = 0, n = 0; for (const [x, y] of l) for (let s = Math.floor(x); s < Math.ceil(y) && s < w.n; s++) if (!w.still[s]) { z += w.punkte[s]; n++; } return n ? z / n : 0; };
@@ -135,7 +136,7 @@ const folge = (F, je) => F.folien.map(q => ({ von: q.von, bis: q.bis, lied: schl
 function ansage(text, verzeichnis = new Map()) {
   const t = String(text).replace(/\s+/g, ' '), hoert = [...t.matchAll(/(?:hören|singt|vortragen|gesungen von)[^.!?]{0,60}?(chorlied|gruppenlied|kinderlied|kinderchor|männerchor|frauenchor|jugendchor|chor|gruppe|kinder|jungschar|orchester|bläser)/gi)].pop(), z = [...t.matchAll(/(?<![\d,:-]|vers |verse |kapitel |strophen? )(\d{1,4})(?![\d,:-]|\.? ?(?:vers|kapitel|strophe|uhr|jahr|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember))/gi)].pop();
   if (hoert && !(z && z.index > hoert.index)) { const a = /gruppe/i.test(hoert[1]) ? 'Gruppenlied' : /kinder|jungschar/i.test(hoert[1]) ? 'Kinderlied' : /orchester|bläser/i.test(hoert[1]) ? 'Orchester' : 'Chorlied'; return { kat: K.kategorie(a), art: a, titel: '' }; }
-  if (!z) return null; const n = +z[1], nah = t.slice(Math.max(0, z.index - 40), z.index + 45), buecher = /russi/i.test(nah) ? ['Песнь возрождения '] : /schatz/i.test(nah) ? ['GL '] : /gesan/i.test(nah) ? ['GB '] : ['GL ', 'GB '], l = buecher.map(b => b + n).filter(x => verzeichnis.has(x)); return { kat: K.GESANG, art: K.GESANG, titel: l.length === 1 ? l[0] + ': ' + verzeichnis.get(l[0]) : '' };
+  if (!z) return null; const n = +z[1], nah = [...t.matchAll(new RegExp('(?<!\\d)' + n + '(?!\\d)', 'g'))].map(m => t.slice(Math.max(0, m.index - 40), m.index + 45)).join(' '), buecher = /russi/i.test(nah) ? ['Песнь возрождения '] : /schatz/i.test(nah) ? ['GL '] : /gesan/i.test(nah) ? ['GB '] : ['GL ', 'GB '], l = buecher.map(b => b + n).filter(x => verzeichnis.has(x)); return { kat: K.GESANG, art: K.GESANG, titel: l.length === 1 ? l[0] + ': ' + verzeichnis.get(l[0]) : '' };
 }
 // Titel aus den ersten gesungenen Worten, höchstens eine Zeile. Was die Spracherkennung im selben Gottesdienst mehrmals schreibt, hat sie meist erfunden
 function anfangsworte(text, von, bis) {
@@ -144,7 +145,16 @@ function anfangsworte(text, von, bis) {
   if (t.length <= 60) return wort(t) >= 3 ? t : ''; const k = t.slice(0, 60), m = Math.max(k.lastIndexOf(','), k.lastIndexOf(';')); return (m > 15 ? k.slice(0, m) : k.slice(0, k.lastIndexOf(' '))).trim();
 }
 // Lieder, Folien und erkannter Text zusammen. Ohne Folie ist alles unsicher; ist die Art unklar, wird es „Weitere Lieder“ und bleibt so bei „Nur Lieder“ sichtbar
-function kapitel(l, F, je, text = [], verzeichnis = new Map()) {
+// Gesungene Worte am Anfang eines Liedes mit den Titeln im Verzeichnis vergleichen. Titel sind dort oft die erste Zeile
+const TITEL = new WeakMap();
+function ausVerzeichnis(text, von, bis, verzeichnis) {
+  if (!TITEL.has(verzeichnis)) TITEL.set(verzeichnis, [...verzeichnis].map(([n, t]) => [n, t, [...new Set(K.woerter(t).filter(w => w.length > 2))]]).filter(x => x[2].length >= 4));
+  const w = K.woerter(text.filter(x => x[0] >= von - 3 && x[0] < Math.min(bis, von + 60)).map(x => x[2]).join(' ')); let best = null;
+  for (const [n, t, worte] of TITEL.get(verzeichnis)) for (let i = 0; i < w.length; i++) if (worte.includes(w[i])) { const da = new Set(w.slice(i, i + worte.length + 6)), gut = worte.filter(x => da.has(x)).length; if (gut >= 4 && gut / worte.length >= .75 && (!best || gut > best.gut)) best = { gut, titel: n + ': ' + t }; }
+  return best ? best.titel : '';
+}
+// gehoert: [[von, bis]], wo wirklich gehört wurde; ohne ein einziges Wort im Lied spielt wohl das Orchester
+function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
   const r = []; l.forEach((x, i) => {
     const vor = r[i - 1], z = F.folien.map(q => ({ q, d: je.get(q.bild), n: Math.min(q.bis, x.bis - 5) - Math.max(q.von, x.von - 20) })).filter(y => y.n > 0 && schluessel(y.d) && !(vor && x.von - vor.bis < 60 && y.q.von < vor.von + 20 && y.q.bis < (x.von + x.bis) / 2)).sort((p, q) => q.n - p.n)[0], alt = z && z.q === F.folien[0]; // die erste Folie kann noch vom letzten Mal sein
     const sag = ansage(text.filter(t => t[1] > Math.max(x.von - 45, vor ? vor.bis - 3 : 0) && t[0] < x.von + 2).map(t => t[2]).join(' '), verzeichnis), k = { von: x.von, bis: x.bis, ton: x.ton, aus: x.aus }, lang = x.bis - x.von;
@@ -152,7 +162,9 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map()) {
     else if (sag) y = { ...k, kat: sag.kat, art: sag.art, titel: sag.titel, quelle: 'ansage', unsicher: true };
     // Ohne Folie und Ansage: Die Übertragung beginnt meist mitten im gemeinsamen Gesang; kurze Verse zum Schluss oder gleich nach einem Gemeindelied singt auch die Gemeinde
     else { const g = x.von < 20 || i && lang <= 90 && (i === l.length - 1 || vor.kat === K.GESANG && x.von - vor.bis < 30), a = g ? K.GESANG : 'Weitere Lieder'; y = { ...k, kat: a, art: a, titel: '', quelle: 'keine', unsicher: true }; }
-    if (!y.titel && y.kat !== K.GESANG) { y.titel = anfangsworte(text, x.von, x.bis); y.unsicher = true; } r.push(y);
+    if (y.quelle === 'keine' || y.quelle === 'ansage' && y.kat === K.GESANG && !y.titel) { const t = ausVerzeichnis(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
+    if (y.quelle === 'keine' && y.kat !== K.GESANG && gehoert.some(([a, e]) => a <= x.von + 5 && e >= Math.min(x.bis, x.von + 55)) && wort(text.filter(t => t[0] >= x.von - 1 && t[0] < x.von + 60).map(t => t[2]).join(' ')) < 3) Object.assign(y, { kat: 'Orchester', art: 'Orchester' });
+    if (!y.titel && y.kat !== K.GESANG && y.kat !== 'Orchester') { y.titel = anfangsworte(text, x.von, x.bis); y.unsicher = true; } r.push(y);
   }); return r;
 }
 
@@ -166,6 +178,17 @@ function rest(l, F, je, still, dauer) {
   } return r;
 }
 const zeilen = l => [...l].sort((a, b) => a.von - b.von).map(k => ({ von: K.zeit(k.von), bis: K.zeit(k.bis), kat: k.kat, art: k.art || k.kat, titel: k.titel || '', ...(k.unsicher && { unsicher: true }) }));
+
+// Kurz hören, nur wo Folie und Titel fehlen. Die Erkennung rechnet in Stücken von 30 Sekunden, deshalb je Stelle höchstens 29: zuerst der Anfang aller Lieder, dann die Ansage davor, wo der Anfang nichts klärt.
+// ganz (Durchlauf 2): was danach noch offen ist, länger und gründlicher; ersetzt dort das zuvor Gehörte. darf() sagt, ob noch Zeit ist
+const offen = k => k.quelle === 'keine' || k.quelle === 'ansage' && !k.titel || !k.titel && k.kat !== K.GESANG;
+async function hoereLieder(l, F, je, verzeichnis, hoere, { text = [], gehoert = [], ganz = false, darf = () => true } = {}) {
+  const deute = () => kapitel(l, F, je, text, verzeichnis, gehoert); let mal = 0, aus = 0;
+  for (const stelle of ganz ? [k => [k.von - 40, Math.min(k.bis, k.von + 57)]] : [k => [k.von - 1, Math.min(k.bis, k.von + 28)], k => [k.von - 28, k.von + 1]]) for (const k of deute().filter(offen)) {
+    const [a, b] = stelle(k).map(x => Math.max(0, x)); if (b - a < 3) continue; if (!darf()) { aus++; continue; } mal++; const neu = await hoere(a, b);
+    if (ganz) text = text.filter(t => t[1] <= a || t[0] >= b); text = [...text, ...neu].sort((x, y) => x[0] - y[0]); gehoert = [...gehoert, [a, b]];
+  } return { musik: deute(), text, gehoert, mal, aus };
+}
 
 // ---------- Vergleich ----------
 const sek = x => typeof x === 'number' ? x : K.sekunden(String(x));
@@ -211,5 +234,5 @@ async function nachrechnen(datei) {
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
 }
-module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, folge, kapitel, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
+module.exports = { JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, folge, kapitel, ausVerzeichnis, hoereLieder, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
 if (require.main === module) (async () => { if (process.argv[2] === 'nachrechnen' && process.argv[3]) return nachrechnen(process.argv[3]); if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });

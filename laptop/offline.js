@@ -80,7 +80,7 @@ async function erkenne(wav, a, b, sprache, welches, ordner) {
   const stueck = path.join(ordner, 'stueck-' + process.pid), raus = stueck + '.json';
   try {
     await lauf(finde('ffmpeg'), ['-v', 'error', '-nostdin', '-y', '-ss', String(a), '-t', String(b - a), '-i', wav, '-af', 'dynaudnorm', '-ar', String(RATE), '-ac', '1', stueck + '.wav']);
-    await lauf(cli(), ['-m', modell(welches), '-f', stueck + '.wav', '-l', sprache, '-t', String(os.cpus().length > 4 ? Math.floor(os.cpus().length / 2) : os.cpus().length), ...(welches === 'text' ? ['-bs', '1', '-bo', '1'] : []), '-mc', '0', '-sns', '-np', '-oj', '-of', stueck]); if (!da(raus)) throw panne('Die Spracherkennung hat nichts geliefert.');
+    await lauf(cli(), ['-m', modell(welches), '-f', stueck + '.wav', '-l', sprache, '-t', String(os.cpus().length > 4 ? Math.floor(os.cpus().length / 2) : os.cpus().length), ...(welches === 'text' || welches === 'kurz' ? ['-bs', '1', '-bo', '1'] : []), ...(welches === 'kurz' ? ['-nf'] : []), '-mc', '0', '-sns', '-np', '-oj', '-of', stueck]); if (!da(raus)) throw panne('Die Spracherkennung hat nichts geliefert.');
     const l = []; for (const s of JSON.parse(fs.readFileSync(raus).toString('utf8')).transcription) { const t = s.text.trim(), v = l[l.length - 1]; if (!t || /^[\s[(*♪].*[\])*♪]$/.test(t)) continue; const von = Math.round(a + s.offsets.from / 1000), bis = Math.round(Math.min(b, a + s.offsets.to / 1000)); if (v && v[2] === t) { v[1] = bis; v[3] = (v[3] || 1) + 1; } else l.push([von, bis, t]); } // „[Musik]“ weg; Wiederholungen zusammenfassen, bei Gesang erfindet die Erkennung sie gern
     return l;
   } finally { for (const e of ['.wav', '.json']) fs.rmSync(stueck + e, { force: true }); }
