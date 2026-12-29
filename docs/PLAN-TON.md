@@ -143,7 +143,7 @@ Geprüft am 28.12.2026 an Version 2.05 mit Beispieldaten und gesperrtem YouTube:
 | Länge, wenn sie in der Datenbank fehlt | YouTube-Player | nein, siehe Punkt 2 |
 
 **Beim Bauen zu beachten:**
-1. **Geteiltes Lied:** Heute stehen Datum und Anlass im Text. Sie müssen in Dateiname und Dateiangaben (Titel, Album), der Begleittext bleibt zusätzlich, weil manche Apps ihn bei Dateien weglassen.
+1. **Geteiltes Lied:** Heute stehen Datum und Anlass im Text. Sie stehen in Dateiname und Dateiangaben (Titel, Album). Begleittext geht seit 3.12 nicht mit, weil manche Apps sonst nur den Text senden.
 2. **Länge:** Beim letzten Eintrag und bei „Ganzer Gottesdienst“ ohne Kapitel fehlt oft das Ende. Dann gilt die Länge aus der Liste der Tondateien, umgerechnet mit dem Versatz.
 3. **Sperrbildschirm:** Titel, darunter Art und die Angabe aus 2.05, zum Beispiel „Chorlied, 25.12.2026, 1. Weihnachtstag“.
 4. **Beginn:** Startete OBS später als YouTube, fehlt der Anfang im Ton. Die App beginnt dann am Anfang der Tondatei. Fehlt dadurch ein ganzer Eintrag, wird nicht freigegeben.
@@ -170,6 +170,10 @@ Entschieden: **Lieder werden als Audiodatei geteilt, alles andere als YouTube-Li
 - Dateiname mit Anlass: `2026-12-25 1. Weihnachtstag - Das ist der Tag.m4a`. Ohne Titel steht dort die Art, zum Beispiel „Orchester“.
 - Größe bei 128 kbit/s: ein Lied von 4:35 Minuten etwa 4,5 MB.
 - Weil das Laden dauern kann, zeigt die App erst „Wird vorbereitet“ und danach den Knopf „Senden“. Manche Browser öffnen das Teilen-Fenster nur direkt nach einem Tippen.
+- **Eingebaut in 3.12** (`schneiden.js`) für Gottesdienste nur mit Ton. Der Bucket `kkh-aufnahmen` braucht dafür einmalig eine CORS-Regel (Cloudflare, R2, `kkh-aufnahmen`, Settings, CORS Policy); das Abspielen geht auch ohne:
+  ```json
+  [{ "AllowedOrigins": ["https://edjasrepos.github.io"], "AllowedMethods": ["GET"], "AllowedHeaders": ["range"], "MaxAgeSeconds": 86400 }]
+  ```
 - Kann ein Gerät keine Dateien teilen, wird die Datei stattdessen heruntergeladen.
 - Eine verschickte Datei ist nicht mehr geschützt und lässt sich nicht zurückholen. Die Zustimmung der Gemeinde sollte das Weitergeben umfassen.
 
@@ -217,7 +221,7 @@ Geht vor allen anderen Stufen und ersetzt dort, wo es abweicht, die übrigen Abs
 **Merken für später**
 - 17.09.2023: Die Datei ist 1,5 Stunden länger als der Gottesdienst in der App. Hineinschauen, vielleicht steckt davor eine fehlende Aufnahme.
 - Vor dem ganzen Bestand die Speichergrenzen aus dem Abschnitt Cloudflare einbauen; frei sind 10 GB.
-- Lieder als Datei teilen, Einträge ohne Ton bei gesperrtem Bildschirm überspringen.
+- Einträge ohne Ton bei gesperrtem Bildschirm überspringen.
 
 ## Altbestand
 

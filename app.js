@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '3.11'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '3.12'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -233,13 +233,15 @@
   const VOR = 2, NACH = 2;
   // Läuft die Übertragung noch? Der Laptop trägt die Dauer erst nach dem Ende ein.
   const istLive = v => !!v.chat && !v.dauer && !!v.seit && jetzt() - v.seit < 4 * 3600 && v.datum === K.tagHier(jetzt());
+  // Ton nur nach den freigegebenen Daten teilen, nie nach einem eigenen, noch nicht bestätigten Vorschlag
+  const darf = (v, k) => K.darfTeilen(v.id, K.nurTon(v.id) ? v.kapitel.find(x => x.id === k.id) : k);
   function stueck(v, k, alle) { const i = alle.findIndex(x => x.id === k.id), n = alle[i + 1], p = alle[i - 1], e = n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, t = k.von && (!e || k.von < e) ? k.von : k.t, genau = k.bis > t && (!e || k.bis < e), bis = genau ? k.bis : e;
     const start = t !== k.t || (p ? !(p.bis <= t) : !k.bis) ? t : Math.max(p ? p.bis : 0, t - VOR);
-    return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || anzeige(k.art) || 'Ohne Titel', art: k.titel ? anzeige(k.art) : '', musik: K.istMusik(k), teilen: K.darfTeilen(v.id, k), live: istLive(v) && k.id !== 'ganz' || undefined, info: wann(v) }; }
+    return { video: v.id, kid: k.id, t: start, ende: genau ? Math.min(bis + NACH, e || Infinity) : bis, titel: k.titel || anzeige(k.art) || 'Ohne Titel', art: k.titel ? anzeige(k.art) : '', musik: K.istMusik(k), teilen: darf(v, k), live: istLive(v) && k.id !== 'ganz' || undefined, info: wann(v) }; }
   // Der ganze Gottesdienst am Stück, ohne Kapitelgrenzen. Live (jetzt): wie bei YouTube einfach am aktuellen Punkt mitlaufen
   const ganzerEintrag = v => ({ id: 'ganz', t: 0, titel: istLive(v) ? 'Live mithören' : 'Ganzer Gottesdienst' }), ganzStueck = v => ({ ...stueck(v, ganzerEintrag(v), [ganzerEintrag(v)]), jetzt: istLive(v) || undefined });
   const ganzKnopf = v => spielknopf(v.id, 'ganz', ganzerEintrag(v).titel, () => Spieler.spiele([ganzStueck(v)], 0, melde));
-  // Teilen: YouTube-Link mit Startzeit und kurzem Text. Nie einen Link zur App: er würde ohne Zugang nichts nützen, der Zugangscode bleibt hier.
+  // Teilen bei YouTube: Link mit Startzeit und kurzem Text. Nie einen Link zur App: er würde ohne Zugang nichts nützen, der Zugangscode bleibt hier.
   async function teile(text) {
     if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); melde('Kopiert. Du kannst den Text jetzt einfügen, z. B. in WhatsApp.'); } catch (e) { prompt('Zum Teilen kopieren:', text); }
@@ -247,7 +249,23 @@
   const kurzlink = (id, t) => K.nurTon(id) ? '' : 'https://youtu.be/' + id + (t ? '?t=' + t : '');
   const vonBis = (t, ende) => K.zeit(t) + (ende > t ? '–\n' + K.zeit(ende) : ''), dauer = (t, ende) => 'Dauer: ' + K.zeit(ende - t);
   const teilbar = s => !K.nurTon(s.video) || !!s.teilen; // Eintrag im Player oder in einer Playlist; teilen setzt stueck()
-  const teileStueck = s => teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? K.zeit(s.t) + ' bis ' + K.zeit(s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
+  // Teilen bei Gottesdiensten nur mit Ton: der zugeschnittene Eintrag als Audiodatei. Ohne Begleittext, weil manche Apps sonst nur den Text senden; Datum und Anlass stehen im Dateinamen.
+  async function teileTon(s) {
+    const v = daten.videos.find(x => x.id === s.video), k = v && v.kapitel.find(x => x.id === s.kid); if (!k || !K.darfTeilen(v.id, k)) return melde('Dieser Eintrag lässt sich nicht teilen.');
+    const d = $('dTeilen'), a = new AbortController(), uhr = setTimeout(() => a.abort(), 180000), x = stueck(v, k, v.kapitel), stand = t => { $('tlStand').textContent = t; };
+    $('tlTitel').textContent = x.titel; stand('Wird vorbereitet …'); $('tlSenden').hidden = true; d.addEventListener('close', () => a.abort(), { once: true }); d.showModal();
+    let datei; try {
+      const hole = async () => { const u = tonAdressen.get(v.id); if (!u) throw fehler('Zugang fehlt'); return Schneiden.schneide(Schneiden.ausNetz(u, a.signal), x.t, x.ende, { titel: x.titel, von: 'Klosterkirche Hennef', album: 'Gottesdienst vom ' + x.info }); };
+      const b = await hole().catch(async e => { if (a.signal.aborted || !(e.status === 403 || !tonAdressen.get(v.id)) || !await bereiteTon(true)) throw e; return hole(); }); // Adresse abgelaufen: einmal mit neuer
+      const name = [v.datum, K.anlass(v)].filter(Boolean).join(' ') + ' - ' + x.titel; datei = new File([b], name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 120).trim() + '.m4a', { type: b.type });
+    } catch (e) { if (d.open) stand('Der Ton lässt sich gerade nicht laden. Bitte Internetverbindung prüfen und noch einmal versuchen.'); return; } finally { clearTimeout(uhr); }
+    if (!d.open) return; const geht = !!navigator.canShare && navigator.canShare({ files: [datei] });
+    const lade = () => { const l = el('a'), u = URL.createObjectURL(datei); l.href = u; l.download = datei.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); d.close(); melde('Die Audiodatei wurde heruntergeladen. Du kannst sie jetzt verschicken.'); };
+    const sende = async getippt => { try { await navigator.share({ files: [datei] }); d.close(); } catch (e) { if (e.name === 'AbortError') d.close(); else if (getippt && d.open) lade(); } };
+    stand('Audiodatei, ' + (datei.size / 1e6).toFixed(1).replace('.', ',') + ' MB'); $('tlSenden').textContent = geht ? 'Senden' : 'Herunterladen'; $('tlSenden').hidden = false; $('tlSenden').onclick = () => geht ? sende(true) : lade(); $('tlSenden').focus();
+    if (geht) sende(false); // ging das Laden schnell, öffnet sich das Teilen-Fenster sofort; sonst verlangt der Browser das Tippen auf „Senden“
+  }
+  const teileStueck = s => K.nurTon(s.video) ? teileTon(s) : teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? K.zeit(s.t) + ' bis ' + K.zeit(s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
   const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
   let gefunden = [], uebrige = []; // gefunden: was der große Play-Knopf und Zufall spielen, nur VORTRAG; uebrige Musik nur, wenn davon nichts in der Liste ist
   const VORTRAG = ['Chorlied', 'Gruppenlied', 'Kinderchor', 'Orchester'];
@@ -257,7 +275,7 @@
     const b = el('button', null, 'punkte'); b.type = 'button'; b.setAttribute('aria-label', 'Mehr: ' + titel); b.append(symbol('M12 3.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 16.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4'));
     b.onclick = () => zeigeMenue(titel, info, eintraege()); return b;
   }
-  const aktionen = (v, k, alle, extern) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], !K.nurTon(v.id) && [extern], K.darfTeilen(v.id, k) && ['Teilen', () => teileStueck(stueck(v, k, alle))]];
+  const aktionen = (v, k, alle, extern) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], !K.nurTon(v.id) && [extern], darf(v, k) && ['Teilen', () => teileStueck(stueck(v, k, alle))]];
   // Drei Punkte im großen Player: dasselbe Menü wie in der Liste und der Weg zum Gottesdienst
   { const b = punkte('', '', () => []); b.id = 'sMehr'; b.title = 'Mehr'; b.setAttribute('aria-label', 'Mehr zum Eintrag im Player'); const d = el('div'); d.id = 'sSeite'; d.append(b); $('sText').after(d);
     b.onclick = () => {
