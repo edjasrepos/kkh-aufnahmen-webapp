@@ -15,7 +15,7 @@ async function ruf(methode, pfad, body, dazu) {
 }
 const hole = async (pfad, ziel) => { const r = await ruf('GET', pfad); if (!r.ok) throw panne('Eine Datei fehlt im Tonspeicher.'); await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(ziel)); };
 const bringe = (pfad, datei) => ruf('PUT', pfad, fs.readFileSync(datei));
-const prog = (p, a) => { const r = spawnSync(p, a, { env: { PATH: e.PATH }, stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' }); if (r.status !== 0) throw panne('Ein Hilfsprogramm ist gescheitert.'); return r.stdout; };
+const prog = (p, a) => { const r = spawnSync(p, a, { env: { PATH: e.PATH }, stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8', maxBuffer: 1e8 }); if (r.status !== 0) throw panne('Ein Hilfsprogramm ist gescheitert.'); return r.stdout; };
 const laenge = f => parseFloat(prog('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f])) || 0;
 // Die Fertig-Datei nennt Titel, Datum und Größe des Videos; ältere sind leer
 function angaben(id, text) {
@@ -47,7 +47,9 @@ async function haupt(was, teil) {
     // Ton für die App, wie bei ton/ordner.ps1: AAC bleibt unverändert, anderes wird umgewandelt. In die App kommt er erst mit den Kapiteln (ton.js)
     const m4a = f('app.m4a'), aac = prog('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', video]).trim() === 'aac';
     prog('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', video, '-map', '0:a:0', '-vn', ...(aac ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '128k']), '-map_metadata', '-1', '-map_chapters', '-1', '-movflags', '+faststart', '-f', 'ipod', m4a]);
-    if (Math.abs(laenge(m4a) - laenge(video)) > 10) { console.log('Unterschied: ' + Math.round(laenge(m4a) - laenge(video)) + ' s'); if (offenAn) console.log('VERSCHLOSSEN ' + U.verschliesse({ url: await adresse('video/' + id + '.webm', 'GET', 7200) }, offenAn)); throw panne('Video und Ton sind verschieden lang.'); } g.dauer = Math.floor(laenge(m4a)); delete g.bytes; fs.writeFileSync(f('gottesdienst.json'), JSON.stringify(g));
+    // Manche Videos aus Takeout nennen keine Länge, dann zählt das letzte Tonpaket
+    const soll = laenge(video) || Math.max(0, ...prog('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', video]).trim().split('\n').slice(-50).map(x => parseFloat(x) || 0)), ab = Math.round(laenge(m4a) - soll);
+    if (Math.abs(ab) > 10) { console.log('Unterschied: ' + ab + ' s'); throw panne('Video und Ton sind verschieden lang.'); } g.dauer = Math.floor(laenge(m4a)); delete g.bytes; fs.writeFileSync(f('gottesdienst.json'), JSON.stringify(g));
     if (!(await ruf('HEAD', '/' + K.tonDatei(id))).ok) { await bringe('ton/' + id + '.m4a', m4a); console.log('Ton für die App: ' + Math.round(fs.statSync(m4a).size / 1e6) + ' MB'); } fs.rmSync(m4a);
     const log = console.log, uhr = Date.now(); console.log = () => {}; try { await OFF.starte(video, true); } finally { console.log = log; } // nennt sonst Kennung und Titel
     const F = lies(f('folien.json')), T = lies(f('text.json')); console.log('Gemessen in ' + Math.round((Date.now() - uhr) / 1000) + ' s: ' + F.folien.length + ' Folienabschnitte' + (F.fehler ? ' (keine Bilder)' : '') + ', ' + T.stellen.length + ' Stellen mit ' + Math.round(T.stellen.reduce((n, x) => n + x[1] - x[0], 0) / 60) + ' min');
