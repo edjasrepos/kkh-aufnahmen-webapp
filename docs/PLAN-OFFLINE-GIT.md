@@ -39,23 +39,29 @@ Die Auswertung startet immer sofort, wenn das Video da ist. Die Zahl der Kapitel
 
 | | Schritt | Stand |
 |---|---|---|
-| 1 | Automatischer Weg: nachsehen, auswerten, Claude, eintragen, löschen | gebaut, im Probelauf |
-| 2 | Edja legt den Schlüssel der Claude-Aufgabe als Secret `CLAUDE_SCHLUESSEL` an | offen |
-| 3 | Altbestand in Blöcken: erst 3, danach je 5 | gebaut (`ton/3 Block.cmd`) |
+| 1 | Automatischer Weg: nachsehen, auswerten, Claude, eintragen, löschen | läuft seit 29.12.2026 von selbst |
+| 2 | Edja legt den Schlüssel der Claude-Aufgabe als Secret `CLAUDE_SCHLUESSEL` an | erledigt |
+| 3 | Altbestand in Blöcken: erst 3, danach je 5 | Block 1 fertig (10.03., 26.02., 12.02.2023), Block 2 mit 5 läuft seit 29.12.2026 |
 | 4 | Umschalten und Versatz mit dem 06.10.2024 testen: In einer Kopie fehlen die ersten 12 Sekunden, GitHub muss den Versatz finden | offen |
 | 5 | Kirchenrechner einrichten | offen |
 | 6 | KKH Offline als Ersatz für KKH Live, „+“ und Nachricht an die Creator | offen |
+
+## Stand Altbestand (29.12.2026)
+- **Die Festplatte enthält nur Teil 1 des Google-Exports** (61 Videos vor dem 23.03.2023, bis 03.10.2021). Edja hat bei Google weitere Teile gefunden und holt sie später mit einer zweiten Festplatte. Dann muss `block.js` alle Teile zusammen durchsuchen; Tage mit zwei Videos können über mehrere Teile verteilt sein. Google löscht einen Export nach etwa 7 Tagen, dann einen neuen anfordern.
+- **Je Gottesdienst:** rund 48 Minuten, etwa 70.000 Tokens neu, 0,7 bis 1,2 Millionen aus dem Zwischenspeicher, 8.500 geschrieben (Gegenwert 0,92 $, zählt aufs Abo). Der Verbrauch steht im Protokoll des Schritts `kapitel` und in `arbeit/ID/eingetragen.json`.
+- **Block vom Handy starten:** Der Chat „KKH Offline“ auf dem Laptop startet `C:\dev\ai\KKH-Offline\block-start.ps1` im Hintergrund, Ausgabe in `block.log` daneben. Deshalb Chat und Ordner behalten, bis der Altbestand fertig ist. Ein Cloud-Chat darf Laptop-Chats nicht selbst anschreiben, Edja fügt den Text dort ein.
+- **Stille Gebete** immer eintragen, ohne Titel und `unsicher` (Edja, 29.12.2026). Steht in `CLOUD.md` und in der Claude-Aufgabe.
+- **Selbstkontrolle:** `abgeben.js` meldet Ton kurz vor einem Lied (vergessenes Vorspiel) und Ton ohne Eintrag und nimmt die Tabelle erst danach an.
 
 ## Später löschen
 Erst, wenn die Bedingung erfüllt ist, und jeweils vorher hineinsehen und Edja fragen.
 
 | Was | Wo | Ab wann |
 |---|---|---|
-| Chat „KKH Offline“ (archivieren) | Claude auf dem Laptop | der erste Block mit 3 Gottesdiensten ist durch |
+| Chat „KKH Offline“ (archivieren) | Claude auf dem Laptop | Altbestand fertig (startet die Blöcke vom Handy aus) |
 | Skill `kkh-offline` | Claude-Konto | wie oben. `CLOUD.md` im selben Ordner des Repos bleibt |
 | Ordner `C:\dev\ai\KKH-Offline` (Spracherkennung, Messwerte) | Laptop | Altbestand fertig |
 | Tondateien in `ton` von `ordner.ps1` | Laptop | Altbestand fertig (nach 14 Tagen auch von selbst) |
-| Video des 16.03.2023 im Eingang | Cloudflare | macht der Probelauf selbst nach dem Eintragen |
 | Abläufe „Sprache erkennen“ und `ton-probe.yml` | Daten-Repo | Altbestand fertig |
 | Pausierte Aufgabe „KKH: anderen Chat prüfen“ | Claude, geplante Aufgaben | jederzeit, wenn Edja zustimmt |
 | `gottesdienst.js` (nur der Teil zum Hochladen), `offline.js einrichten` und `naechster` | Web-App-Repo | Altbestand fertig |
@@ -65,7 +71,7 @@ Erst, wenn die Bedingung erfüllt ist, und jeweils vorher hineinsehen und Edja f
 ## So ist der automatische Weg gebaut
 - Ablauf „Gottesdienst auswerten“ im Daten-Repo. `pruefer/kapitel.js` (nachsehen, fragen, warten, eintragen) rund um `pruefer/offline.js` (messen, hören, sammeln).
 - **Eingang:** `video/ID.webm`, zuletzt `video/ID.fertig` mit Titel und Größe. Zwischenstände in `arbeit/ID/`. Sie gelten nur, wenn sie jünger sind als die Fertig-Datei: Neu hochladen heißt von vorn.
-- **Claude** ist die geplante Aufgabe „KKH Offline: Kapitel festlegen“ in Edjas Konto. GitHub startet sie über ihre Adresse, sie zählt auf das Abo. Sie bekommt nur ein Paket mit Programm, Regeln, Verzeichnis und Messwerten sowie Adressen, die nach 6 Stunden ablaufen, weder Zugangscode noch Schlüssel. Anleitung: `laptop/kkh-offline/CLOUD.md`, Regeln: Abschnitt 6 in `laptop/kkh-kapitel/SKILL.md`. Beide reisen im Paket mit, die Aufgabe muss also nie geändert werden.
+- **Claude** ist die geplante Aufgabe „KKH Offline: Kapitel festlegen“ in Edjas Konto. GitHub startet sie über ihre Adresse, sie zählt auf das Abo. Sie bekommt nur ein Paket mit Programm, Regeln, Verzeichnis und Messwerten sowie Adressen, die nach 6 Stunden ablaufen, weder Zugangscode noch Schlüssel. Anleitung: `laptop/kkh-offline/CLOUD.md`, Regeln: Abschnitt 6 in `laptop/kkh-kapitel/SKILL.md`. Beide reisen im Paket mit, die Aufgabe muss also kaum geändert werden.
 - **Nachhören:** Claude darf GitHub bis zu dreimal Stellen noch einmal erkennen lassen, auch auf Russisch.
 - **Eintragen:** Von Claude kommen nur die Kapitel. GitHub prüft sie, trägt sie ein, sieht nach und löscht erst dann das Video.
 - **Fehler:** höchstens 3 Versuche je Video, dann Warnung im Ablauf. Speicher: Warnung ab 40 GB, Schluss bei 50 GB.
