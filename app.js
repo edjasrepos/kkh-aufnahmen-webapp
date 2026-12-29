@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.4'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.6'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -239,7 +239,7 @@
   // Der ganze Gottesdienst am Stück, ohne Kapitelgrenzen. Live (jetzt): wie bei YouTube einfach am aktuellen Punkt mitlaufen
   const ganzerEintrag = v => ({ id: 'ganz', t: 0, titel: istLive(v) ? 'Live mithören' : 'Ganzer Gottesdienst' }), ganzStueck = v => ({ ...stueck(v, ganzerEintrag(v), [ganzerEintrag(v)]), jetzt: istLive(v) || undefined });
   const ganzKnopf = v => spielknopf(v.id, 'ganz', ganzerEintrag(v).titel, () => Spieler.spiele([ganzStueck(v)], 0, melde));
-  // Teilen bei YouTube: Link mit Startzeit und kurzem Text. Nie einen Link zur App: er würde ohne Zugang nichts nützen, der Zugangscode bleibt hier.
+  // Teilen bei YouTube: Link mit Startzeit und kurzem Text. Der Zugangscode geht nie mit.
   async function teile(text) {
     if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); melde('Kopiert. Du kannst den Text jetzt einfügen, z. B. in WhatsApp.'); } catch (e) { prompt('Zum Teilen kopieren:', text); }
@@ -250,13 +250,13 @@
   // Gottesdienste nur mit Ton: Der Abschnitt wird auf dem Gerät ausgeschnitten (schnitt.js) und als Datei verschickt. Es gelten nur Art und Zeiten aus den freigegebenen Daten, nie ein eigener Vorschlag.
   let tonDatei = null, tonAuftrag = null; const kannTeilen = f => { try { return !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } };
   // WhatsApp zeigt bei Audiodateien weder Dateiname noch Titel. Deshalb geht ein kurzer Text mit. Manche Apps lassen ihn bei Audiodateien weg, darum liegt er zusätzlich in der Zwischenablage.
-  let tonText = ''; const kopiere = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
+  let tonText = '', tonLink = ''; const kopiere = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
   function teileTon(s) {
     const v = daten.videos.find(x => x.id === s.video), k = v && v.kapitel.find(x => x.id === s.kid); if (!k || !K.darfTeilen(v.id, k)) return melde('Dieser Eintrag lässt sich erst teilen, wenn er freigegeben ist.');
-    const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', '), x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join('\n'); $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
+    const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', '), x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join('\n'); tonLink = tonText + '\n\nIn der App öffnen (nur mit Zugang):\n' + heim() + '#g=' + v.id + '.' + k.id; $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
   }
   async function bereiteDatei(v, x) {
-    if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toText').hidden = !knoepfe.includes('toSenden'); $('toText').textContent = 'WhatsApp zeigt Titel und Datum nicht an. Sie werden beim Senden kopiert: Füge sie danach im Chat ein.'; }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
+    if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toLink').hidden = $('toLinkInfo').hidden = !knoepfe.length; /* erst zeigen, wenn auch die Audiodatei fertig ist */ $('toText').hidden = !knoepfe.includes('toSenden'); $('toText').textContent = 'WhatsApp zeigt Titel und Datum nicht an. Sie werden beim Senden kopiert: Füge sie danach im Chat ein.'; }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
     const lies = async (von, bis) => { // Bytes von bis bis - 1
       for (;;) { if (!tonAdressen.get(v.id)) await bereiteTon(); const r = await fetch(tonAdressen.get(v.id), { headers: { Range: 'bytes=' + von + '-' + (bis - 1) }, signal: a.signal, cache: 'no-store' }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (r.status !== 403 || neu) throw new Error('Fehler ' + r.status); neu = true; await bereiteTon(true); }
     };
@@ -267,6 +267,7 @@
   }
   $('dTon').addEventListener('close', () => { if (tonAuftrag) tonAuftrag.abort(); tonAuftrag = tonDatei = null; });
   $('toSenden').onclick = async () => { const kopiert = kopiere(tonText); /* nicht abwarten: Das Teilen-Fenster geht nur direkt nach dem Tippen auf */ try { await navigator.share({ files: [tonDatei], text: tonText }); $('dTon').close(); if (await kopiert) melde('Fehlen Titel und Datum im Chat? Sie sind kopiert, du kannst sie dort einfügen.'); } catch (e) { if (e.name !== 'AbortError') { $('toSenden').hidden = $('toText').hidden = true; $('toStand').textContent = 'Senden geht hier nicht. Bitte herunterladen und die Datei von dort verschicken.'; } } };
+  $('toLink').onclick = () => { $('dTon').close(); teile(tonLink); };
   $('toLaden').onclick = () => { const l = el('a'), u = URL.createObjectURL(tonDatei); l.href = u; l.download = tonDatei.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); $('dTon').close(); };
   const teileStueck = s => K.nurTon(s.video) ? teileTon(s) : teile([s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), s.ende > s.t ? dauer(s.t, s.ende) : 'ab ' + K.zeit(s.t), kurzlink(s.video, s.t)].filter(Boolean).join('\n'));
   const teileVideo = v => teile([v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, 'Klosterkirche Hennef', kurzlink(v.id, 0)].filter(Boolean).join('\n'));
@@ -695,8 +696,11 @@
   const pushKann = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const pushStand = () => json(lies('push') || 'null') || {}; // { wahl: 'tage' | 'alle' | 'aus', endpoint, zeit }
   const zu64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), pause = ms => new Promise(f => setTimeout(f, ms));
-  let push = null, gewuenscht = '';
-  function zeigeGewuenscht() { const v = gewuenscht; gewuenscht = ''; if (v && sichtbare().some(x => x.id === v)) zeigeGottesdienst({ video: v }); }
+  let push = null, gewuenscht = null;
+  function zeigeGewuenscht() { const g = gewuenscht; if (!g || !sichtbare().length) return; /* noch kein Zugang: nach der Eingabe des Codes */ gewuenscht = null; if (sichtbare().some(x => x.id === g.video)) zeigeGottesdienst(g);
+    if (!g.kid) return; const v = daten.videos.find(x => x.id === g.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === g.kid); if (!k) return melde('Der geteilte Eintrag ist in der App nicht mehr da.');
+    // Geteilter Link: gleich von vorn abspielen. Verlangt der Browser erst ein Tippen, steht der Eintrag im Player bereit
+    const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); }
   // Datei über die Schnittstelle: aendere(alter Text oder null) liefert den neuen Text, null löscht
   async function legeDatei(url, token, aendere) {
     const k = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
@@ -776,7 +780,7 @@
     if (w && w !== 'aus') { if (Notification.permission === 'granted') try { await meldeAn(w); } catch (e) { /* beim nächsten Öffnen wieder */ } return; } // Adresse hat sich geändert oder ist alt: still erneuern
     if (!w && (push.frei || verwaltet()) && Notification.permission !== 'denied' && daten.videos.length && !document.hidden && !document.querySelector('dialog[open]')) $('dPush').showModal();
   }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async e => { const id = (e.data || {}).zeige; if (!id) return; gewuenscht = id; await lade(); zeigeGewuenscht(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async e => { const id = (e.data || {}).zeige; if (!id) return; gewuenscht = { video: id }; await lade(); zeigeGewuenscht(); });
 
   // ---------- Player-Stand merken ----------
   // Wiedergabeliste nur bei Änderung, Stelle laufend. Nur auf diesem Gerät; ändert sich allein durch Bedienung des Players.
@@ -807,7 +811,7 @@
     addEventListener('appinstalled', () => { frage = null; schreib('installiert', '1'); zeigeInst(); });
     $('iLos').onclick = async () => { const f = frage; frage = null; if (f) try { await f.prompt(); } catch (e) { /* dann von Hand */ } zeigeInst(); };
     $('instZu').onclick = () => { zeigeTab('dEinst'); $('gInstall').open = true; }; $('instWeg').onclick = () => { schreib('instAus', '1'); zeigeInst(); }; }
-  $('fZugang').onsubmit = async e => { e.preventDefault(); const c = $('wLink').value.trim().replace(/^.*#e=/, ''); if (!K.codeGueltig(c)) { $('wFehler').textContent = 'Der Einladungslink ist unvollständig. Kopiere ihn bitte ganz.'; return; } $('wFehler').textContent = ''; $('wLink').value = ''; schreib('code', c); await lade(); };
+  $('fZugang').onsubmit = async e => { e.preventDefault(); const c = $('wLink').value.trim().replace(/^.*#e=/, ''); if (!K.codeGueltig(c)) { $('wFehler').textContent = 'Der Einladungslink ist unvollständig. Kopiere ihn bitte ganz.'; return; } $('wFehler').textContent = ''; $('wLink').value = ''; schreib('code', c); await lade(); zeigeGewuenscht(); };
 
   // ---------- Sicherung ----------
   // Datei ohne Schlüssel und Zugangscode. Wiederherstellen ergänzt nur; ein vorhandener Player-Stand bleibt.
@@ -836,11 +840,11 @@
 
   // ---------- Start ----------
   async function anker() {
-    const h = location.hash; if (!h) return; const e = /^#e=([\w-]{43})$/.exec(h), v = /^#v=([\w.-]+)$/.exec(h), o = /^#o=([\w-]{11})\.(\d{1,6})$/.exec(h), g = /^#g=([\w-]{11})$/.exec(h);
+    const h = location.hash; if (!h) return; const e = /^#e=([\w-]{43})$/.exec(h), v = /^#v=([\w.-]+)$/.exec(h), o = /^#o=([\w-]{11})\.(\d{1,6})$/.exec(h), g = /^#g=([\w-]{11})(?:\.([\w-]{1,40}))?$/.exec(h);
     history.replaceState(null, '', location.pathname); // Code nicht in der Adresse stehen lassen
     if (e) { if (verwaltet() && lies('code') && lies('code') !== e[1]) melde('Dieser Einladungslink passt nicht zu deinem Zugang und wurde ignoriert.'); else { schreib('code', e[1]); return true; } }
     if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
-    if (g) gewuenscht = g[1]; // aus einer Benachrichtigung
+    if (g) gewuenscht = { video: g[1], kid: g[2] }; // aus einer Benachrichtigung oder einem geteilten Link zu einem Eintrag
     if (o) waehle(o[1], +o[2], 'Brave wurde nicht gefunden.');
   }
   const setzeAus = l => { aus = l; neuerFilter(); schreib('filter', JSON.stringify(aus)); schreib('filterOhne', '1'); gesucht = ''; zeigen = SEITE; zeichne(); };
