@@ -22,7 +22,7 @@ function bibelstelle(texte) {
 // { bibel, titel } je Bild: Bibeltext hat viele Versnummern; einzelne Sprüche an der Wand nicht
 function bibelfolie(g, d) {
   const texte = ['deu6', 'deu3'].map(n => (g && g[n]) || ''), titel = bibelstelle(texte), v = Math.max(...texte.map(t => new Set(verse(t)).size)), lang = Math.max(...texte.map(t => (t.match(/\p{L}{3,}/gu) || []).length)); if (d && K.MUSIK.includes(d.kat)) return null;
-  const psalm = titel ? null : texte.map(t => /(?:^|\n)[^\p{L}\d\n]*Psalm (\d{1,3})[^\p{L}\d\n]*\n/u.exec(t)).find(Boolean); if (psalm && v >= 3) return { titel: 'Psalm ' + psalm[1] }; // ganzer Psalm, ohne Verse genannt
+  const psalm = titel ? null : texte.map(t => /(?:^|\n)[^\p{L}\d\n]*Psalm (\d{1,3})[^\p{L}\d\n]*\n/u.exec(t)).find(Boolean); if (psalm && Math.max(v, ...texte.map(t => new Set([...t.matchAll(/(?<![\d,.-])(\d{1,3}) ?(?=\p{L}{2})/gu)].map(m => m[1])).size)) >= 3) return { titel: 'Psalm ' + psalm[1] }; // ganzer Psalm, ohne Verse genannt
   if (titel && !titel.includes('-') && !v && !(d && d.kat === 'Predigt')) return null; // ein einzelner Spruch ohne Versnummern im Text steht auf der neutralen Folie dazwischen
   return d && d.kat === 'Predigt' || titel || v >= 3 && lang >= 40 ? { titel: titel || (d && d.titel) || '' } : null;
 }

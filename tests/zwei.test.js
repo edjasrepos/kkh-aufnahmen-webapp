@@ -192,3 +192,7 @@ test('Folie „Kinder“ mit Leserest davor, Folie „Gedicht“ gleich nach der
   d.folien = [{ von: 0, bis: 110, bild: 1 }, { von: 110, bis: 1012, bild: 3 }, { von: 1018, bis: 1155, bild: 5 }, { von: 1155, bis: 1480, bild: 1 }]; d.gelesen[3] = { deu6: 'Johannes 1, 19-21\n19Und dies ist das Zeugnis\n20Und er bekannte\n21Und sie fragten ihn' }; d.ist = [[0, 100], [1160, 1260]].map(([von, bis]) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel: 'GL 1: X', quelle: 'folie' }));
   const r = (await R.gottesdienst(d, sagt([[1021, 1149, 'Lieber Herr Jesus, wir danken dir. Amen.']]))).kapitel; a.deepEqual(r.filter(k => k.von > 1000 && k.von < 1100).map(k => [k.art, k.unsicher]), [['Gedichte', true]]);
 });
+test('Ganzer Psalm auf der Folie, Versnummern mit Abstand (10.11.2022)', () => {
+  a.deepEqual(R.bibelfolie({ deu3: 'Psalm 124\n\n1 Von David, ein Wallfahrtslied. Wäre der HERR nicht bei\nuns, 2 wäre der HERR nicht bei uns, 3 so verschlängen sie\n4 so ersäufte uns Wasser\n' }, null), { titel: 'Psalm 124' });
+  a.equal(R.bibelfolie({ deu3: 'Gottesdienst\nPsalm 124\n10.11.2022\n' }, null), null);
+});
