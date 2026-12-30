@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.14'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.15'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -253,7 +253,13 @@
     try { await navigator.clipboard.writeText(text); melde('Kopiert. Du kannst den Text jetzt einfügen, z. B. in WhatsApp.'); } catch (e) { prompt('Zum Teilen kopieren:', text); }
   }
   const kurzlink = (id, t) => K.nurTon(id) ? '' : 'https://youtu.be/' + id + (t ? '?t=' + t : '');
-  const vonBis = (t, ende) => K.zeit(t) + (ende > t ? '–\n' + K.zeit(ende) : ''), dauer = (t, ende) => 'Dauer: ' + K.zeit(ende - t);
+  const tagKurz = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).replace('.,', ',') : 'Ohne Datum';
+  // Zeile unter dem Datum: Festtag, was der Titel über Ort und Datum hinaus sagt, und die Zahl der Einträge
+  function unterzeile(v, n) {
+    const fest = K.feiertag(v.datum), t = v.titel.replace(/(Klosterkirche )?Hennef/i, '').replace(/\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/g, '').replace(/\s+/g, ' ').replace(/^[\s,|:–-]+|[\s,|:–-]+$/g, '') || 'Gottesdienst';
+    return [fest, fest && t === 'Gottesdienst' ? '' : t, n ? n + (n === 1 ? ' Eintrag' : ' Einträge') : ''].filter(Boolean).join(', ');
+  }
+  const vonBis = (t, ende) => K.zeit(t) + (ende > t ? '–' + K.zeit(ende) : ''), dauer = (t, ende) => 'Dauer: ' + K.zeit(ende - t);
   // Gottesdienste nur mit Ton: Der Abschnitt wird auf dem Gerät ausgeschnitten (schnitt.js) und als Datei verschickt. Es gelten nur Art und Zeiten aus den freigegebenen Daten, nie ein eigener Vorschlag.
   let tonDatei = null, tonAuftrag = null; const kannTeilen = f => { try { return !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } };
   // WhatsApp zeigt bei Audiodateien weder Dateiname noch Titel. Deshalb geht ein kurzer Text mit. Manche Apps lassen ihn bei Audiodateien weg, darum liegt er zusätzlich in der Zwischenablage.
@@ -401,12 +407,14 @@
     const art = g.art === 'Predigt' ? (g.mehrere ? g.nr + '. ' : '') + 'Predigt' + (g.stelle ? ': ' + g.stelle : '') : g.art, anzahl = MEHRERE[g.art] ? teil.length + ' ' + MEHRERE[g.art] : [...new Set(teil.map(kurzArt))].join(', '), id = v.id + g.art + (g.nr || (MEHRERE[g.art] ? teil[0].id : '')), li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
     const laeuft = istLive(v) && g.bis === alle.length - 1, istAuf = () => umgeschaltet.has(id) ? umgeschaltet.get(id) : laeuft; // was live gerade läuft, bleibt offen
     const klappe = () => { const auf = istAuf(); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
-    for (const z of zeilen) { z.classList.add('ingruppe'); z.gruppe = li; } klappe(); li.gid = id; li.klappe = auf => { umgeschaltet.set(id, auf); klappe(); };
+    for (const z of zeilen) { z.classList.add('ingruppe'); z.classList.toggle('gleich', !!MEHRERE[g.art]); z.gruppe = li; } klappe(); li.gid = id; li.klappe = auf => { umgeschaltet.set(id, auf); klappe(); };
     a.type = 'button'; a.onclick = () => { if (vonSelbst === id) vonSelbst = null; li.klappe(!istAuf()); folge(); };
-    d.append(symbol('M6 9l6 6 6-6', 'gpfeil'), el('strong', art), el('span', anzahl + (ende ? ', ' + dauer(lieder[0].t, ende) : ''), 'leise')); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(el('time', vonBis(lieder[0].t, ende)), d);
+    const info = el('span', null, 'leise'); info.append(el('time', vonBis(lieder[0].t, ende)), ' ' + anzahl); d.append(el('strong', art), info); if (teil.some(k => k.vor)) d.append(el('span', ' vorgeschlagen', 'neu')); a.append(d);
     const p = spielknopf(v.id, '', art + ', ' + anzahl, () => {}); p.gruppe = teil.map(k => k.id);
     p.onclick = () => { const s = Spieler.aktuell(); if (s && s.video === v.id && p.gruppe.includes(s.kid) && !s.fertig) Spieler.umschalten(); else spieleReihe(lieder); };
-    kn.append(p); li.append(a, kn); return li;
+    // Pfeil rechts, wo sonst die drei Punkte sind: links steht nur der Pfeil des Gottesdienstes
+    const pf = el('button', null, 'gauf'); pf.type = 'button'; pf.tabIndex = -1; pf.setAttribute('aria-hidden', 'true'); pf.append(symbol('M6 9l6 6 6-6')); pf.onclick = () => a.click();
+    kn.append(p, pf); li.append(a, kn); return li;
   }
   // Gottesdienste ein- und ausklappen: anfangs alle zu, nur der neueste oder der laufende ist offen. Beim Suchen sind die Treffer offen, mit Filter nur bis WENIGE Einträge. Suche und Filter haben je einen eigenen Zustand.
   // alle: mit dem Knopf gewählt (true = zu), null = Voreinstellung; einzeln: von Hand umgeschaltete
@@ -415,7 +423,7 @@
   const alleZu = () => klappe().alle ?? !(sucht() || (gefiltert && wenige)), istZu = id => { const k = klappe(); return k.einzeln.has(id) ? k.einzeln.get(id) : alleZu() && !(k.alle === null && aktuelle.includes(id)); };
   function zeigeKlappen() {
     for (const b of document.querySelectorAll('#videos .video')) {
-      const zu = istZu(b.dataset.gottesdienst), k = b.querySelector('.vpfeil'), u = b.querySelector('.vkopf p'); if (!zu && b.fuelle) { b.fuelle(); b.fuelle = null; } b.classList.toggle('zu', zu); b.querySelector('ul').hidden = zu; k.setAttribute('aria-expanded', !zu); u.textContent = zu ? u.dataset.zu : u.dataset.auf;
+      const zu = istZu(b.dataset.gottesdienst), k = b.querySelector('.vpfeil'); if (!zu && b.fuelle) { b.fuelle(); b.fuelle = null; } b.classList.toggle('zu', zu); b.querySelector('ul').hidden = zu; k.setAttribute('aria-expanded', !zu);
     }
     const a = $('alleKlappen'), was = alleZu() ? 'Alle Gottesdienste ausklappen' : 'Alle Gottesdienste einklappen'; a.classList.toggle('zu', alleZu()); a.title = was; a.setAttribute('aria-label', was); a.disabled = !document.querySelector('#videos .video');
   }
@@ -471,8 +479,8 @@
     const imZeitraum = v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis));
     const baue = (v, alle, l, suche) => () => {
       const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
-      const fest = K.feiertag(v.datum); t.append(el('h2', (fest ? fest + ', ' : '') + tag(v.datum)), el('p', v.titel, 'leise'));
-      const pfeil = el('button', null, 'vpfeil'), unter = t.lastChild; pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum)); unter.dataset.auf = v.titel; unter.dataset.zu = l.length ? l.length + (l.length === 1 ? ' Eintrag' : ' Einträge') : v.titel;
+      t.append(el('h2', tagKurz(v.datum)), el('p', unterzeile(v, l.length), 'leise'));
+      const pfeil = el('button', null, 'vpfeil'); pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum));
       pfeil.onclick = t.onclick = () => { klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); folge(); }; const pk = ganzKnopf(v, l); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && !K.nurTon(v.id) && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && !K.nurTon(v.id) && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
@@ -480,9 +488,10 @@
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
         const kopf = el('strong', k.titel || anzeige(k.art) || 'Ohne Bezeichnung'); d.append(kopf);
         if (suche && k.titel) kopf.replaceChildren(...K.abweichend(suche, k.titel).map(([t, ab]) => ab ? el('span', t, 'anders') : t));
-        const info = [k.titel && !(k.art === 'Psalm' && k.titel.startsWith('Psalm')) ? anzeige(k.art) : '', K.titelFehlt(k) ? 'Titel fehlt' : '', ende > start ? dauer(start, ende) : '', k.notiz].filter(Boolean).join(', ');
-        if (info) d.append(el('span', info, 'leise')); if (k.vor) d.append(el('span', ' vorgeschlagen', 'neu')); if (k.unsicher) d.append(el('span', 'unsicher', 'unsicher'));
-        a.append(z, d); const name = k.titel || anzeige(k.art), kn = el('div', null, 'knoepfe');
+        // Die Art nur, wenn der Titel sie nicht schon sagt; unter „Gemeinsamer Gesang“ blendet die Gruppe sie aus
+        const art = anzeige(k.art) || '', doppelt = !k.titel || (k.art === 'Psalm' && k.titel.startsWith('Psalm')) || art.split('/').includes(k.titel), mehr = [K.titelFehlt(k) ? 'Titel fehlt' : '', k.notiz].filter(Boolean).join(', '), info = el('span', null, 'leise');
+        info.append(z); if (art && !doppelt) info.append(el('span', ' ' + art + (mehr ? ',' : ''), 'art')); if (mehr) info.append(' ' + mehr); d.append(info); if (k.vor) info.append(el('span', ' vorgeschlagen', 'neu')); if (k.unsicher) info.append(' ', el('span', 'unsicher', 'unsicher'));
+        a.append(d); const name = k.titel || anzeige(k.art), kn = el('div', null, 'knoepfe');
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
         const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, start);
@@ -496,7 +505,7 @@
       for (let i = 0; i < l.length;) { const g = gr.find(x => x.von === i), j = g ? g.bis + 1 : i + 1, z = zeilen.slice(i, j); if (g) ul.append(gruppe(v, g, l.slice(i, j), z, alle)); ul.append(...z); i = j; }
       if (v.wartet) { // noch keine Kapitel: eine Zeile mit Hinweis, sonst wäre der Gottesdienst leer
         const live = istLive(v), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), p = ganzKnopf(v);
-        a.type = 'button'; a.onclick = () => p.click(); d.append(el('strong', ganzerEintrag(v).titel), el('span', live ? 'Kapitel kommen nach und nach' : K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel', 'leise')); a.append(el('time', live ? 'Live' : '0:00'), d); kn.append(p); li.append(a, kn); ul.prepend(li);
+        a.type = 'button'; a.onclick = () => p.click(); const info = el('span', null, 'leise'); if (live) info.append(el('time', 'Live'), ' '); info.append(live ? 'Kapitel kommen nach und nach' : K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel'); d.append(el('strong', ganzerEintrag(v).titel), info); a.append(d); kn.append(p); li.append(a, kn); ul.prepend(li);
       }
       };
       b.append(kopfz, ul); return b;

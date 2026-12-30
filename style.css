@@ -25,8 +25,8 @@ input[type=checkbox] { width: 22px; height: 22px; min-height: 0; margin: 0; acce
 .video { padding-top: 24px; } .video ul { list-style: none; margin: 8px 0 0; padding: 0; }
 .vkopf { display: flex; gap: 10px; align-items: flex-start; } .vkopf > div { flex: 1; }
 .kapitel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; border-top: 1px solid var(--linie); }
-.kapitel .eintrag { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 10px; padding: 12px 0; align-items: start; justify-content: stretch; } .kapitel .eintrag, .lied { border: 0; border-radius: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; line-height: 1.45; text-align: left; } .lied { padding: 4px 0; }
-.kapitel time { color: var(--link); font-weight: 600; font-variant-numeric: tabular-nums; white-space: pre; }
+.kapitel .eintrag { display: block; padding: 6px 0; } .kapitel .eintrag, .lied { border: 0; border-radius: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; line-height: 1.45; text-align: left; } .lied { padding: 4px 0; }
+.kapitel time { color: var(--link); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kapitel strong { display: block; overflow-wrap: anywhere; }
 .unsicher { display: inline-block; margin-left: 6px; padding: 0 7px; border: 1px solid currentColor; border-radius: 9px; font-size: .8rem; color: var(--link); }
 .neu { color: var(--link); font-weight: 600; }
@@ -70,7 +70,7 @@ nav svg { box-sizing: content-box; padding: 3px 18px; border-radius: 15px; width
 .klappfeld { padding-top: 0; } #fFeld > .reihe { position: sticky; top: -6px; z-index: 1; background: var(--grund); padding: 16px 0 6px; margin: -6px 0 0; flex-wrap: nowrap; } #fFeld > .reihe button { flex: 1 1 auto; padding: 6px; font-size: 14px; white-space: nowrap; } #kats label { padding-block: 0; min-height: 38px; }
 .zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; } .zeile select, .zeile input[type=date] { width: 190px; margin: 0; } .zeile > label:not(.haken) { padding-left: 32px; } .klappfeld input[type=radio] { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--link); } #zeit .klappfeld { padding-block: 6px; }
 .plus { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; flex: none; color: var(--link); } .plus svg, .knoepfe .plus svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-@media (max-width: 480px) { .knoepfe { gap: 0; } .knoepfe button { width: 42px; } .knoepfe .spielknopf { height: 42px; min-height: 0; } .kapitel .eintrag { grid-template-columns: 64px minmax(0, 1fr); gap: 6px; } .kapitel time { font-size: 15px; line-height: 1.65; } .kapitel { gap: 4px; } }
+@media (max-width: 480px) { .knoepfe { gap: 0; } .knoepfe button { width: 42px; } .knoepfe .spielknopf { height: 42px; min-height: 0; } .kapitel { gap: 4px; } }
 .eintrag > span { overflow-wrap: anywhere; hyphens: auto; }
 #spieler { padding-top: 0; } #sGriff { flex: 0 0 100%; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: 0; touch-action: none; position: relative; cursor: grab; } #sGriff::before { content: ''; position: absolute; left: calc(50% - 24px); top: 8px; width: 48px; height: 5px; border-radius: 3px; background: #ffffffa0; } #sGriff::after { content: ''; position: absolute; inset: -10px 0 0; }
 .klein#spieler { column-gap: 10px; row-gap: 0; padding-bottom: 4px; } .klein #sBild { width: 78px; height: 44px; } .klein #sText { max-width: none; } .klein #sTitel { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 0; } .klein #sInfo, .klein #sKnoepfe button:not(#sPause, #sPlus, #sNach, #sSperre), .klein #sKnoepfe::after { display: none; } .klein #sKnoepfe { flex: none; }
@@ -94,7 +94,7 @@ nav svg { box-sizing: content-box; padding: 3px 18px; border-radius: 15px; width
 #dEinst ol { margin: 12px 0; padding-left: 24px; } #dEinst li { margin-bottom: 10px; }
 #instZeile { display: flex; background: #1c5fa8; color: #fff; padding: env(safe-area-inset-top) max(4px, calc(50vw - 412px)) 0 max(16px, calc(50vw - 400px)); } #instZeile button { border: 0; padding: 0; } #instZu { flex: 1; justify-content: flex-start; text-decoration: underline; text-underline-offset: 3px; } #instWeg { width: 44px; font-size: 24px; } #fZugang { margin: 20px 0; }
 @media (max-height: 700px) { body:has(.klapp[open]) #instZeile { display: none; } } /* kleine Handys: Platz fürs Filterfenster */
-.gruppenzeile .eintrag > span, .plkopf .plname, details:not(.klapp) > summary { position: relative; padding-left: 32px; } details:not(.klapp) > summary { display: block; } details:not(.klapp) > summary::-webkit-details-marker { display: none; } .gpfeil { position: absolute; left: -1px; top: 0; width: 26px; height: 26px; fill: none; stroke: var(--leise); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); } [aria-expanded=true] .gpfeil, [open] > summary .gpfeil { transform: none; } .plname .gpfeil { top: 5px; } summary .gpfeil { top: 10px; } #dEinst .gruppe > summary > .gpfeil { top: 14px; } .ingruppe { margin-left: 14px; }
+.plkopf .plname, details:not(.klapp) > summary { position: relative; padding-left: 32px; } details:not(.klapp) > summary { display: block; } details:not(.klapp) > summary::-webkit-details-marker { display: none; } .gpfeil { position: absolute; left: -1px; top: 0; width: 26px; height: 26px; fill: none; stroke: var(--leise); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); } [aria-expanded=true] .gpfeil, [open] > summary .gpfeil { transform: none; } .plname .gpfeil { top: 5px; } summary .gpfeil { top: 10px; } #dEinst .gruppe > summary > .gpfeil { top: 14px; }
 /* Im Auto: bildschirmfüllend, große Flächen */
 body.auto { overflow: hidden; }
 #spieler.auto { position: fixed; inset: 0; z-index: 9; display: grid; grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; align-items: stretch; justify-content: stretch; padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
@@ -122,7 +122,7 @@ body.auto { overflow: hidden; }
 #q { padding-right: 48px; } #q::-webkit-search-cancel-button { display: none; } #qLeer { position: absolute; right: 0; top: 12px; bottom: 10px; width: 48px; padding: 0; border: 0; } #qLeer svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } #q:placeholder-shown + #qLeer { display: none; }
 /* Gottesdienste ein- und ausklappen */
 :is(#alleKlappen, #allePl) { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; flex: none; margin-left: -2px; color: var(--leise); } :is(#alleKlappen, #allePl) svg, .vpfeil svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } :is(#alleKlappen, #allePl).zu .iEin, :is(#alleKlappen, #allePl):not(.zu) .iAus { display: none; } #anzahl { white-space: nowrap; }
-.vkopf.oben { position: sticky; top: var(--unter); z-index: 1; background: var(--grund); padding: 12px 0 8px; margin: -12px 0 -8px; } /* über dem laufenden Kapitel; Abstände gleichen sich aus, damit nichts springt */
+.vkopf.oben { position: sticky; top: var(--unter); z-index: 1; } /* über dem laufenden Kapitel */
 .vpfeil { width: 44px; height: 44px; margin: -9px -12px 0 -11px; padding: 0; border: 0; border-radius: 50%; flex: none; color: var(--leise); } .vkopf > div { cursor: pointer; } .video.zu { padding: 14px 0 8px; border-bottom: 1px solid var(--linie); } .zu .vpfeil svg { transform: rotate(-90deg); } .zu h2 { font-size: 18px; } .video ul[hidden] { display: none; }
 @media (max-width: 380px) { #treffer { gap: 4px; } #tKnoepfe { gap: 2px; } #treffer .pille { padding: 4px 12px 4px 8px; } #treffer button:not(.pille) { width: 42px; } }
 @media (max-width: 340px) { #treffer button:not(.pille) { width: 38px; } }
@@ -163,3 +163,11 @@ body.auto { overflow: hidden; }
 nav button { gap: 0; padding: 4px 4px 5px; }
 #spieler:not(.klein, .auto) #sBalken { margin-top: -5px; } /* der Punkt soll das Bild nicht berühren */
 @media (max-width: 380px) { #spieler.ton:not(.klein, .auto) #sBild { width: 63px; } } /* quadratisch, sonst hängt der Lautsprecher-Knopf neben dem Bild */
+/* Liste Aufnahmen: Titel über die freie Breite, Zeit und Art darunter */
+.kapitel .eintrag, .kapitel .leise { line-height: 1.3; } .kapitel .leise { display: block; margin: 1px 0 0; } .kapitel time { font-size: inherit; margin-right: 4px; }
+.vkopf h2 { font-size: 20px; line-height: 1.25; margin: 0; } .vkopf p { margin: 0; line-height: 1.3; } .video { padding-top: 12px; } .video ul { margin-top: 0; }
+/* Offener Gottesdienst: getönter Kopf über die ganze Breite. Gruppen darin: Pfeil rechts, Inhalt mit Linie */
+.video:not(.zu) .vkopf { background: light-dark(#f6ecee, #33191e); margin: 0 -16px; padding: 10px 16px 8px; } .video:not(.zu) li:first-child { border-top: 0; }
+.gauf svg { fill: none; stroke: var(--leise); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); } [aria-expanded=true] + .knoepfe .gauf svg { transform: none; }
+.ingruppe { margin-left: 4px; padding-left: 14px; border-left: 3px solid var(--akzent); } .gleich .art { display: none; }
+@media (max-width: 380px) { .vkopf { gap: 5px; } .vkopf h2, .zu h2 { font-size: 19px; } .vkopf .spielknopf { min-width: 40px; } } /* Datum in einer Zeile */
