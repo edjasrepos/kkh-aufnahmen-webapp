@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.13'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.14'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -764,16 +764,25 @@
   async function speicherePush(neu) { const t = await K.verschluessle(neu, lies('code')); pruefe(await legeDatei(INHALT + PUSHDATEI, lies('pat'), () => t)); push = neu; }
   async function pushNeuVerschliessen() { if (push) await speicherePush(push); }
   function eigenesGeraet() { let id = lies('geraet'); if (!/^[\w-]{22}$/.test(id)) { id = zu64(crypto.getRandomValues(new Uint8Array(16))); schreib('geraet', id); } return id; }
-  async function meldeAn(wahl) {
+  // An- und Abmelden nie gleichzeitig: Die Prüfung im Hintergrund darf nichts überholen, was gerade jemand antippt
+  let schlange = Promise.resolve(); const nacheinander = f => { const p = schlange.then(f); schlange = p.catch(() => {}); return p; };
+  const meldeAn = wahl => nacheinander(() => traegtEin(wahl)), meldeAb = () => nacheinander(traegtAus);
+  // Lehnt der Push-Dienst das Handy ab, löscht GitHub es aus der Liste. Das Handy erfährt davon nichts und hält die tote Adresse weiter für gültig: Fehlt es in der Liste, holt es eine neue. Liefert dann true
+  async function traegtEin(wahl) {
     const reg = await Promise.race([navigator.serviceWorker.ready, pause(15000).then(() => { throw fehler('Die App ist noch nicht bereit. Bitte neu laden und noch einmal versuchen.'); })]);
     let s = await reg.pushManager.getSubscription(); if (s && s.options && s.options.applicationServerKey && zu64(s.options.applicationServerKey) !== push.oeffentlich) { await s.unsubscribe(); s = null; }
+    const alt = pushStand(), url = GERAETE + 'geraete/' + eigenesGeraet() + '.json', bekannt = !!s && alt.endpoint === s.endpoint; let neu = false;
+    if (bekannt) {
+      const a = await hole(url, { headers: { Authorization: 'Bearer ' + push.token, Accept: 'application/vnd.github+json' } }); if (!a.ok && a.status !== 404) throw fehler('Die Anmeldung ließ sich nicht prüfen (Fehler ' + a.status + '). Bitte später noch einmal versuchen.');
+      if (!a.ok) { await s.unsubscribe(); s = null; neu = true; }
+      else { let g = null; try { g = json(atob(json(a.text).content.replace(/\s/g, ''))); } catch (e) { /* unlesbar: neu eintragen */ } if (g && g.wahl === wahl && g.sub && g.sub.endpoint === s.endpoint && alt.wahl === wahl && Date.now() - alt.zeit < 14 * 864e5) return false; }
+    }
     if (!s) try { s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: push.oeffentlich }); } catch (e) { throw fehler('Dieser Browser lässt keine Benachrichtigungen zu. Am besten klappt es mit Chrome oder der installierten App.'); }
-    const alt = pushStand(); if (alt.wahl === wahl && alt.endpoint === s.endpoint && Date.now() - alt.zeit < 14 * 864e5) return;
-    const { endpoint, keys } = s.toJSON(), a = await legeDatei(GERAETE + 'geraete/' + eigenesGeraet() + '.json', push.token, () => JSON.stringify({ wahl, sub: { endpoint, keys } }));
+    const { endpoint, keys } = s.toJSON(), a = await legeDatei(url, push.token, () => JSON.stringify({ wahl, sub: { endpoint, keys } }));
     if (!a.ok) throw fehler('Die Anmeldung hat nicht geklappt (Fehler ' + a.status + '). Bitte sag einem Creator Bescheid.');
-    schreib('push', JSON.stringify({ wahl, endpoint, zeit: Date.now() }));
+    schreib('push', JSON.stringify({ wahl, endpoint, zeit: Date.now() })); return neu;
   }
-  async function meldeAb() {
+  async function traegtAus() {
     const war = pushStand(); if (war.endpoint) {
       if (push) { const a = await legeDatei(GERAETE + 'geraete/' + eigenesGeraet() + '.json', push.token, () => null); if (!a.ok) throw fehler('Das Abmelden hat nicht geklappt (Fehler ' + a.status + '). Bitte später noch einmal versuchen.'); }
       const reg = await navigator.serviceWorker.getRegistration(), s = reg && await reg.pushManager.getSubscription(); if (s) await s.unsubscribe();
@@ -784,7 +793,9 @@
     if (await Notification.requestPermission() !== 'granted') throw fehler('Das Handy erlaubt dieser App keine Benachrichtigungen. Ändern kannst du das in den Einstellungen des Geräts oder Browsers.');
     await meldeAn(wahl);
   }
+  const ohneErlaubnis = () => pushKann && !['', 'aus'].includes(pushStand().wahl || '') && Notification.permission !== 'granted'; // eingeschaltet, aber das Handy lässt nichts mehr durch
   function zeigePush() {
+    $('pErlaubnis').hidden = !ohneErlaubnis();
     const c = verwaltet() && !!lies('code'), w = pushStand().wahl || 'aus', ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
     $('gPush').hidden = !c && !(push && push.frei); $('pAuswahl').hidden = !pushKann || !push; $('pGehtNicht').hidden = pushKann;
     $('pGehtNicht').textContent = ios ? 'Auf dem iPhone und iPad geht das nur in der installierten App, ab iOS 16.4. Wie das geht, steht oben unter „App installieren“.' : 'Dieser Browser kann keine Benachrichtigungen empfangen.';
@@ -792,6 +803,7 @@
     $('pStand').textContent = !push ? 'Noch nicht eingerichtet.' : push.frei ? 'Freigeschaltet: Die App fragt alle Nutzer.' : 'Testbetrieb: Nur Creator sehen die Benachrichtigungen.';
     $('pFrei').textContent = push && push.frei ? 'Zurück in den Testbetrieb' : 'Für alle freischalten'; $('pLos').textContent = push ? 'Schlüssel ersetzen' : 'Einrichten';
   }
+  const meldeKurz = t => { melde(t); setTimeout(() => { if ($('meldung').textContent === t) melde(''); }, 6000); };
   const pushMach = (knopf, arbeit) => { $('pMeldung').textContent = ''; return mach(knopf, 'pFehler', async () => { try { await arbeit(); } finally { zeigePush(); } }); };
   $('pSpeichern').onclick = () => { const w = document.querySelector('[name=pWahl]:checked').value; pushMach('pSpeichern', async () => { if (w === 'aus') await meldeAb(); else await schalteEin(w); $('pMeldung').textContent = w === 'aus' ? 'Benachrichtigungen sind aus.' : 'Benachrichtigungen sind an.'; }); };
   // Die Testnachricht geht denselben Weg wie die echte: GitHub schickt sie und räumt die Bestellung danach weg
@@ -817,13 +829,21 @@
   $('pNeu').onclick = () => { if (confirm('Nur nötig, wenn der geheime Schlüssel verloren ging. Alle Geräte bekommen erst wieder Nachrichten, wenn die App dort einmal geöffnet wurde. Fortfahren?')) pushMach('pNeu', async () => { const p = await neuesPaar(); await speicherePush({ ...push, oeffentlich: p.oeffentlich }); zeigeGeheim(p.geheim); }); };
   $('pGeheimKopie').onclick = async () => { try { await navigator.clipboard.writeText($('pGeheim').value); $('pGeheimKopie').textContent = 'Kopiert'; setTimeout(() => { $('pGeheimKopie').textContent = 'Kopieren'; }, 2500); } catch (e) { $('pGeheim').focus(); $('pGeheim').select(); } };
   // Einmal fragen. „Jetzt nicht“ gilt, bis es jemand in den Einstellungen ändert
-  $('fPush').onsubmit = e => { e.preventDefault(); const w = document.querySelector('[name=puWahl]:checked').value; mach('puJa', 'puFehler', async () => { await schalteEin(w); $('dPush').close(); melde('Benachrichtigungen sind an.'); setTimeout(() => { if ($('meldung').textContent === 'Benachrichtigungen sind an.') melde(''); }, 4000); }); };
-  $('dPush').addEventListener('close', () => { if (!pushStand().wahl) schreib('push', JSON.stringify({ wahl: 'aus' })); zeigePush(); });
+  $('fPush').onsubmit = e => { e.preventDefault(); const w = document.querySelector('[name=puWahl]:checked').value; mach('puJa', 'puFehler', async () => { await schalteEin(w); $('dPush').close(); meldeKurz('Benachrichtigungen sind an.'); }); };
+  $('dPush').addEventListener('close', () => { if (!pushStand().wahl || ohneErlaubnis()) schreib('push', JSON.stringify({ wahl: 'aus' })); zeigePush(); });
+  let geprueft = 0, gewarnt = false; const dialogOffen = () => !!document.querySelector('dialog[open]');
   async function pushStart() {
-    try { await holePush(); } catch (e) { return; } zeigePush(); if (!push || !pushKann) return; const w = pushStand().wahl;
-    if (w && w !== 'aus') { if (Notification.permission === 'granted') try { await meldeAn(w); } catch (e) { /* beim nächsten Öffnen wieder */ } return; } // Adresse hat sich geändert oder ist alt: still erneuern
-    if (!w && (push.frei || verwaltet()) && Notification.permission !== 'denied' && daten.videos.length && !document.hidden && !document.querySelector('dialog[open]')) $('dPush').showModal();
+    geprueft = Date.now(); const erstes = !push; try { await holePush(); } catch (e) { return; } if (erstes || !dialogOffen()) zeigePush(); /* sonst spränge eine gerade angetippte Auswahl zurück */ if (!push || !pushKann) return; const w = pushStand().wahl, weg = ohneErlaubnis();
+    if (w && w !== 'aus' && !weg) { // steht das Handy noch in der Liste? Sonst neu anmelden
+      try { if (await nacheinander(() => { const jetzt = pushStand().wahl; return jetzt && jetzt !== 'aus' && traegtEin(jetzt); })) meldeKurz('Dein Handy war abgemeldet. Benachrichtigungen sind jetzt wieder an.'); } catch (e) { /* beim nächsten Öffnen wieder */ } return;
+    }
+    if (weg && Notification.permission === 'denied') { if (!gewarnt) { gewarnt = true; melde($('pErlaubnis').textContent); } return; }
+    if ((weg || (!w && (push.frei || verwaltet()))) && Notification.permission !== 'denied' && daten.videos.length && !document.hidden && !dialogOffen()) {
+      if (weg) { $('puTitel').textContent = 'Benachrichtigungen wieder einschalten?'; document.querySelector('[name=puWahl][value=' + w + ']').checked = true; } $('dPush').showModal();
+    }
   }
+  // Die installierte App bleibt oft lange im Speicher: auch beim Zurückkommen prüfen, höchstens alle 10 Minuten
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && geprueft && Date.now() - geprueft > 6e5 && !beschaeftigt && !dialogOffen()) pushStart(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async e => { const id = (e.data || {}).zeige; if (!id) return; gewuenscht = { video: id }; await lade(); zeigeGewuenscht(); });
 
   // ---------- Player-Stand merken ----------
