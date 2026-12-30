@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.23'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.24'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -843,20 +843,29 @@
   $('pGeheimKopie').onclick = async () => { try { await navigator.clipboard.writeText($('pGeheim').value); $('pGeheimKopie').textContent = 'Kopiert'; setTimeout(() => { $('pGeheimKopie').textContent = 'Kopieren'; }, 2500); } catch (e) { $('pGeheim').focus(); $('pGeheim').select(); } };
   // Einmal fragen. „Jetzt nicht“ gilt, bis es jemand in den Einstellungen ändert
   $('fPush').onsubmit = e => { e.preventDefault(); const w = document.querySelector('[name=puWahl]:checked').value; mach('puJa', 'puFehler', async () => { await schalteEin(w); $('dPush').close(); meldeKurz('Benachrichtigungen sind an.'); }); };
-  $('dPush').addEventListener('close', () => { if (!pushStand().wahl || ohneErlaubnis()) schreib('push', JSON.stringify({ wahl: 'aus' })); zeigePush(); });
-  let geprueft = 0, gewarnt = false; const dialogOffen = () => !!document.querySelector('dialog[open]');
+  $('dPush').addEventListener('close', () => { if (!pushStand().wahl) schreib('push', JSON.stringify({ wahl: 'aus' })); zeigePush(); });
+  let geprueft = 0, gewarnt = false, warWeg = false, geholt = false; const dialogOffen = () => !!document.querySelector('dialog[open]');
+  const warneGesperrt = () => { if (!gewarnt) { gewarnt = true; melde($('pErlaubnis').textContent); } };
+  // Hat das Handy die Erlaubnis zurückgesetzt, gilt die gemerkte Auswahl weiter: gleich wieder einschalten, ohne eigene Rückfrage. Höchstens das Handy selbst fragt noch, einmal je Öffnen
+  async function holeErlaubnis() {
+    try {
+      const e = await Notification.requestPermission(); if (e === 'denied') warneGesperrt(); if (e !== 'granted') return; warWeg = false;
+      if (await nacheinander(async () => { const w = pushStand().wahl; if (!w || w === 'aus') return false; await traegtEin(w); return true; })) meldeKurz('Benachrichtigungen sind wieder an.');
+    } catch (e) { /* beim nächsten Öffnen wieder */ } finally { zeigePush(); }
+  }
   async function pushStart() {
-    geprueft = Date.now(); const erstes = !push; try { await holePush(); } catch (e) { return; } if (erstes || !dialogOffen()) zeigePush(); /* sonst spränge eine gerade angetippte Auswahl zurück */ if (!push || !pushKann) return; const w = pushStand().wahl, weg = ohneErlaubnis();
+    geprueft = Date.now(); const erstes = !push; try { await holePush(); } catch (e) { return; } if (erstes || !dialogOffen()) zeigePush(); /* sonst spränge eine gerade angetippte Auswahl zurück */ if (!push || !pushKann) return; const w = pushStand().wahl, weg = warWeg = ohneErlaubnis();
     if (w && w !== 'aus' && !weg) { // steht das Handy noch in der Liste? Sonst neu anmelden
       try { if (await nacheinander(() => { const jetzt = pushStand().wahl; return jetzt && jetzt !== 'aus' && traegtEin(jetzt); })) meldeKurz('Dein Handy war abgemeldet. Benachrichtigungen sind jetzt wieder an.'); } catch (e) { /* beim nächsten Öffnen wieder */ } return;
     }
-    if (weg && Notification.permission === 'denied') { if (!gewarnt) { gewarnt = true; melde($('pErlaubnis').textContent); } return; }
-    if ((weg || (!w && (push.frei || verwaltet()))) && Notification.permission !== 'denied' && daten.videos.length && !document.hidden && !dialogOffen()) {
-      if (weg) { $('puTitel').textContent = 'Benachrichtigungen wieder einschalten?'; document.querySelector('[name=puWahl][value=' + w + ']').checked = true; } $('dPush').showModal();
+    if (weg) {
+      if (Notification.permission === 'denied') return warneGesperrt(); if (geholt || document.hidden) return; geholt = true;
+      if (navigator.userAgentData) holeErlaubnis(); else document.addEventListener('click', () => { if (ohneErlaubnis()) holeErlaubnis(); }, { once: true, capture: true }); return; // Safari und Firefox erlauben die Anfrage nur beim Tippen
     }
+    if (!w && (push.frei || verwaltet()) && Notification.permission !== 'denied' && daten.videos.length && !document.hidden && !dialogOffen()) $('dPush').showModal();
   }
-  // Die installierte App bleibt oft lange im Speicher: auch beim Zurückkommen prüfen, höchstens alle 10 Minuten
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && geprueft && Date.now() - geprueft > 6e5 && !beschaeftigt && !dialogOffen()) pushStart(); });
+  // Die installierte App bleibt oft lange im Speicher: auch beim Zurückkommen prüfen, höchstens alle 10 Minuten. Wurde die Erlaubnis gerade am Handy zurückgegeben, sofort
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && geprueft && (Date.now() - geprueft > 6e5 || (warWeg && Notification.permission === 'granted')) && !beschaeftigt && !dialogOffen()) pushStart(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async e => { const id = (e.data || {}).zeige; if (!id) return; gewuenscht = { video: id }; await lade(); zeigeGewuenscht(); });
 
   // ---------- Player-Stand merken ----------
