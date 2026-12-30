@@ -308,3 +308,9 @@ test('Angesagte Nummern: Zahlwörter, Strophen dahinter und eine Vermeldung dazw
   const x = Z.nachStelle(l, [[152, 178, 'Siebenundzwanzig, im Liederschatz, siebenundzwanzig.'], [1590, 1608, 'aus dem Lied unter der Nummer 321, die Strophen 1, 2 und 4.'], [1801, 1829, '1045. Im Liederschatz 1045. Ganz kurz, bevor wir noch das Lied singen, eine kurze Vermeldung.']], V);
   a.deepEqual([1, 4, 7].map(i => [x[i].titel, !!x[i].unsicher]), [['GL 27: A', false], ['GB 321: C', true], ['GL 1045: D', false]]);
 });
+test('Buch mit Zahl ohne Punkt, „vermelden“ und eine Liedansage unter wechselnden Folien (27.02.2022)', async () => {
+  a.deepEqual(R.bibelfolie({ deubalken: '1 Korinther 13' }, { kat: 'Predigt', titel: '1 Korinther 13' }), { titel: '1. Korinther 13' }); a.deepEqual(R.bibelfolie({}, { kat: 'Predigt', titel: 'Psalm 23' }), { titel: 'Psalm 23' });
+  const x = R.deuteGehoertes({ von: 0, bis: 282, kat: 'Berichte/Beiträge', art: 'Berichte/Beiträge', titel: '', unsicher: true }, 'Ja, bevor wir noch ein Lied singen, wollte ich noch ein paar Sachen vermelden.'); a.deepEqual([x.titel, !!x.unsicher], ['Grüße und Bekanntmachungen', false]);
+  const g = async s => (await R.nachhoeren([{ von: 0, bis: 61, kat: 'Gedichte/Anspiele', art: 'Gedichte', titel: 'Gedichte', unsicher: true, kritisch: true }], async () => [[0, 29, s]])).length;
+  a.equal(await g('799. Das Lied Nummer 799. Wir singen die ersten zwei Verse und den letzten.'), 0); a.equal(await g('Ein Gedicht: Wir singen dir ein neues Lied, der Vers beginnt.'), 1);
+});

@@ -26,7 +26,7 @@ function bibelfolie(g, d) {
   const texte = ['deu6', 'deu3'].map(n => (g && g[n]) || ''), titel = bibelstelle(texte), v = Math.max(...texte.map(t => new Set(verse(t)).size)), lang = Math.max(...texte.map(t => (t.match(/\p{L}{3,}/gu) || []).length)); if (d && K.MUSIK.includes(d.kat)) return null;
   const psalm = titel ? null : texte.map(t => /(?:^|\n)[^\p{L}\d\n]*Psalm (\d{1,3})[^\p{L}\d\n]*\n/u.exec(t)).find(Boolean); if (psalm && Math.max(v, ...texte.map(t => new Set([...t.matchAll(/(?<![\d,.-])(\d{1,3}) ?(?=\p{L}{2})/gu)].map(m => m[1])).size)) >= 3) return { titel: 'Psalm ' + psalm[1] }; // ganzer Psalm, ohne Verse genannt
   if (titel && !titel.includes('-') && !v && !(d && d.kat === 'Predigt')) return null; // ein einzelner Spruch ohne Versnummern im Text steht auf der neutralen Folie dazwischen
-  return d && d.kat === 'Predigt' || titel || v >= 3 && lang >= 40 ? { titel: titel || (d && d.titel) || '' } : null;
+  return d && d.kat === 'Predigt' || titel || v >= 3 && lang >= 40 ? { titel: (titel || (d && d.titel) || '').replace(/^([1-5]) (?=\p{Lu})/u, '$1. ') } : null; // „1 Korinther 13“ steht manchmal ohne Punkt da
 }
 
 // ---------- Grenzen ----------
@@ -187,13 +187,13 @@ function feierlich(t, k) {
 }
 function deuteGehoertes(k, text) {
   const t = text.replace(/\s+/g, ' ').trim(), mit = (kat, art, titel = '', unsicher = false) => ({ ...k, kat, art, titel, unsicher }); if (!t) return k;
-  if (k.kat === 'Predigt' && k.bis - k.von <= 600 && /vermeldung|bekanntmachung|geburtstagskind|zum schlussgebet/i.test(t.slice(0, 400))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen'); // der Vers zum Geburtstag ist kein Predigttext
+  if (k.kat === 'Predigt' && k.bis - k.von <= 600 && /vermeld(?:ung|en)|bekanntmachung|geburtstagskind|zum schlussgebet/i.test(t.slice(0, 400))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen'); // der Vers zum Geburtstag ist kein Predigttext
   if (k.kat === 'Predigt') { const s = bibelstelle([gesprochen(t)]); return s && !(OHNE_ZAHL.test(k.titel) && !s.includes(k.titel.split(' ')[0])) ? { ...k, titel: s } : k; }
   const kopf = t.slice(0, 220), name = /Missionswerk[s]? ((?:[A-ZÄÖÜ][\p{L}-]+ ?){1,3})/u.exec(t), arbeit = /(?:Bericht|Arbeit|Dienst)[^.?!]{0,40}? ((?:im|in der|in|unter|bei) (?:den |dem )?[A-ZÄÖÜ][\p{L}-]{3,})/u.exec(t);
   if (k.kat !== 'Predigt' && k.bis - k.von < 120 && /gottesdienst[^?!]{0,90}(?<!\p{L})(?:beg[ia]nn|geschehe|eröffn)\p{L}*[^?!]{0,20} im namen (?:gottes|des vaters)/iu.test(t.slice(0, 220))) return mit(ANFANG, 'Begrüßung');
   if (k.kat !== 'Predigt' && (/(?<!\p{L})gedichte?(?!\p{L})/iu.test(t.slice(0, 220)) || gereimt(t))) return mit(GEDICHT, 'Gedichte', /(?<!\p{L})(?:kinder|jungschar|sonntagsschule)/iu.test(t.slice(0, 220)) ? 'Kindergedichte' : k.kat === GEDICHT ? 'Gedichte' : 'Gedicht', true); // auch Erwachsene tragen Gedichte vor
   const feier = feierlich(t, k); if (feier) return mit(FEIER, ...feier);
-  if (/(?<!\p{L})gr(?:uß|üße|üßen)(?!\p{L})|vermeldung|bekanntmach|einladung|(?<!\p{L})mitteil(?:en|ung)/iu.test(t) && (k.bis - k.von < 240 || k.bis - k.von < 600 && /vermeldung|bekanntmach/i.test(t.slice(0, 250)))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen');
+  if (/(?<!\p{L})gr(?:uß|üße|üßen)(?!\p{L})|vermeld(?:ung|en)|bekanntmach|einladung|(?<!\p{L})mitteil(?:en|ung)/iu.test(t) && (k.bis - k.von < 240 || k.bis - k.von < 600 && /vermeld(?:ung|en)|bekanntmach/i.test(t.slice(0, 250)))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen');
   if (k.kat === GEDICHT && k.unsicher && /^(?:amen\W+)?wir (?:singen|hören)(?!\p{L})/iu.test(t)) return mit(BEITRAG, BEITRAG, '', true); // Ansage, kein Gedicht
   if (/glauben? an gott/i.test(kopf)) return mit(GEBET, 'Gebet', 'Glaubensbekenntnis'); if (/geschehe im namen|begrüßen?\b|herzlich willkommen/i.test(kopf)) return mit(ANFANG, 'Begrüßung');
   if (name) return mit(BEITRAG, 'Missionsbeitrag', 'Missionswerk ' + name[1].trim()); if (/\bbericht/i.test(t)) return mit(BEITRAG, 'Bericht', 'Bericht' + (arbeit ? ' über die Arbeit ' + arbeit[1] : ''), !arbeit);
@@ -232,7 +232,7 @@ async function nachhoeren(l, hoere, ton = null, datum = '') {
     }
     const [[a, e]] = stellen([k]), g = sagt(await hoere(a, e)); let y = deuteGehoertes(x, g); if (gebetFraglich) y = !g || y !== x ? { ...y } : BETET.test(g) || ANREDE.test(g) ? { ...x, unsicher: false } : { ...x, kat: BEITRAG, art: BEITRAG, titel: '', unsicher: true };
     if (k.bis - k.von < 15 && (nurWenn || k.kat === BEITRAG) && !/Grüße/.test(y.titel)) continue; // „Wir gehen zum Schlussgebet“ ist kein Kapitel
-    if (k.bis - k.von < 60 && y.kat === BEITRAG && !y.titel && /(?<!\p{L})(?:singen|hören)(?!\p{L})/iu.test(g) && /(?<!\p{L})(?:lied|nummer|strophen?|vers)/iu.test(g)) continue; // nur die Ansage zum nächsten Lied
+    if ((k.bis - k.von < 60 && y.kat === BEITRAG && !y.titel || k.bis - k.von <= 75 && k.kat === GEDICHT && k.unsicher && !/gedicht/i.test(g) && !gereimt(g)) && /(?<!\p{L})(?:singen|hören)(?!\p{L})/iu.test(g) && /(?<!\p{L})(?:lied|nummer|strophen?|vers)/iu.test(g)) continue; // nur die Ansage zum nächsten Lied
     if (!nurWenn || y !== x && y.kat === k.kat) r.push(y);
   }
   const r = l.flatMap(k => je.get(k)); r.forEach((k, i) => { const n = r[i + 1]; if (k.dann && n && n.kat === 'Predigt') n.von = k.dann; }); const da = new Set(); return r.map(({ kritisch, dann, ...k }) => { if (k.kat !== 'Predigt' || !k.titel) return k; const s = da.has(k.titel); da.add(k.titel); return s ? { ...k, titel: k.titel + ' (Fortsetzung)' } : k; });
