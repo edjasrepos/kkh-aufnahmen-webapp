@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.22'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.23'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -889,7 +889,7 @@
     const anleitung = () => { zeigeTab('dEinst'); $('gInstall').open = true; };
     // Bietet der Browser das Installieren selbst an, geht gleich sein Fenster auf (je Ereignis nur einmal), sonst die Anleitung
     $('iLos').onclick = $('instZu').onclick = async () => { const f = frage; frage = null; zeigeInst(); if (!f) return anleitung(); try { await f.prompt(); } catch (e) { anleitung(); } };
-    $('gStille').hidden = ios; $('instWeg').onclick = () => { schreib('instAus', '1'); zeigeInst(); }; }
+    $('instWeg').onclick = () => { schreib('instAus', '1'); zeigeInst(); }; }
   $('fZugang').onsubmit = async e => { e.preventDefault(); const c = $('wLink').value.trim().replace(/^.*#e=/, ''); if (!K.codeGueltig(c)) { $('wFehler').textContent = 'Der Einladungslink ist unvollständig. Kopiere ihn bitte ganz.'; return; } $('wFehler').textContent = ''; $('wLink').value = ''; schreib('code', c); await lade(); zeigeGewuenscht(); };
 
   // ---------- Sicherung ----------
