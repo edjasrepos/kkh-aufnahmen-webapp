@@ -204,3 +204,8 @@ test('Die Folie des vorigen Liedes zählt nicht; die angesagte Nummer aus dem Ve
   const k = t => S.kapitel(l, F, je, t, v)[1]; a.deepEqual([k([[585, 592, 'Wir singen aus dem Liederschatz 298.']])].map(x => [x.kat, x.titel])[0], [K.GESANG, 'GL 298: Wach auf aus deinem Schlaf']);
   a.equal(k([[602, 610, 'O Herr, wie selig ist die Seele']]).kat, 'Weitere Lieder'); // keine Nummer, nicht im Verzeichnis
 });
+test('Nummern aus einem Heftchen sind keine aus den Liederbüchern (14.02.2022)', () => {
+  const V = S.buch('GB 1: Ich, der Herr\nGB 750: Komm, Sterblicher\nGL 16: X'), g = t => (S.ansage(t, V) || {}).titel;
+  a.equal(g('Lied Nummer 1 in den Heftchen, Verse 1, 2 und 7. Das im Gesangbuch, die Nummer 750, für die, die keine Heftchen haben, 750 im Gesangbuch. Lied Nummer 1 in den Heftchen, die erste zwei Verse und den letzten singen.'), 'GB 750: Komm, Sterblicher');
+  a.equal(g('Nummer 16 in dem Heftchen. Es geht nach Haus. Nummer 16 im Heft.'), undefined); a.equal(g('1 im Gesangbuch, Gesangbuch 1'), 'GB 1: Ich, der Herr');
+});
