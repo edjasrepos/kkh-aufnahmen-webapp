@@ -186,7 +186,8 @@ function deuteGehoertes(k, text) {
   if (k.kat !== 'Predigt' && k.bis - k.von < 120 && /gottesdienst[^?!]{0,90}(?<!\p{L})(?:beg[ia]nn|geschehe|eröffn)\p{L}*[^?!]{0,20} im namen (?:gottes|des vaters)/iu.test(t.slice(0, 220))) return mit(ANFANG, 'Begrüßung');
   if (k.kat !== 'Predigt' && (/(?<!\p{L})gedichte?(?!\p{L})/iu.test(t.slice(0, 220)) || gereimt(t))) return mit(GEDICHT, 'Gedichte', /(?<!\p{L})(?:kinder|jungschar|sonntagsschule)/iu.test(t.slice(0, 220)) ? 'Kindergedichte' : k.kat === GEDICHT ? 'Gedichte' : 'Gedicht', true); // auch Erwachsene tragen Gedichte vor
   const feier = feierlich(t, k); if (feier) return mit(FEIER, ...feier);
-  if (/(?<!\p{L})gr(?:uß|üße|üßen)(?!\p{L})|vermeldung|bekanntmach|einladung/iu.test(t) && (k.bis - k.von < 240 || k.bis - k.von < 600 && /vermeldung|bekanntmach/i.test(t.slice(0, 250)))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen');
+  if (/(?<!\p{L})gr(?:uß|üße|üßen)(?!\p{L})|vermeldung|bekanntmach|einladung|(?<!\p{L})mitteil(?:en|ung)/iu.test(t) && (k.bis - k.von < 240 || k.bis - k.von < 600 && /vermeldung|bekanntmach/i.test(t.slice(0, 250)))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen');
+  if (k.kat === GEDICHT && k.unsicher && /^(?:amen\W+)?wir (?:singen|hören)(?!\p{L})/iu.test(t)) return mit(BEITRAG, BEITRAG, '', true); // Ansage, kein Gedicht
   if (/glauben? an gott/i.test(kopf)) return mit(GEBET, 'Gebet', 'Glaubensbekenntnis'); if (/geschehe im namen|begrüßen?\b|herzlich willkommen/i.test(kopf)) return mit(ANFANG, 'Begrüßung');
   if (name) return mit(BEITRAG, 'Missionsbeitrag', 'Missionswerk ' + name[1].trim()); if (/\bbericht/i.test(t)) return mit(BEITRAG, 'Bericht', 'Bericht' + (arbeit ? ' über die Arbeit ' + arbeit[1] : ''), !arbeit);
   if (ANREDE.test(kopf) && k.bis - k.von < 480) return mit(GEBET, 'Gebet'); if (k.kat !== GEDICHT && /mein name ist|zeugnis|erzählen/i.test(t)) return mit(BEITRAG, /zeugnis/i.test(t) ? 'Zeugnis' : BEITRAG, '', true);

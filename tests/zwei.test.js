@@ -244,3 +244,8 @@ test('Evangelisation: lange Ansprachen ohne Bibelfolie sind Predigten (03.07.202
   const b = new Array(4000 * 20).fill(60), lied = (von, bis) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel: 'GL 26: Von Gnade', quelle: 'folie' }), f = async zeile => (await R.gottesdienst({ ist: [lied(100, 300), lied(2000, 2200), lied(3700, 3900)], folien: [{ von: 0, bis: 4000, bild: 1 }], gelesen: { 1: { deu6: zeile + '\n' } }, b, stet: new Array(4000).fill(0), text: [], datum: '2022-07-03' }, async () => [])).kapitel.filter(k => k.bis - k.von > 1000).map(k => [k.kat, k.titel]);
   a.deepEqual(await f('Evangelisation'), [['Predigt', 'Evangelisation'], ['Predigt', 'Evangelisation (Fortsetzung)']]); a.ok(!(await f('Gottesdienst')).some(k => /Evang/.test(k[1])));
 });
+test('Liedansage mit Mitteilung ist kein Gedicht (16.06.2022)', () => {
+  const f = t => { const r = R.deuteGehoertes({ von: 0, bis: 73, kat: 'Gedichte/Anspiele', art: 'Gedichte', titel: 'Gedichte', unsicher: true }, t); return [r.kat, r.titel, !!r.unsicher]; }, t = 'Wir singen zur Ehre unseres Herrn aus dem Liederschatz das Lied Nummer 904, die ersten zwei Strophen.';
+  a.deepEqual(f(t + ' Solange ihr singt, möchte ich allen einfach mitteilen, wann die Beerdigung ist.'), ['Berichte/Beiträge', 'Grüße und Bekanntmachungen', false]); a.deepEqual(f(t), ['Berichte/Beiträge', '', true]);
+  a.equal(f('Wir hören jetzt ein Gedicht.')[0], 'Gedichte/Anspiele');
+});
