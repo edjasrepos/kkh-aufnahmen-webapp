@@ -126,7 +126,7 @@ function balkenNummer(deu, rus, verzeichnis) {
 // Was steht auf der Folie? { kat, art, titel, sicher } oder null, auch bei der neutralen Folie zwischen den Teilen
 function deute(text, verzeichnis = new Map()) {
   const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
-  if (/^[^\p{L}]*Kinder[^\p{L}]*$/iu.test(alles) || alles.length < 60 && !/gottesdienst/i.test(alles) && z.some(x => /^[^\p{L}]*Kinder(?:[^\p{L}]+\p{L}{1,2})?[^\p{L}]*$/u.test(x))) return { kat: 'Kinderchor', art: 'Kinderlied', titel: '', sicher: false, kinder: true }; // Lieder und Gedichte der Kinder unter einer Folie
+  if (/^[^\p{L}]*Kinder[^\p{L}]*$/iu.test(alles) || alles.length < 60 && !/gottesdienst/i.test(alles) && z.some(x => /^(?:[^\p{L}]*\p{L}{1,2}[^\p{L}]+)?[^\p{L}]*Kinder(?:[^\p{L}]+\p{L}{1,2})?[^\p{L}]*$/u.test(x))) return { kat: 'Kinderchor', art: 'Kinderlied', titel: '', sicher: false, kinder: true }; // Lieder und Gedichte der Kinder unter einer Folie
   const bibeltext = new Set([...alles.matchAll(/(?<![\d,.-])(\d{1,3})(?=\p{L}{2})/gu)].map(m => m[1])).size >= 3; // „1Singet dem HERRN ein neues Lied“ ist kein Lied
   for (let i = 0; i < z.length; i++) {
     const m = /(?:^|[^\p{L}])((?:Gemeinsames? |Männer|Frauen|Jugend|Kinder|Gemischter )?(?:Chorlied|Chor|Gruppenlied|Kinderchor|Kinderlied|Jungschar(?:[ -]?lied)?|Orchester|Musikstück|Lied|Solo|Duett))(?!\p{L})\s*:?\s*(.*)$/iu.exec(z[i]); if (!m || alles.length > 200 && (z[i].length > 90 || bibeltext)) continue;

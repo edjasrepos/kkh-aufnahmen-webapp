@@ -186,3 +186,9 @@ test('Schlussvers auch an späteren Zeilen, russische Predigt mit Bibelstelle', 
   const sprachen = [];
   const r = await R.nachhoeren([{ von: 100, bis: 1200, kat: 'Predigt', art: 'Predigt', titel: '', kritisch: true, unsicher: true }], async (x, y, s) => { sprachen.push(s); return [[x, y, s === 'ru' ? 'Евангелие от Луки, 2 глава, 25 стих' : 'ein Mensch, '.repeat(30)]]; }, bau(['rede', 1200])); a.deepEqual([r[0].titel, r[0].unsicher, sprachen.pop()], ['Lukas 2, 25', true, 'ru']);
 });
+test('Folie „Kinder“ mit Leserest davor, Folie „Gedicht“ gleich nach der Predigt (18.12.2022)', async () => {
+  a.equal(S.deute('u Kinder |').kinder, true); a.equal(S.deute('Liebe Kinder'), null);
+  const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['rede', 130], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), d = { ...t, gelesen: { ...texte, 5: { deu3: 'Gedicht\n\n' } } };
+  d.folien = [{ von: 0, bis: 110, bild: 1 }, { von: 110, bis: 1012, bild: 3 }, { von: 1018, bis: 1155, bild: 5 }, { von: 1155, bis: 1480, bild: 1 }]; d.gelesen[3] = { deu6: 'Johannes 1, 19-21\n19Und dies ist das Zeugnis\n20Und er bekannte\n21Und sie fragten ihn' }; d.ist = [[0, 100], [1160, 1260]].map(([von, bis]) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel: 'GL 1: X', quelle: 'folie' }));
+  const r = (await R.gottesdienst(d, sagt([[1021, 1149, 'Lieber Herr Jesus, wir danken dir. Amen.']]))).kapitel; a.deepEqual(r.filter(k => k.von > 1000 && k.von < 1100).map(k => [k.art, k.unsicher]), [['Gedichte', true]]);
+});
