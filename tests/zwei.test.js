@@ -306,7 +306,7 @@ test('Angesagte Nummern: Zahlwörter, Strophen dahinter und eine Vermeldung dazw
   for (const [s, da] of [['649 im Niederschatz.', true], ['Im Widerschatz 649', true], ['Liederschatz', true], ['Lieder Schatz 12', true], ['einen wie großen Schatz der liebe Gott gegeben hat', false], ['großer Schatz', false], ['die Schatzkammer', false]]) a.equal(S.SCHATZ.test(s), da, s);
   const V = new Map([['GL 27', 'A'], ['GB 27', 'B'], ['GB 321', 'C'], ['GL 1045', 'D']]), g = (von, bis) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel: '', unsicher: true }), l = [g(70, 146), g(180, 373), { von: 400, bis: 1500, kat: 'Predigt', titel: '' }, { von: 1500, bis: 1600, kat: 'Gebet/Abschluss', titel: '' }, g(1610, 1700), { ...g(1710, 1800), titel: 'X' }, { von: 1802, bis: 2100, kat: 'Berichte/Beiträge', titel: '' }, g(2103, 2250)];
   const x = Z.nachStelle(l, [[152, 178, 'Siebenundzwanzig, im Liederschatz, siebenundzwanzig.'], [1590, 1608, 'aus dem Lied unter der Nummer 321, die Strophen 1, 2 und 4.'], [1801, 1829, '1045. Im Liederschatz 1045. Ganz kurz, bevor wir noch das Lied singen, eine kurze Vermeldung.']], V);
-  a.deepEqual([1, 4, 7].map(i => [x[i].titel, !!x[i].unsicher]), [['GL 27: A', false], ['GB 321: C', true], ['GL 1045: D', false]]);
+  a.deepEqual([1, 4, 7].map(i => [x[i].titel, !!x[i].unsicher]), [['GL 27: A', false], ['GB 321: C (Str. 1-2, 4)', true], ['GL 1045: D', false]]);
 });
 test('Buch mit Zahl ohne Punkt, „vermelden“ und eine Liedansage unter wechselnden Folien (27.02.2022)', async () => {
   a.deepEqual(R.bibelfolie({ deubalken: '1 Korinther 13' }, { kat: 'Predigt', titel: '1 Korinther 13' }), { titel: '1. Korinther 13' }); a.deepEqual(R.bibelfolie({}, { kat: 'Predigt', titel: 'Psalm 23' }), { titel: 'Psalm 23' });
@@ -326,4 +326,7 @@ test('„Vers 3 und 4“, „von Meldung“ mit Geburtstagskindern und GB 21 hal
   const p = t => R.deuteGehoertes({ von: 0, bis: 1300, kat: 'Predigt', art: 'Predigt', titel: '', unsicher: true }, t).titel; a.equal(p('Den Abschnitt lesen wir aus Römerbrief Kapitel 6, Vers 3 und 4.'), 'Römer 6, 3-4'); a.equal(p('Römerbrief Kapitel 6, Vers 3 und 14.'), 'Römer 6, 3');
   const x = R.deuteGehoertes({ von: 0, bis: 84, kat: 'Berichte/Beiträge', art: 'Berichte/Beiträge', titel: '', unsicher: true }, 'Wir hören erst mal von Meldung. Wollte ich noch kurz die Geburtstagskinder nennen.'); a.deepEqual([x.titel, !!x.unsicher], ['Grüße und Bekanntmachungen', false]);
   const v = R.schlussvers({ von: 6309, bis: 6350, kat: K.GESANG, art: K.GESANG, titel: '', unsicher: true, quelle: 'keine' }, [[6336, 6345, 'Segen gehen Gott gesegnet auferstehen']]); a.deepEqual([v.titel.slice(0, 5), v.unsicher], ['GB 21', false]);
+});
+test('„Dass wir getauft sind“ in der Predigt ist keine Taufe (05.12.2021)', async () => {
+  const f = async t => (await R.nachhoeren([{ von: 685, bis: 1363, kat: 'Berichte/Beiträge', art: 'Berichte/Beiträge', titel: '', unsicher: true }], async (x, y) => [[x, y, t]], {}))[0].art; a.notEqual(await f('Das allein macht uns noch nicht zu wahren Jüngern Christi, dass wir getauft sind, dass wir die Predigt hören.'), 'Taufe');
 });
