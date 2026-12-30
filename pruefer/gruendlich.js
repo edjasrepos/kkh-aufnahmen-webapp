@@ -147,7 +147,7 @@ function reime(text) {
 }
 const gereimt = text => { const r = reime(text); return r.n >= 2 && r.n / r.zeilen >= .2; }; // in 184 Redestellen höchstens .13
 // Gesprochene Bibelstelle: „Lukas-Evangelium, Kapitel 18, die Verse 1 bis 8“
-const gesprochen = t => t.replace(/(\p{Lu}\p{Ll}{3,})brief(?!\p{L})/gu, '$1').replace(/,? ab ?vers /gi, ', ').replace(/(\d)[,.] (?=[1-5]\. ?\p{Lu})/gu, '$1; ').replace(/(\d)\. (?=[A-ZÄÖÜ])/g, '$1. ').replace(/,? also (?:das )?Evangelium/gi, '').replace(/[- ]Evangelium/gi, '').replace(/,? (?:im |das )?Kapitel /gi, ' ').replace(/,? (?:die |ab |von |den )*Verse?n? /gi, ', ').replace(/ bis (?:Vers )?(?=\d)/g, '-');
+const gesprochen = t => t.replace(/(Verse?n? )(\d{1,3}) und (\d{1,3})(?!\d)/gi, (g, v, a, b) => +b === +a + 1 ? v + a + '-' + b : g).replace(/(\p{Lu}\p{Ll}{3,})brief(?!\p{L})/gu, '$1').replace(/,? ab ?vers /gi, ', ').replace(/(\d)[,.] (?=[1-5]\. ?\p{Lu})/gu, '$1; ').replace(/(\d)\. (?=[A-ZÄÖÜ])/g, '$1. ').replace(/,? also (?:das )?Evangelium/gi, '').replace(/[- ]Evangelium/gi, '').replace(/,? (?:im |das )?Kapitel /gi, ' ').replace(/,? (?:die |ab |von |den )*Verse?n? /gi, ', ').replace(/ bis (?:Vers )?(?=\d)/g, '-');
 const BETET = /(?<!\p{L})(?:amen|beten|gebet|betet)(?!\p{L})/iu;
 // Beichte, Abendmahl, Taufe, Segnung: feste Worte der Liturgie
 const BEICHTE = /absolution|vergebung (?:all )?(?:eurer|deiner|unserer) sünden|bekenne(?:n)? .{0,60}sünde|(?<!\p{L})beicht/iu;
@@ -165,7 +165,7 @@ function beichtablauf(lieder, text) {
   return l;
 }
 // Vier Verse beschließen vier von fünf Gottesdiensten; hier auch an späteren Zeilen erkannt
-const SCHLUSSVERS = [['GB 9: Laß mich dein sein und bleiben', [/dein(?:e)? sein? und bleiben/i, /treuer gott und herr/i, /lass mich nichts treiben/i, /halt mich bei reine/i, /lass mich niemals/i]], ['GB 21: Höchster Gott, wir danken dir (letzter Vers: Gib uns, eh wir gehn nach Haus)', [/väterlichen segen/i, /breite deine händ/i, /leite uns auf deinen wegen/i, /gesegnet auferstehen/i, /eh wir gehn nach haus/i]],
+const SCHLUSSVERS = [['GB 9: Laß mich dein sein und bleiben', [/dein(?:e)? sein? und bleiben/i, /treuer gott und herr/i, /lass mich nichts treiben/i, /halt mich bei reine/i, /lass mich niemals/i]], ['GB 21: Höchster Gott, wir danken dir (letzter Vers: Gib uns, eh wir gehn nach Haus)', [/väterlichen segen/i, /breite deine händ/i, /leite uns auf deinen wegen/i, /gesegnet auferstehen/i, /im segen gehe?n|segen gehe?n,? (?:gott|dort)/i, /eh wir gehn nach haus/i]],
   ['GB 20: Nun Gott Lob, es ist vollbracht (letzter Vers: Unsern Ausgang segne Gott)', [/ausgang segne gott/i, /eingang gleichermaßen/i, /segne unser täglich/i, /segne unser tun und lassen/i]], ['GB 149: O Lamm Gottes, unschuldig (Str. 1)', [/lamm gottes,? unschuldig/i, /all'? sünde? hast du getragen/i, /müssten wir verzagen/i, /stamm des kreuzes/i, /allzeit erfunden geduldig/i]],
   ['GL 282: Segne und behüte uns mit Deiner Güte (letzter Vers: Amen, Amen, lobet all den Namen)', [/lobe\S* (?:er |all |alle )?den namen/i, /amen.{0,20}lobe\S* (?:er |all |alle )?den namen/i, /der erste? und (?:der )?letzte/i]]];
 function schlussvers(k, text) {
@@ -193,7 +193,7 @@ function deuteGehoertes(k, text) {
   if (k.kat !== 'Predigt' && k.bis - k.von < 120 && /gottesdienst[^?!]{0,90}(?<!\p{L})(?:beg[ia]nn|geschehe|eröffn)\p{L}*[^?!]{0,20} im namen (?:gottes|des vaters)/iu.test(t.slice(0, 220))) return mit(ANFANG, 'Begrüßung');
   if (k.kat !== 'Predigt' && (/(?<!\p{L})gedichte?(?!\p{L})/iu.test(t.slice(0, 220)) || gereimt(t))) return mit(GEDICHT, 'Gedichte', /(?<!\p{L})(?:kinder|jungschar|sonntagsschule)/iu.test(t.slice(0, 220)) ? 'Kindergedichte' : k.kat === GEDICHT ? 'Gedichte' : 'Gedicht', true); // auch Erwachsene tragen Gedichte vor
   const feier = feierlich(t, k); if (feier) return mit(FEIER, ...feier);
-  if (/(?<!\p{L})gr(?:uß|üße|üßen)(?!\p{L})|vermeld(?:ung|en)|bekanntmach|einladung|(?<!\p{L})mitteil(?:en|ung)/iu.test(t) && (k.bis - k.von < 240 || k.bis - k.von < 600 && /vermeld(?:ung|en)|bekanntmach/i.test(t.slice(0, 250)))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen');
+  if (/(?<!\p{L})gr(?:uß|üße|üßen)(?!\p{L})|vermeld(?:ung|en)|von meldung|geburtstagskind|bekanntmach|einladung|(?<!\p{L})mitteil(?:en|ung)/iu.test(t) && (k.bis - k.von < 240 || k.bis - k.von < 600 && /vermeld(?:ung|en)|bekanntmach/i.test(t.slice(0, 250)))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen');
   if (k.kat === GEDICHT && k.unsicher && /^(?:amen\W+)?wir (?:singen|hören)(?!\p{L})/iu.test(t)) return mit(BEITRAG, BEITRAG, '', true); // Ansage, kein Gedicht
   if (/glauben? an gott/i.test(kopf)) return mit(GEBET, 'Gebet', 'Glaubensbekenntnis'); if (/geschehe im namen|begrüßen?\b|herzlich willkommen/i.test(kopf)) return mit(ANFANG, 'Begrüßung');
   if (name) return mit(BEITRAG, 'Missionsbeitrag', 'Missionswerk ' + name[1].trim()); if (/\bbericht/i.test(t)) return mit(BEITRAG, 'Bericht', 'Bericht' + (arbeit ? ' über die Arbeit ' + arbeit[1] : ''), !arbeit);

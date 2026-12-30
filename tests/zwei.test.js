@@ -322,3 +322,8 @@ test('Lied am Ende des Schlussgebets wird ein eigenes Kapitel (15.04., 31.03., 2
   a.deepEqual((await f([...amen, [472, 475, '127'], [480, 500, 'Unverständlich gesungen.']])).slice(2), ['GB 127', true], 'nur die Nummer: unsicher');
   a.equal(await f([...amen, [468, 470, 'Amen. Amen.']]), 'gleich'); a.equal(await f([...amen, [480, 500, 'Dann allen einen gesegneten Heimweg.']]), 'gleich'); a.equal(await f([]), 'gleich');
 });
+test('„Vers 3 und 4“, „von Meldung“ mit Geburtstagskindern und GB 21 halb verstanden (30.01.2022)', () => {
+  const p = t => R.deuteGehoertes({ von: 0, bis: 1300, kat: 'Predigt', art: 'Predigt', titel: '', unsicher: true }, t).titel; a.equal(p('Den Abschnitt lesen wir aus Römerbrief Kapitel 6, Vers 3 und 4.'), 'Römer 6, 3-4'); a.equal(p('Römerbrief Kapitel 6, Vers 3 und 14.'), 'Römer 6, 3');
+  const x = R.deuteGehoertes({ von: 0, bis: 84, kat: 'Berichte/Beiträge', art: 'Berichte/Beiträge', titel: '', unsicher: true }, 'Wir hören erst mal von Meldung. Wollte ich noch kurz die Geburtstagskinder nennen.'); a.deepEqual([x.titel, !!x.unsicher], ['Grüße und Bekanntmachungen', false]);
+  const v = R.schlussvers({ von: 6309, bis: 6350, kat: K.GESANG, art: K.GESANG, titel: '', unsicher: true, quelle: 'keine' }, [[6336, 6345, 'Segen gehen Gott gesegnet auferstehen']]); a.deepEqual([v.titel.slice(0, 5), v.unsicher], ['GB 21', false]);
+});
