@@ -282,3 +282,8 @@ test('Nummer in beiden Büchern: die Stelle im Gottesdienst entscheidet, unsiche
   a.deepEqual(Z.nachStelle(l, t, V).map(k => (k.titel || '') + (k.unsicher ? '?' : '')), ['', 'GL 611: Erstes?', '', 'GB 611: Zweites?', '', 'GB 611: Zweites?', '']);
 });
 test('Lässt sich eine Stelle nicht hören, bricht der Durchlauf nicht ab', async () => { const log = console.log; console.log = () => {}; try { a.deepEqual(await Z.versuche('/gibt/es/nicht.flac', 0, 5, 'de', 'gut', '/gibt/es/nicht'), []); } finally { console.log = log; } });
+test('Fehlt bei der angesagten Nummer das Buch, wird die ganze Ansage gehört; mit Buch ist es sicher', async () => {
+  const V = require('../pruefer/schnell.js').buch('GL 330: Erstes\nGB 330: Zweites'), g = (von, bis) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel: '' }), l = [g(0, 82), g(360, 560), { von: 570, bis: 600, kat: 'Begrüßung/Einleitung', art: 'Begrüßung' }], t = [[330, 340, '330']], stellen = [], hoere = satz => async (a, b) => { stellen.push([a, b]); return satz ? [[310, 325, satz]] : []; };
+  const f = async satz => Z.nachStelle(l, await Z.ansagenHoeren(l, t, hoere(satz)), V)[1]; const x = await f('Aus dem Gesangbuch die Nummer 330.'); a.deepEqual([x.titel, x.unsicher], ['GB 330: Zweites', false]); a.deepEqual(stellen, [[302, 361]]);
+  const y = await f(''); a.deepEqual([y.titel, y.unsicher], ['GL 330: Erstes', true]); // nichts Neues gehört: nach der Stelle
+});
