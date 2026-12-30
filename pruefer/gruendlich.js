@@ -56,7 +56,7 @@ function ablauf(lieder, ton, folien, dauer) {
     // Folie da: Die Predigt beginnt nach der längsten Pause um den Wechsel
     for (const p of g.predigt) { const q = p.von > g.a + 15 && pause(ton.b, w.grenze, p.von, 6, 13); p.schnitt = p.von <= g.a + 15 ? null : q || [p.von, p.von]; }
     // Die Bibelfolie bleibt bis zum Ende der Predigt stehen (17 von 17, höchstens 24 s länger). Spricht danach noch jemand, ist es etwas anderes: Taufe, Gebet, Einleitung
-    for (const p of g.predigt) if (p.titel && p.bis < g.e - 45) { const q = pause(ton.b, w.grenze, p.bis, 28, 25, 4); if (q && hoerbar(ton.b, w.grenze, q[1], g.e).length) p.ende = q; }
+    for (const p of g.predigt) if ((p.titel || folien.some(f => f.gedicht && f.von >= p.bis - 5 && f.von - p.bis <= 60)) && p.bis < g.e - 45) { const q = pause(ton.b, w.grenze, p.bis, 28, 25, 4); if (q && hoerbar(ton.b, w.grenze, q[1], g.e).length) p.ende = q; }
     g.teile = []; let stuecke = g.stuecke; for (const p of g.predigt) if (p.schnitt) stuecke = stuecke.flatMap(([x, y]) => p.schnitt[1] > x + 5 && p.schnitt[1] < y - 5 ? [[x, Math.max(x, Math.min(y, p.schnitt[0]))], [p.schnitt[1], y]] : [[x, y]]);
     for (const p of g.predigt) if (p.ende) stuecke = stuecke.flatMap(([x, y]) => p.ende[1] > x + 60 && p.ende[1] < y - 20 ? [[x, p.ende[0]], [p.ende[1], y]] : [[x, y]]);
     const G = folien.filter(f => f.gedicht && Math.min(f.bis, g.e) - Math.max(f.von, g.a) >= 20 && !g.predigt.some(p => Math.min(f.bis, p.bis) - Math.max(f.von, p.von) > 10)); for (const f of G) for (const kante of [f.von, f.bis]) { const q = pause(ton.b, w.grenze, kante, 13, 13); if (q) stuecke = stuecke.flatMap(([x, y]) => q[1] > x + 5 && q[1] < y - 5 ? [[x, q[0]], [q[1], y]] : [[x, y]]); }
@@ -140,7 +140,7 @@ function reime(text) {
 }
 const gereimt = text => { const r = reime(text); return r.n >= 2 && r.n / r.zeilen >= .2; }; // in 184 Redestellen höchstens .13
 // Gesprochene Bibelstelle: „Lukas-Evangelium, Kapitel 18, die Verse 1 bis 8“
-const gesprochen = t => t.replace(/(\d)\. (?=[A-ZÄÖÜ])/g, '$1. ').replace(/[- ]Evangelium/gi, '').replace(/,? (?:im |das )?Kapitel /gi, ' ').replace(/,? (?:die |ab |von |den )*Verse?n? /gi, ', ').replace(/ bis (?:Vers )?(?=\d)/g, '-');
+const gesprochen = t => t.replace(/(\d)\. (?=[A-ZÄÖÜ])/g, '$1. ').replace(/,? also (?:das )?Evangelium/gi, '').replace(/[- ]Evangelium/gi, '').replace(/,? (?:im |das )?Kapitel /gi, ' ').replace(/,? (?:die |ab |von |den )*Verse?n? /gi, ', ').replace(/ bis (?:Vers )?(?=\d)/g, '-');
 const BETET = /(?<!\p{L})(?:amen|beten|gebet|betet)(?!\p{L})/iu;
 // Beichte, Abendmahl, Taufe, Segnung: feste Worte der Liturgie
 const BEICHTE = /absolution|vergebung (?:all )?(?:eurer|deiner|unserer) sünden|bekenne(?:n)? .{0,60}sünde|(?<!\p{L})beicht/iu;
@@ -244,7 +244,7 @@ async function schlussgebete(l, hoere, ton, datum = '', darf = () => true) {
   } return l.flatMap(k => neu.get(k) || [k]);
 }
 // Auf der Folie steht nur „Gedicht“
-const gedichtfolie = g => ['deu3', 'deu6'].some(n => { const t = (g && g[n]) || ''; return t.length < 90 && /(?:^|\n)[^\p{L}\n]*(?:kinder)?gedichte?[^\p{L}\n]*(?:\n|$)/iu.test(t); });
+const gedichtfolie = g => ['deubalken', 'deu3', 'deu6'].some(n => { const t = (g && g[n]) || ''; return t.length < 90 && /(?:^|\n)[^\p{L}\n]*(?:kinder)?gedichte?[^\p{L}\n]*(?:\n|$)/iu.test(t); });
 async function gottesdienst(d, hoere, nachlesen = async () => '') {
   const folien = []; for (const f of d.folien) { const x = await S.liesBild(async (s, a) => (d.gelesen[f.bild] || {})[s + a] || '', new Map()); folien.push({ ...f, bibel: bibelfolie(d.gelesen[f.bild], x), kinder: !!(x && x.kinder), gedicht: gedichtfolie(d.gelesen[f.bild]) }); }
   // Derselbe einzelne Vers immer wieder ist die neutrale Folie, keine Predigt
