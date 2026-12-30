@@ -152,3 +152,8 @@ test('Verlorene Ziffern im Balken: Das ganze Bild entscheidet (20.11.2022)', asy
   a.deepEqual(await f('Liederschatz 1\n', 'Цедег 1 Г И\n', 'Liederschatz 1119\n'), ['GL 1119', true]); a.deepEqual(await f('Liederschatz 1 a\n', 'Цедег 1 165 о\n', 'Liederschatz 1165\n'), ['GL 1165', true]);
   a.deepEqual(await f('Liederschatz 1\n', 'Цедег 1\n', 'Liederschatz 1\n'), ['GL 1', true]); a.deepEqual(await f('Liederschatz 165\n', 'Цедег 165\n', ''), ['GL 165', true]); a.deepEqual(await f('Liederschatz 1\n', 'Цедег 1\n', ''), ['GL 1', false]); a.deepEqual(await f('Liederschatz 1115 BR\n', 'Цедег 1115 пря\n', 'Liederschatz 1115\n'), ['GL 1115', true]);
 });
+test('Kurze Nummer neben anderem Text auf dem Bild, verlorener Strich bei den Strophen (09.10.2022)', async () => {
+  const V = S.buch('GL 9: Von dem Heiland\nGB 260: O Jesu Christe'), wand = 'Meine Zeit steht\nin deinen Händen, so steht es an der Wand der Kirche geschrieben und ist immer zu sehen\nPs.31.16\n', f = async (d, r, d6 = '', r6 = '') => { const x = await S.liesBild(async (s, art) => art === 'balken' ? s === 'deu' ? d : r : art === '6' ? s === 'deu' ? d6 : r6 : '', V); return [x.titel, x.sicher]; };
+  a.deepEqual(await f('Liederschatz 9 |\n', 'Недег 9 _\n', wand + 'Liederschatz 9 |\n', 'Рз.31.16\nНедег 9 |\n'), ['GL 9: Von dem Heiland', true]); a.deepEqual(await f('Liederschatz 9 |\n', 'Недег 9 _\n', wand + 'Liederschatz 9 |\n', 'Рз.31.16\nНедег 97 |\n'), ['GL 9: Von dem Heiland', false]);
+  a.deepEqual(await f('Wolga Gesangbuch 260, 14°\n', 'М/о]да 260, 1-4 =\n'), ['GB 260: O Jesu Christe (Str. 1-4)', true]);
+});
