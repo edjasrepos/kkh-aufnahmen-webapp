@@ -225,3 +225,7 @@ test('Gehörter Anfang ist länger als der Titel in der App (18.09.2022)', () =>
   a.deepEqual([f('Jesus, du bist das Leben, das für uns zur Erde kam').titel, f('Jesus, du bist das Leben, das für uns zur Erde kam').unsicher], ['Jesus, du bist das Leben', true]);
   a.equal(f('Jesus, du bist mein Licht').titel, 'Jesus, du bist mein Licht'); a.equal(f('Jesus, du bist das Leben der Welt', { unsicher: false }).titel, 'Jesus, du bist das Leben der Welt');
 });
+test('Schlussvers „Amen, Amen, lobet all den Namen“ ist sicher (18.08.2022)', () => {
+  const f = t => { const r = R.schlussvers({ von: 6000, bis: 6050, kat: K.GESANG, art: K.GESANG, titel: '', unsicher: true, quelle: 'worte' }, [[6005, 6040, t]]); return [r.titel.slice(0, 7), r.unsicher]; };
+  a.deepEqual(f('Amen, Amen, Amen. Lobet all den Namen unseres Herren'), ['GL 282:', false]); a.deepEqual(f('Amen, amen, amen, lobet er den Namen.'), ['GL 282:', false]); a.deepEqual(f('Amen. Amen.'), ['', true]);
+});

@@ -159,7 +159,8 @@ function beichtablauf(lieder, text) {
 }
 // Vier Verse beschließen vier von fünf Gottesdiensten; hier auch an späteren Zeilen erkannt
 const SCHLUSSVERS = [['GB 9: Laß mich dein sein und bleiben', [/dein(?:e)? sein? und bleiben/i, /treuer gott und herr/i, /lass mich nichts treiben/i, /halt mich bei reine/i, /lass mich niemals/i]], ['GB 21: Höchster Gott, wir danken dir (letzter Vers: Gib uns, eh wir gehn nach Haus)', [/väterlichen segen/i, /breite deine händ/i, /leite uns auf deinen wegen/i, /gesegnet auferstehen/i, /eh wir gehn nach haus/i]],
-  ['GB 20: Nun Gott Lob, es ist vollbracht (letzter Vers: Unsern Ausgang segne Gott)', [/ausgang segne gott/i, /eingang gleichermaßen/i, /segne unser täglich/i, /segne unser tun und lassen/i]], ['GB 149: O Lamm Gottes, unschuldig (Str. 1)', [/lamm gottes,? unschuldig/i, /all'? sünde? hast du getragen/i, /müssten wir verzagen/i, /stamm des kreuzes/i, /allzeit erfunden geduldig/i]]];
+  ['GB 20: Nun Gott Lob, es ist vollbracht (letzter Vers: Unsern Ausgang segne Gott)', [/ausgang segne gott/i, /eingang gleichermaßen/i, /segne unser täglich/i, /segne unser tun und lassen/i]], ['GB 149: O Lamm Gottes, unschuldig (Str. 1)', [/lamm gottes,? unschuldig/i, /all'? sünde? hast du getragen/i, /müssten wir verzagen/i, /stamm des kreuzes/i, /allzeit erfunden geduldig/i]],
+  ['GL 282: Segne und behüte uns mit Deiner Güte (letzter Vers: Amen, Amen, lobet all den Namen)', [/lobe\S* (?:er |all |alle )?den namen/i, /amen.{0,20}lobe\S* (?:er |all |alle )?den namen/i, /der erste? und (?:der )?letzte/i]]];
 function schlussvers(k, text) {
   if (!k || k.kat !== K.GESANG || k.bis - k.von > 95 || k.quelle === 'folie' && k.titel) return k; const t = text.filter(x => x[1] > k.von && x[0] < k.bis).map(x => x[2]).join(' '), l = SCHLUSSVERS.map(([titel, m]) => [titel, m.filter(x => x.test(t)).length]).sort((a, b) => b[1] - a[1]);
   return l[0][1] >= 1 && l[0][1] > l[1][1] ? { ...k, titel: l[0][0], unsicher: l[0][1] < 2 } : k;

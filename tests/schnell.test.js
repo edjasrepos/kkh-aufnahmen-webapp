@@ -168,3 +168,6 @@ test('Kurzer Titel, genau so gesungen (29.09.2022)', () => {
   const V = S.buch('GL 432: Ich brauch Dich allezeit\nGL 649: Lob und Dank, Lob und Dank\nGB 5: Lobe den Herren\nGL 6: Du Hirte Israels, höre\nGB 6: Du Hirte Israels, höre'), f = (...t) => S.ausVerzeichnis(t.map((x, i) => [i * 5, i * 5 + 4, x]), 0, 200, V);
   a.equal(f('Ich brauch dich alle Zeiten'), 'GL 432: Ich brauch Dich allezeit'); a.equal(f('Lob und Dank,', 'Lob und Dank, Gottes Kinder sagen immer'), 'GL 649: Lob und Dank, Lob und Dank'); a.equal(f('Lobe den Herren'), ''); a.equal(f('Du Hirte Israels, höre'), '');
 });
+test('Verlesenes „Liedersschatz 649°“ zählt wie Liederschatz (18.08.2022)', async () => {
+  const x = await S.liesBild(async (s, art) => art === 'balken' ? s === 'deu' ? 'Liedersschatz 649°\n' : 'Недегсспай 649 _\n' : '', S.buch('GL 649: Lob und Dank')); a.deepEqual([x.titel, x.sicher], ['GL 649: Lob und Dank', true]);
+});

@@ -111,7 +111,7 @@ const strophen = t => { // „, 1-3+8“ wird „ (Str. 1-3, 8)“, „, 4+5“ 
 };
 const mitKomma = t => String(t).replace(/(\d) (?=\d{1,2}[-–+]\d)/g, '$1, '); // „330 1-2“: Vor den Strophen fehlt das Komma
 function nummer(text, verzeichnis = new Map()) {
-  const t = mitKomma(String(text).replace(/\s+/g, ' ')); let m, b; if ((m = /Песнь\s+возрождения\D{0,5}(\d{1,4})/i.exec(t))) b = 'Песнь возрождения '; else if ((m = /lieders?c?hatz\D{0,12}(\d(?: ?\d){0,3})(?!\d)/i.exec(t))) b = 'GL '; else if ((m = /(?:wolga|gesan(?!g(?!\p{L}))\p{L}+|gbuch)[^\d]{0,25}(\d{1,4})(?!\d)/iu.exec(t))) b = 'GB ';
+  const t = mitKomma(String(text).replace(/\s+/g, ' ')); let m, b; if ((m = /Песнь\s+возрождения\D{0,5}(\d{1,4})/i.exec(t))) b = 'Песнь возрождения '; else if ((m = /lieders*c?hatz\D{0,12}(\d(?: ?\d){0,3})(?!\d)/i.exec(t))) b = 'GL '; else if ((m = /(?:wolga|gesan(?!g(?!\p{L}))\p{L}+|gbuch)[^\d]{0,25}(\d{1,4})(?!\d)/iu.exec(t))) b = 'GB ';
   else if ((m = /(?:^|[^\p{L}\d])[G6]\s?([BL8])\.?\s*(?:Nr\.?\s*)?(\d{1,4})(?!\d)/u.exec(t))) { b = m[1] === 'L' ? 'GL ' : 'GB '; m[1] = m[2]; } if (!m) return null;
   const n = b + +m[1].replace(/ /g, ''), v = verzeichnis.get(n); return { kat: K.GESANG, art: K.GESANG, titel: n + (v ? ': ' + v : '') + (v ? strophen(t.slice(m.index + m[0].length)) : ''), sicher: !!v };
 }
@@ -123,7 +123,7 @@ const lesarten = (t, buch, verzeichnis) => {
 // Deutsche und russische Zeile nennen dieselbe Nummer. Passen sie zusammen, ist sie sicher; sonst bleiben beide zur Wahl, und das Gehörte entscheidet
 function balkenNummer(deu, rus, verzeichnis) {
   deu = mitKomma(deu); rus = mitKomma(rus);
-  const PV = 'Песнь возрождения ', d = nummer(String(deu).replace(/(lieders?c?hat)z?(?=\s)/i, '$1z'), verzeichnis), r = nummer(String(rus).replace(/\//g, '7'), verzeichnis), buch = r && /^П/.test(r.titel) || /BO3|BOo?3|возрожд/i.test(deu + rus) ? PV : d && /^G[LB] /.test(d.titel) ? d.titel.slice(0, 3) : ''; if (!buch || !verzeichnis.size) return null;
+  const PV = 'Песнь возрождения ', d = nummer(String(deu).replace(/(lieders*c?hat)z?(?=\s)/i, '$1z'), verzeichnis), r = nummer(String(rus).replace(/\//g, '7'), verzeichnis), buch = r && /^П/.test(r.titel) || /BO3|BOo?3|возрожд/i.test(deu + rus) ? PV : d && /^G[LB] /.test(d.titel) ? d.titel.slice(0, 3) : ''; if (!buch || !verzeichnis.size) return null;
   // „14°“ und „1-4 =“: Der Strich ging in einer Lesung verloren
   const teil = t => (/,\s*([\d+–-]+)/.exec(String(t).split('\n')[0]) || ['', ''])[1], strich = /^\d{2}$/.test(teil(deu)) && /^\d[-–]\d$/.test(teil(rus)) && teil(rus).replace(/\D/, '') === teil(deu);
   const str = strich ? strophen(', ' + teil(rus)) : /,\s*\d/.test(deu) && d ? (/ \(Str\. .*\)$/.exec(d.titel) || [''])[0] : '', a = lesarten(deu, buch, verzeichnis), b = lesarten(rus, buch, verzeichnis), beide = a.filter(n => b.includes(n)), k = n => ({ kat: K.GESANG, art: K.GESANG, titel: buch + n + ': ' + verzeichnis.get(buch + n) + str });
