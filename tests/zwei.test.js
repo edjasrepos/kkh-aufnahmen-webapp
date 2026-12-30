@@ -215,3 +215,8 @@ test('Russische Predigt: Zuerst wird gebetet, die Bibelstelle kommt danach (01.1
   const t = bau(['rede', 900]), h = async (a, e, sp) => sp === 'ru' ? a < 50 ? [[2, 60, 'Отче, благодарим Тебя от всего сердца. Аминь.']] : [[90, 110, 'Читаем Евангелие от Матфея, 6 глава, с 9 по 13 стих.']] : [[a, a + 5, 'ein Mensch, '.repeat(30)]];
   a.equal((await R.nachhoeren([{ von: 0, bis: 900, kat: 'Predigt', art: 'Predigt', titel: '', unsicher: true, kritisch: true }], h, t))[0].titel, 'Matthäus 6, 9-13');
 });
+test('Lied vor der Predigt nur angesagt, danach dieselbe Nummer auf der Folie (29.09.2022)', async () => {
+  const t = bau(['rede', 60], ['still', 5], ['lied', 100], ['still', 5], ['rede', 600], ['still', 5], ['lied', 100], ['still', 5], ['rede', 60]), f = async (titel, s) => (await R.gottesdienst({ ...t, gelesen: texte, folien: folien(t.b.length / S.JE, [170, 770, 2]), ist: [{ ...lied(65, 165), titel: '', unsicher: true }, lied(775, 875, titel)], text: [[40, 60, s]] }, sagt([]))).kapitel.filter(k => k.kat === K.GESANG)[0];
+  let k = await f('GB 42: Wenn ich, o Schöpfer (Str. 4, 6)', 'Wir singen aus dem Lied 42, die Strophen 1 bis 3.'); a.deepEqual([k.titel, !!k.unsicher], ['GB 42: Wenn ich, o Schöpfer (Str. 1-3)', false]);
+  k = await f('GB 43: Etwas anderes', 'Wir singen aus dem Lied 42, die Strophen 1 bis 3.'); a.deepEqual([k.titel, !!k.unsicher], ['', true]);
+});

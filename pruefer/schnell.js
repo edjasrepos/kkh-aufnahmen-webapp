@@ -217,7 +217,10 @@ function ausVersen(text, von, bis, verzeichnis) {
 const KLEIN = new Set('der die das des dem den ein eine einen einem einer und ist sind war bin bist hat hast ich wir ihr sie uns mir mich dir dich sich mein meine meinem meinen dein deine deinem deinen sein seine unser auf aus bei für mit von vor zum zur nach nicht noch nur als wie was wer dass daß doch auch will willst jesus jesu christus christi herr herrn gott gottes'.split(' '));
 function ausVerzeichnis(text, von, bis, verzeichnis) {
   if (!TITEL.has(verzeichnis)) TITEL.set(verzeichnis, [...verzeichnis].map(([n, t]) => [n, t, [...new Set(wortliste(t).filter(w => w.length > 2))]]).filter(x => x[2].length >= 4));
-  const w = wortliste(text.filter(x => x[0] >= von - 3 && x[0] < Math.min(bis, von + 60)).map(x => x[2]).join(' ')); let best = null;
+  const da = text.filter(x => x[0] >= von - 3 && x[0] < Math.min(bis, von + 60)), glatt = t => wortliste(t).join(''), zeilen = da.map((x, i) => glatt(x[2] + ' ' + ((da[i + 1] || [])[2] || '')));
+  // Eine gehörte Zeile beginnt genau mit dem ganzen Titel, auch einem kurzen: „Ich brauch dich alle Zeiten“
+  const genau = [...verzeichnis].map(([n, t]) => [n + ': ' + t, glatt(t)]).filter(([, g]) => g.length >= 16 && zeilen.some(z => z.startsWith(g))).sort((x, y) => y[1].length - x[1].length); if (genau.length && !(genau[1] && genau[1][1] === genau[0][1])) return genau[0][0];
+  const w = wortliste(da.map(x => x[2]).join(' ')); let best = null;
   for (const [n, t, worte] of TITEL.get(verzeichnis)) for (let i = 0; i < w.length; i++) if (worte.includes(w[i])) { const da = new Set(w.slice(i, i + worte.length + 6)), gut = worte.filter(x => da.has(x)).length, kern = worte.filter(x => !KLEIN.has(x)); if (gut >= 4 && gut / worte.length >= .75 && !(kern.length <= 3 && kern.some(x => ![...da, w[i - 1] || ''].some(y => y.slice(0, 3) === x.slice(0, 3)))) && (!best || gut > best.gut)) best = { gut, titel: n + ': ' + t }; }
   return best ? best.titel : '';
 }

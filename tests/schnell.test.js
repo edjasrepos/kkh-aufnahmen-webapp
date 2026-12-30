@@ -164,3 +164,7 @@ test('Orchester: Geräusche nach dem Folienwechsel gehören nicht zum Stück (18
   const f = lang => { const t = bau(['rede', 60], ['still', 4], ['rede', lang], ['lied', 120], ['still', 10], ['rede', 30]); return S.lieder(t, [{ von: 0, bis: 58, lied: '' }, { von: 58, bis: 200 + lang, lied: 'Orchester|' }])[0].von; };
   nah(f(25), 89); nah(f(8), 64); // kurze Stellen, die nach Rede klingen, bleiben dabei
 });
+test('Kurzer Titel, genau so gesungen (29.09.2022)', () => {
+  const V = S.buch('GL 432: Ich brauch Dich allezeit\nGL 649: Lob und Dank, Lob und Dank\nGB 5: Lobe den Herren\nGL 6: Du Hirte Israels, höre\nGB 6: Du Hirte Israels, höre'), f = (...t) => S.ausVerzeichnis(t.map((x, i) => [i * 5, i * 5 + 4, x]), 0, 200, V);
+  a.equal(f('Ich brauch dich alle Zeiten'), 'GL 432: Ich brauch Dich allezeit'); a.equal(f('Lob und Dank,', 'Lob und Dank, Gottes Kinder sagen immer'), 'GL 649: Lob und Dank, Lob und Dank'); a.equal(f('Lobe den Herren'), ''); a.equal(f('Du Hirte Israels, höre'), '');
+});
