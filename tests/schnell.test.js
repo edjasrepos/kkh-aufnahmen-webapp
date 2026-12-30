@@ -184,3 +184,12 @@ test('Auf der Folie steht nur der Titel, und so beginnt der Gesang (10.07.2022)'
   a.deepEqual(f('Sei still, mein Herz', 'Sei still, mein Herz, was immer dir geschieht.'), ['Sei still, mein Herz', false]);
   a.deepEqual(f('Gottesdienst in Hennef', 'Sei still, mein Herz, was immer dir geschieht.'), ['Sei still, mein Herz, was immer dir geschieht', true]);
 });
+test('Nur ein Liedtitel im Balken: „Neu gemacht“ (03.07.2022)', () => {
+  const f = (balken, bis = 390, deu6 = 'Meine Zeit steht\nin deinen Händen.\n' + balken + ' |\n') => { const je = new Map([[1, null], [2, null]]); je.gelesen = { 1: { deubalken: balken + ' )\n', deu6 }, 2: {} }; const k = S.kapitel([{ von: 200, bis: 380 }], { folien: [{ von: 0, bis: 190, bild: 2 }, { von: 190, bis, bild: 1 }] }, je, [[205, 215, 'Das Gute, das ich tun will, das tue ich doch nicht.']], new Map(), [[199, 260]])[0]; return [k.kat, k.titel, !!k.unsicher]; }, sonst = ['Weitere Lieder', 'Das Gute, das ich tun will, das tue ich doch nicht', true];
+  a.deepEqual(f('Neu gemacht'), ['Weitere Lieder', 'Neu gemacht', false]); a.deepEqual(f('Neu gemacht', 260), sonst); a.deepEqual(f('Neu gemacht', 390, ''), sonst); for (const t of ['Russische Predigt', 'EEE a TEEN a in', 'Herzlich willkommen']) a.deepEqual(f(t), sonst);
+});
+test('Zweimal angesagte Nummer mit Buch oder ganzer gesungener Titel sind sicher (03.07.2022)', () => {
+  const V = S.buch('GL 396: Jesu, zieh zum Kreuze mich\nGL 472: Willst Du, Herr, Dein Lamm nicht leiten\nGL 26: Von Gnade'), f = (t, von = 200) => { const k = S.kapitel([{ von, bis: von + 180 }], { folien: [] }, new Map(), t.map(([a, b, s]) => [von + a, von + b, s]), V, [[von - 29, von + 28]])[0]; return [k.titel.slice(0, 6), !!k.unsicher]; };
+  a.deepEqual(f([[-20, -12, 'Wir singen gemeinsam das Lied 396.'], [-11, -5, 'Liederschatz 396.']]), ['GL 396', false]); a.deepEqual(f([[-11, -5, 'Liederschatz 396.']]), ['GL 396', true]);
+  a.deepEqual(f([[5, 12, 'Willst du, Herr, dein Lamm nicht leiten,']]), ['GL 472', false]); a.deepEqual(f([[5, 12, 'Willst du, Herr, dein Lamm nicht leiten,']], 40), ['GL 472', true], 'das erste Lied bleibt unsicher');
+});

@@ -229,6 +229,13 @@ function ausVerzeichnis(text, von, bis, verzeichnis) {
 const nurGemeinde = (datum, F, je) => /^\d{4}-/.test(datum || '') && new Date(datum).getUTCDay() === 4 && !F.folien.some(q => { const d = je.get(q.bild); return d && K.MUSIK.includes(d.kat) && d.kat !== K.GESANG; });
 // Dieselbe Nummer steht nach mindestens 5 Minuten mit anderen Folien noch einmal da, etwa vor und nach der Predigt: Sie wurde neu gezeigt
 const neuGezeigt = (F, je, ab, q) => q.von > ab && F.folien.reduce((n, f) => n + (schluessel(je.get(f.bild)) !== schluessel(je.get(q.bild)) ? Math.max(0, Math.min(f.bis, q.von) - Math.max(f.von, ab)) : 0), 0) >= 300;
+// Im Balken steht nur ein Liedtitel ohne Art („Neu gemacht“): Beide Lesungen nennen ihn, und die Folie steht fast das ganze Lied lang da
+function balkentitel(F, je, x) {
+  for (const q of F.folien) { const g = (je.gelesen || {})[q.bild]; if (!g || Math.min(q.bis, x.bis) - Math.max(q.von, x.von) < (x.bis - x.von) * .8) continue;
+    const rein = t => t.replace(/^[^\p{L}]+|[^\p{L}!?]+$/gu, ''), l = String(g.deubalken || '').split('\n').map(rein).filter(Boolean), t = l.length === 1 ? l[0] : '', w = t.split(/[\s,]+/);
+    if (w.length < 2 || w.filter(y => y.length >= 3).length < 2 || !/^\p{Lu}/u.test(t) || /\d|begrüßung|gebet|predigt|lesung|psalm|gottesdienst|evangeli|gedicht|kinder|jungschar|gesang|schatz|lied|chor|orchester|bericht|zeugnis|taufe|abendmahl|segen|willkommen/i.test(t) || w.some(y => !/^\p{L}\p{Ll}*[!?]?$/u.test(y))) continue;
+    if (String(g.deu6 || '').split('\n').some(r => wortliste(rein(r)).join(' ') === wortliste(t).join(' '))) return t; } return '';
+}
 // Auf der Folie steht nur der Titel („Sei still, mein Herz“), und genau so beginnt der Gesang: Dann stimmt der Titel
 function folienzeile(F, je, x, gehoert) {
   const w = wortliste(gehoert).join(' ') + ' '; for (const q of F.folien) { const g = (je.gelesen || {})[q.bild]; if (!g || Math.min(q.bis, x.bis) - Math.max(q.von, x.von) < (x.bis - x.von) * .6) continue; for (const s of ['deubalken', 'deu6', 'deu3']) for (const r of String(g[s] || '').split('\n')) { const t = r.replace(/^[^\p{L}]+|[^\p{L}!?]+$/gu, ''), n = wortliste(t); if (n.length >= 3 && w.startsWith(n.join(' ') + ' ')) return t; } } return '';
@@ -248,6 +255,10 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
     if (i === l.length - 1 && lang <= 120 && !(y.quelle === 'folie' && !y.unsicher)) { const t = ausVersen(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
     if (y.quelle === 'keine' || y.quelle === 'ansage' && y.kat === K.GESANG && !y.titel) { const t = ausVerzeichnis(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
     if (y.quelle === 'keine' && y.kat !== K.GESANG && gedeckt(gehoert, x.von + 5, Math.min(x.bis, x.von + 55)) && wort(text.filter(t => t[0] >= x.von - 1 && t[0] < x.von + 60).map(t => t[2]).join(' ')) < 3) Object.assign(y, { kat: 'Orchester', art: 'Orchester' });
+    if (y.kat === K.GESANG && y.unsicher && y.titel && !y.auch && !y.doppelt && x.von > 60 && (y.quelle === 'ansage' || y.quelle === 'worte')) { // sicher, wenn die Nummer mit dem Buch angesagt und wiederholt wurde oder der Gesang genau mit dem langen Titel beginnt
+      const n = (/^(?:GL|GB) (\d+): /.exec(y.titel) || [])[1], davor = text.filter(t => t[1] > Math.max(x.von - 45, vor ? vor.bis - 3 : 0) && t[0] < x.von + 2).map(t => t[2]).join(' '), mal = n ? [...davor.matchAll(new RegExp('(?<!\\d)' + n + '(?!\\d)', 'g'))].length : 0, glatt = t => wortliste(t).join(''), g = glatt(y.titel.slice(y.titel.indexOf(': ') + 2)), da = text.filter(t => t[0] >= x.von - 3 && t[0] < Math.min(x.bis, x.von + 60));
+      if (mal >= 2 && (y.titel.startsWith('GL') ? /schatz/i : /gesangbuch/i).test(davor) || g.length >= 24 && da.some((t, i) => glatt(t[2] + ' ' + ((da[i + 1] || [])[2] || '')).startsWith(g))) delete y.unsicher; }
+    if (!y.titel && y.kat !== K.GESANG && (y.quelle === 'keine' || y.quelle === 'ansage')) { const t = balkentitel(F, je, x); if (t) { y.titel = t; if (y.kat === 'Orchester') y.kat = y.art = 'Weitere Lieder'; delete y.unsicher; } }
     if (!y.titel && y.kat !== K.GESANG && y.kat !== 'Orchester') { y.titel = anfangsworte(text, x.von, x.bis); y.unsicher = true; const t = y.titel && folienzeile(F, je, x, y.titel); if (t) { y.titel = t; delete y.unsicher; } } r.push(y);
   }); return r;
 }
