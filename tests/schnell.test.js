@@ -219,3 +219,9 @@ test('Erst die Gemeinde, dann der Chor; „Gesamtbuch“ ist das Gesangbuch (26.
   a.deepEqual(g('Wir singen dieses Lied und dann hören wir Chor und dann gehen wir zum Anfang.'), ['Gemeinsamer Gesang', '']); a.deepEqual(g('Und dann hören wir den Chor.'), ['Chorlied', '']); a.deepEqual(g('Wir singen noch das Lied Nummer 102 aus dem Gesamtbuch, das Lied Nummer 102.'), ['Gemeinsamer Gesang', 'GB 102: Der du, mein Leid zu stillen']);
   const k = S.kapitel([{ von: 317, bis: 581 }], { folien: [] }, new Map(), [[289, 318, 'Wir singen dieses Lied und dann hören wir Chor.'], [340, 345, 'Seht ihr\'s Leuchten, hört ihr\'s Schalen fern und nah']], V, [[288, 346]])[0]; a.deepEqual([k.kat, k.titel, !!k.unsicher], ['Gemeinsamer Gesang', 'GL 89: Seht ihrs leuchten, hört ihrs schallen', false]);
 });
+test('Unter dem Jahresspruch stehen Nummern und Titel (24.12.2021)', () => {
+  const V = S.buch('GB 831: Vom Himmel kam der Engel Schar\nGL 89: Seht ihrs leuchten, hört ihrs schallen'), s = t => 'IH I DET N Tod\nMeine Zeit steht\n17\nDane in deinen Händen.\n7, Ps.31.16\nBl\n' + t + '\n';
+  a.equal(S.deute(s('Wolga Ges. 831, 1-3 |'), V).titel, 'GB 831: Vom Himmel kam der Engel Schar (Str. 1-3)'); a.equal(S.deute(s('Liederschatz 89'), V).titel.slice(0, 5), 'GL 89'); a.equal(S.deute(s(''), V), null);
+  const f = (deu3, deu6) => { const je = new Map([[1, null]]); je.gelesen = { 1: { deubalken: '', deu3, deu6 } }; const k = S.kapitel([{ von: 200, bis: 380 }], { folien: [{ von: 180, bis: 390, bild: 1 }] }, je, [], V, [[199, 260]])[0]; return [k.titel, !!k.unsicher]; };
+  a.deepEqual(f(s('Jesus kam in unsre Welt'), s('Jesus kam in unsre Welt |')), ['Jesus kam in unsre Welt', false]); a.equal(f('', s(''))[0], '');
+});

@@ -132,7 +132,10 @@ function balkenNummer(deu, rus, verzeichnis) {
   const unrein = t => /\d[^\p{L}\d]*(?:\s\d+)?\s+\S*\p{L}/u.test(String(t).split('\n')[0].replace(/,.*$/, '')); if (beide.length === 1) return { ...k(beide[0]), sicher: !unrein(deu) && !unrein(rus) && (buch !== 'GL ' || beide[0] >= 100) }; /* auch kurze Nummern: „1“ war 1119 */ const l = beide.length ? beide : [...new Set([...a, ...b])]; if (!l.length) return null; return { ...k(l[0]), sicher: false, ...(l.length > 1 && { auch: l.map(n => k(n).titel) }) };
 }
 // Was steht auf der Folie? { kat, art, titel, sicher } oder null, auch bei der neutralen Folie zwischen den Teilen
+// Der Jahresspruch 2021 („Meine Zeit steht in deinen Händen, Ps. 31,16“) füllt die Folie; was angesagt wird, steht darunter (24.12.2021)
+const unterSpruch = t => (/Meine Zeit steht[\s\S]*?Ps ?\. ?31 ?[.,] ?16([\s\S]*)$/.exec(String(t || '')) || [])[1] || '';
 function deute(text, verzeichnis = new Map()) {
+  const unten = unterSpruch(text); if (/\p{L}{4}/u.test(unten)) return deute(unten, verzeichnis);
   const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
   if (/^[^\p{L}]*Kinder[^\p{L}]*$/iu.test(alles) || alles.length < 60 && !/gottesdienst/i.test(alles) && z.some(x => /^(?:[^\p{L}]*\p{L}{1,2}[^\p{L}]+)?[^\p{L}]*Kinder(?:[^\p{L}]+\p{L}{1,2})?[^\p{L}]*$/u.test(x))) return { kat: 'Kinderchor', art: 'Kinderlied', titel: '', sicher: false, kinder: true }; // Lieder und Gedichte der Kinder unter einer Folie
   const bibeltext = new Set([...alles.matchAll(/(?<![\d,.-])(\d{1,3})(?=\p{L}{2})/gu)].map(m => m[1])).size >= 3; // „1Singet dem HERRN ein neues Lied“ ist kein Lied
@@ -238,7 +241,7 @@ const neuGezeigt = (F, je, ab, q) => q.von > ab && F.folien.reduce((n, f) => n +
 // Im Balken steht nur ein Liedtitel ohne Art („Neu gemacht“): Beide Lesungen nennen ihn, und die Folie steht fast das ganze Lied lang da
 function balkentitel(F, je, x) {
   for (const q of F.folien) { const g = (je.gelesen || {})[q.bild]; if (!g || Math.min(q.bis, x.bis) - Math.max(q.von, x.von) < (x.bis - x.von) * .7) continue;
-    const rein = t => t.replace(/^[^\p{L}]+|[^\p{L}!?]+$/gu, ''), l = String(g.deubalken || '').split('\n').map(rein).filter(Boolean), t = l.length === 1 ? l[0] : '', w = t.split(/[\s,]+/);
+    const rein = t => t.replace(/^[^\p{L}]+|[^\p{L}!?]+$/gu, ''), spruch = !/\p{L}{3}/u.test(g.deubalken || '') && [g.deu3, g.deu6].map(unterSpruch).find(s => /\p{L}{4}/u.test(s)), l = String(spruch || g.deubalken || '').split('\n').map(rein).filter(s => spruch ? s.length > 2 : s), t = l.length === 1 ? l[0] : '', w = t.split(/[\s,]+/);
     if (w.length < 2 || w.filter(y => y.length >= 3).length < 2 || !/^\p{Lu}/u.test(t) || /\d|begrüßung|gebet|predigt|lesung|psalm|gottesdienst|evangeli|gedicht|kinder|jungschar|gesang|schatz|lied|chor|orchester|bericht|zeugnis|taufe|abendmahl|segen|willkommen/i.test(t) || w.some(y => !/^\p{L}\p{Ll}*[!?]?$/u.test(y))) continue;
     if (String(g.deu6 || '').split('\n').some(r => wortliste(rein(r)).join(' ') === wortliste(t).join(' '))) return t; } return '';
 }
@@ -261,7 +264,7 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
     if (i === l.length - 1 && lang <= 120 && !(y.quelle === 'folie' && !y.unsicher)) { const t = ausVersen(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
     if (y.quelle === 'keine' || y.quelle === 'ansage' && y.kat === K.GESANG && !y.titel) { const t = ausVerzeichnis(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
     if (y.quelle === 'keine' && y.kat !== K.GESANG && gedeckt(gehoert, x.von + 5, Math.min(x.bis, x.von + 55)) && wort(text.filter(t => t[0] >= x.von - 1 && t[0] < x.von + 60).map(t => t[2]).join(' ')) < 3) Object.assign(y, { kat: 'Orchester', art: 'Orchester' });
-    if (y.kat === K.GESANG && y.unsicher && y.titel && !y.auch && !y.doppelt && x.von > 60 && (y.quelle === 'ansage' || y.quelle === 'worte')) { // sicher, wenn die Nummer mit dem Buch angesagt und wiederholt wurde oder der Gesang genau mit dem langen Titel beginnt
+    if (y.kat === K.GESANG && y.unsicher && y.titel && !y.auch && (!y.doppelt || y.quelle === 'worte' && i === l.length - 1) && x.von > 60 && (y.quelle === 'ansage' || y.quelle === 'worte')) { // sicher, wenn die Nummer mit dem Buch angesagt und wiederholt wurde oder der Gesang genau mit dem langen Titel beginnt
       const n = (/^(?:GL|GB|Песнь возрождения) (\d+): /.exec(y.titel) || [])[1], davor = ohneHeft(text.filter(t => t[1] > Math.max(x.von - 45, vor ? vor.bis - 3 : 0) && t[0] < x.von + 2).map(t => t[2]).join(' ')), mal = n ? [...davor.matchAll(new RegExp('(?<!\\d)' + n + '(?!\\d)', 'g'))].length : 0, glatt = t => wortliste(t).join('').replace(/(.)\1/gu, '$1'), g = glatt(y.titel.slice(y.titel.indexOf(': ') + 2)), da = text.filter(t => t[0] >= x.von - 3 && t[0] < Math.min(x.bis, x.von + 60));
       const nummern = new Set([...davor.matchAll(/(?<![\d,:-])\d{2,4}(?![\d,:-])/g)].map(m => +m[0])); // nur eine Nummer genannt: kein Versprecher, nichts verhört
       if (n && (mal >= 2 || mal === 1 && nummern.size === 1) && (y.titel.startsWith('GL') ? SCHATZ : y.titel.startsWith('GB') ? /gesangbuch|gesamtbuch/i : /im russischen/i).test(davor) || g.length >= 24 && da.some((t, i) => glatt(t[2] + ' ' + ((da[i + 1] || [])[2] || '')).startsWith(g))) delete y.unsicher; }
