@@ -11,17 +11,26 @@ const fs = require('node:fs'), path = require('node:path'), K = require('../kern
 // Eine Stelle, die sich nicht hören lässt, wird übersprungen: Deswegen bricht kein Durchlauf ab, das Kapitel bleibt unsicher
 const versuche = async (...a) => { try { return await OFF.erkenne(...a); } catch (e) { console.log('::warning::Eine Stelle ließ sich nicht hören, sie wird übersprungen.'); return []; } };
 // Angesagt wurde nur die Nummer, und es gibt sie in beiden Büchern. Aus 5000 Gemeindeliedern: vor der Begrüßung 9 von 10 aus dem Liederschatz, zwischen Begrüßung und erster Predigt und gleich nach der letzten 97 von 100 aus dem Gesangbuch. Einzelne Strophen werden fast nur aus dem Gesangbuch gesungen
-const angesagt = (l, i, text) => { const k = l[i], vor = l[i - 1]; return text.filter(t => t[1] > Math.max(k.von - 60, vor ? vor.bis - 15 : 0) && t[0] < k.von + 2).map(t => t[2]).join(' '); };
-const nummerIn = sag => [...sag.matchAll(/(?<![\d,:-])(\d{2,4})(?![\d,:-])/g)].map(m => +m[1]).pop(), ohneTitel = k => k.kat === K.GESANG && !k.titel && k.von > 60;
+const angesagt = (l, i, text) => { const k = l[i], vor = l[i - 1], worte = (a, b) => text.filter(t => t[1] > a && t[0] < b).map(t => t[2]).join(' '), sag = worte(Math.max(k.von - 60, vor ? vor.bis - (K.istMusik(vor) ? 15 : 35) : 0), k.von + 2); if (nummerIn(sag) || !vor || K.istMusik(vor)) return sag;
+  const frueh = worte(vor.von - 3, vor.von + 30); return nummerIn(frueh) && /vermeldung|bekanntmachung|bevor wir/i.test(frueh) ? frueh : sag; }; // „Liederschatz 1045. Bevor wir das singen, eine kurze Vermeldung“ (03.03.2022)
+// „siebenundzwanzig“ ist 27, „dreihundertdreißig“ 330. Einfache Zahlwörter wie „zwanzig“ bleiben Worte
+const EINER = ['', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf', 'dreizehn', 'vierzehn', 'fünfzehn', 'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn'], ZEHNER = ['zwanzig', 'dreißig', 'vierzig', 'fünfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig'];
+function zahlwort(w) {
+  const klein = x => { if (!x) return 0; const n = EINER.indexOf(x === 'eins' ? 'ein' : x); if (n > 0) return n; const z = ZEHNER.findIndex(y => x.endsWith(y)); if (z < 0) return NaN; const vorn = x.slice(0, -ZEHNER[z].length); if (!vorn) return 20 + 10 * z; const e = vorn.endsWith('und') ? EINER.indexOf(vorn.slice(0, -3)) : -1; return e > 0 && e < 10 ? 20 + 10 * z + e : NaN; };
+  const m = /^(?:(.*?)tausend)?(?:(.*?)hundert)?(.*)$/.exec(w.toLowerCase()), viele = x => x === undefined ? 0 : x ? klein(x) : 1, n = viele(m[1]) * 1000 + viele(m[2]) * 100 + klein(m[3].replace(/^und(?=.)/, '')); return n > 20 && (m[1] || m[2] || m[3] && (m[1] !== undefined || m[2] !== undefined) || /.und./.test(m[3])) ? n : NaN;
+}
+// Alle Nummern der Ansage ohne die Strophen: „321, die Strophen 1, 2 und 4“ ist 321
+const nummernIn = sag => [...sag.replace(/\p{L}{8,}/gu, w => zahlwort(w) || w).replace(/(?<!\p{L})(?:strophen?|verse?)\s+\d{1,2}(?!\d)(?:(?:\s?[,–-]\s?|\s+)(?:(?:und|bis)\s+)?\d{1,2}(?!\d))*/giu, ' ').matchAll(/(?<![\d:-]|\d,)(\d{2,4})(?!\d|[,:-]\d)/g)].map(m => +m[1]);
+const nummerIn = sag => nummernIn(sag).pop(), ohneTitel = k => k.kat === K.GESANG && !k.titel && k.von > 60;
 function nachStelle(l, text, V) {
   const erstes = l.findIndex(k => !K.istMusik(k)), p = l.map((k, i) => k.kat === 'Predigt' ? i : -1).filter(i => i >= 0); return l.map((k, i) => {
-    if (!ohneTitel(k)) return k; const sag = angesagt(l, i, text), n = nummerIn(sag), gl = /schatz/i.test(sag), gb = /gesangbuch|gesangsbuch/i.test(sag), gesagt = gl !== gb, klar = new Set([...sag.matchAll(/(?<![\d,:-])\d{2,4}(?![\d,:-])/g)].map(m => +m[0])).size === 1;
+    if (!ohneTitel(k)) return k; const sag = angesagt(l, i, text), n = nummerIn(sag), gl = S.SCHATZ.test(sag), gb = /gesangbuch|gesangsbuch/i.test(sag), gesagt = gl !== gb, klar = new Set(nummernIn(sag)).size === 1;
     const buch = gesagt ? gl ? 'GL ' : 'GB ' : /strophe|(?<!\p{L})(?:verse?|den letzten|die letzten)(?!\p{L})/iu.test(sag) ? 'GB ' : i < erstes ? 'GL ' : p.length && (i > erstes && i < p[0] || i === p[p.length - 1] + 1) ? 'GB ' : '';
     return n && buch && V.has(buch + n) ? { ...k, titel: buch + n + ': ' + V.get(buch + n), unsicher: !gesagt || !klar } : k; });
 }
 // Meist wird auch das Buch angesagt. Fehlt es oder die Nummer, die ganze Ansage vor dem Lied noch einmal mit der guten Erkennung hören
 async function ansagenHoeren(l, text, hoere) {
-  let t = text; for (let i = 0; i < l.length; i++) { const k = l[i], vor = l[i - 1]; if (!ohneTitel(k)) continue; const sag = angesagt(l, i, t); if (nummerIn(sag) && /schatz|gesangs?buch/i.test(sag)) continue;
+  let t = text; for (let i = 0; i < l.length; i++) { const k = l[i], vor = l[i - 1]; if (!ohneTitel(k)) continue; const sag = angesagt(l, i, t); if (nummerIn(sag) && (S.SCHATZ.test(sag) || /gesangs?buch/i.test(sag))) continue;
     const a = Math.max(0, k.von - 58, vor && K.istMusik(vor) ? vor.bis - 3 : 0), b = k.von + 1; if (b - a < 5) continue; const neu = await hoere(a, b); if (neu.length && (nummerIn(neu.map(x => x[2]).join(' ')) || !nummerIn(sag))) t = [...t.filter(x => x[1] <= a || x[0] >= b), ...neu].sort((x, y) => x[0] - y[0]); } return t;
 }
 const e = process.env, panne = O.panne, weg = id => 'arbeit/' + id + '/', TMP = e.RUNNER_TEMP || require('node:os').tmpdir(), VERSUCHE = 3, LAUF1ZEIT = 480000, HOERZEIT = 360000, LIEDZEIT = 420000, SCHLUSSZEIT = 840000; // so lange nach dem Beginn hört Durchlauf 1 noch hinein; in Durchlauf 2 Lieder bis LIEDZEIT, alles andere bis SCHLUSSZEIT
@@ -168,5 +177,5 @@ async function fehler() {
   let id = ''; try { id = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id : stand(await C.liste('kkh-eingang'), 'lauf2').pop(); } catch (x) { /* ohne Datum */ }
   const m = K.nurTon(id || '') && /^ton(\d{4})(\d\d)(\d\d)/.exec(id); await N.meldeFehler(m ? { id, datum: m.slice(1).join('-') } : null);
 }
-module.exports = { nachStelle, ansagenHoeren, versuche, vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, anfangFehlt, besser, russisch, reicher, stand, berichtige, versatz };
+module.exports = { zahlwort, nummernIn, nachStelle, ansagenHoeren, versuche, vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, anfangFehlt, besser, russisch, reicher, stand, berichtige, versatz };
 if (require.main === module) ({ nachsehen, lauf1, lauf2, fehler, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });

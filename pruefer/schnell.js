@@ -195,10 +195,12 @@ async function liesFolien(F, ordner, verzeichnis) { // Map: Bild -> Deutung oder
 const schluessel = d => d && K.MUSIK.includes(d.kat) ? d.kat + '|' + wortliste(d.titel).join(' ') : null;
 const folge = (F, je) => F.folien.map(q => ({ von: q.von, bis: q.bis, lied: (je.get(q.bild) || {}).kinder ? '' : schluessel(je.get(q.bild)) || '' })); // unter „Kinder“ folgen oft mehrere Lieder
 // Ansage direkt vor dem Lied. „Wir hören ein Gruppenlied“: Nur Lieder. Eine Nummer („558 im Liederschatz“, „789 im Russischen“): die Gemeinde singt
+// Auch verhört: Niederschatz, Widerschatz. „Einen wie großen Schatz“ in der Predigt ist nicht das Liederbuch (03.03.2022)
+const SCHATZ = /rschatz(?!\p{L})|lieder[ -]schatz(?!\p{L})/iu;
 function ansage(text, verzeichnis = new Map()) {
   const t = String(text).replace(/\s+/g, ' '), hoert = [...t.matchAll(/(?:hören|singt|vortragen|gesungen von)[^.!?]{0,60}?(chorlied|gruppenlied|kinderlied|kinderchor|männerchor|frauenchor|jugendchor|chor|gruppe|kinder|jungschar|orchester|bläser)/gi)].pop(), z = [...t.matchAll(/(?<![\d,:-]|vers |verse |kapitel |strophen? )(\d{1,4})(?![\d,:-]|\.? ?(?:vers|kapitel|strophe|uhr|jahr|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember))/gi)].pop();
   if (hoert && !(z && z.index > hoert.index)) { const a = /gruppe/i.test(hoert[1]) ? 'Gruppenlied' : /kinder|jungschar/i.test(hoert[1]) ? 'Kinderlied' : /orchester|bläser/i.test(hoert[1]) ? 'Orchester' : 'Chorlied'; return { kat: K.kategorie(a), art: a, titel: '' }; }
-  if (!z) return null; const n = +z[1], nah = [...t.matchAll(new RegExp('(?<!\\d)' + n + '(?!\\d)', 'g'))].map(m => t.slice(Math.max(0, m.index - 40), m.index + 45)).join(' '), buecher = /russi/i.test(nah) ? ['Песнь возрождения '] : /schatz/i.test(nah) ? ['GL '] : /gesan/i.test(nah) ? ['GB '] : ['GL ', 'GB '], l = buecher.map(b => b + n).filter(x => verzeichnis.has(x)); return { kat: K.GESANG, art: K.GESANG, titel: l.length === 1 ? l[0] + ': ' + verzeichnis.get(l[0]) : '' };
+  if (!z) return null; const n = +z[1], nah = [...t.matchAll(new RegExp('(?<!\\d)' + n + '(?!\\d)', 'g'))].map(m => t.slice(Math.max(0, m.index - 40), m.index + 45)).join(' '), buecher = /russi/i.test(nah) ? ['Песнь возрождения '] : SCHATZ.test(nah) ? ['GL '] : /gesan/i.test(nah) ? ['GB '] : ['GL ', 'GB '], l = buecher.map(b => b + n).filter(x => verzeichnis.has(x)); return { kat: K.GESANG, art: K.GESANG, titel: l.length === 1 ? l[0] + ': ' + verzeichnis.get(l[0]) : '' };
 }
 // Titel aus den ersten gesungenen Worten, höchstens eine Zeile. Was die Spracherkennung im selben Gottesdienst mehrmals schreibt, hat sie meist erfunden
 function anfangsworte(text, von, bis) {
@@ -258,7 +260,7 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
     if (y.kat === K.GESANG && y.unsicher && y.titel && !y.auch && !y.doppelt && x.von > 60 && (y.quelle === 'ansage' || y.quelle === 'worte')) { // sicher, wenn die Nummer mit dem Buch angesagt und wiederholt wurde oder der Gesang genau mit dem langen Titel beginnt
       const n = (/^(?:GL|GB) (\d+): /.exec(y.titel) || [])[1], davor = text.filter(t => t[1] > Math.max(x.von - 45, vor ? vor.bis - 3 : 0) && t[0] < x.von + 2).map(t => t[2]).join(' '), mal = n ? [...davor.matchAll(new RegExp('(?<!\\d)' + n + '(?!\\d)', 'g'))].length : 0, glatt = t => wortliste(t).join(''), g = glatt(y.titel.slice(y.titel.indexOf(': ') + 2)), da = text.filter(t => t[0] >= x.von - 3 && t[0] < Math.min(x.bis, x.von + 60));
       const nummern = new Set([...davor.matchAll(/(?<![\d,:-])\d{2,4}(?![\d,:-])/g)].map(m => +m[0])); // nur eine Nummer genannt: kein Versprecher, nichts verhört
-      if (n && (mal >= 2 || mal === 1 && nummern.size === 1) && (y.titel.startsWith('GL') ? /schatz/i : /gesangbuch/i).test(davor) || g.length >= 24 && da.some((t, i) => glatt(t[2] + ' ' + ((da[i + 1] || [])[2] || '')).startsWith(g))) delete y.unsicher; }
+      if (n && (mal >= 2 || mal === 1 && nummern.size === 1) && (y.titel.startsWith('GL') ? SCHATZ : /gesangbuch/i).test(davor) || g.length >= 24 && da.some((t, i) => glatt(t[2] + ' ' + ((da[i + 1] || [])[2] || '')).startsWith(g))) delete y.unsicher; }
     if (!y.titel && y.kat !== K.GESANG && (y.quelle === 'keine' || y.quelle === 'ansage')) { const t = balkentitel(F, je, x); if (t) { y.titel = t; if (y.kat === 'Orchester') y.kat = y.art = 'Weitere Lieder'; delete y.unsicher; } }
     if (!y.titel && y.kat !== K.GESANG && y.kat !== 'Orchester') { y.titel = anfangsworte(text, x.von, x.bis); y.unsicher = true; const t = y.titel && folienzeile(F, je, x, y.titel); if (t) { y.titel = t; delete y.unsicher; } } r.push(y);
   });
@@ -342,5 +344,5 @@ async function nachrechnen(datei) {
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
 }
-module.exports = { wortliste, mitVersen, nurGemeinde, balkenNummer, JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, balken, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, unterKinder, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
+module.exports = { SCHATZ, wortliste, mitVersen, nurGemeinde, balkenNummer, JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, balken, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, unterKinder, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
 if (require.main === module) (async () => { if (process.argv[2] === 'nachrechnen' && process.argv[3]) return nachrechnen(process.argv[3]); if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });

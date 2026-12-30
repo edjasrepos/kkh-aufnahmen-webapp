@@ -299,3 +299,12 @@ test('Zählt der Prediger nach der Bibelfolie weiter („Viertens“), ist es no
   const ja = await f('Viertens, da verließen ihn alle Jünger und flohen.'), nein = await f('Ich grüße euch herzlich aus der Gemeinde.');
   a.deepEqual(ja, ['Predigt']); a.equal(nein.length, 2, 'ohne Aufzählung bleibt es getrennt');
 });
+test('Angesagte Nummern: Zahlwörter, Strophen dahinter und eine Vermeldung dazwischen (03.03.2022)', () => {
+  for (const [w, n] of [['Siebenundzwanzig', 27], ['dreihundertdreißig', 330], ['eintausendfünfundvierzig', 1045], ['zweihundertdreiundachtzig', 283], ['hundertneunundvierzig', 149], ['tausendzweihundertvierundvierzig', 1244]]) a.equal(Z.zahlwort(w), n, w);
+  for (const w of ['zwanzig', 'hundert', 'wunderbar', 'Jahrhundert', 'tausendmal', 'Liederschatz', 'Verbundene', 'undzwanzig']) a.ok(!Z.zahlwort(w), w);
+  a.deepEqual(Z.nummernIn('Nummer 321, die Strophen 1, 2 und 4.'), [321]); a.deepEqual(Z.nummernIn('aus dem Lied 82, die Verse 10 bis 13'), [82]); a.deepEqual(Z.nummernIn('Johannes 18, 1-27, Psalm 103,17'), [18]); a.deepEqual(Z.nummernIn('649 im Liederschatz. 649'), [649, 649]);
+  for (const [s, da] of [['649 im Niederschatz.', true], ['Im Widerschatz 649', true], ['Liederschatz', true], ['Lieder Schatz 12', true], ['einen wie großen Schatz der liebe Gott gegeben hat', false], ['großer Schatz', false], ['die Schatzkammer', false]]) a.equal(S.SCHATZ.test(s), da, s);
+  const V = new Map([['GL 27', 'A'], ['GB 27', 'B'], ['GB 321', 'C'], ['GL 1045', 'D']]), g = (von, bis) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel: '', unsicher: true }), l = [g(70, 146), g(180, 373), { von: 400, bis: 1500, kat: 'Predigt', titel: '' }, { von: 1500, bis: 1600, kat: 'Gebet/Abschluss', titel: '' }, g(1610, 1700), { ...g(1710, 1800), titel: 'X' }, { von: 1802, bis: 2100, kat: 'Berichte/Beiträge', titel: '' }, g(2103, 2250)];
+  const x = Z.nachStelle(l, [[152, 178, 'Siebenundzwanzig, im Liederschatz, siebenundzwanzig.'], [1590, 1608, 'aus dem Lied unter der Nummer 321, die Strophen 1, 2 und 4.'], [1801, 1829, '1045. Im Liederschatz 1045. Ganz kurz, bevor wir noch das Lied singen, eine kurze Vermeldung.']], V);
+  a.deepEqual([1, 4, 7].map(i => [x[i].titel, !!x[i].unsicher]), [['GL 27: A', false], ['GB 321: C', true], ['GL 1045: D', false]]);
+});
