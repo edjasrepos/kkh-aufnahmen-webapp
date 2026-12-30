@@ -127,3 +127,23 @@ test('Russische Worte zählen mit: Verzeichnis und Titelanfang', () => {
   const v = S.buch(PV + '5: Утро светлое настало снова\n' + PV + '6: Вечер тихий наступает скоро'), t = [[102, 108, 'Вечер тихий наступает'], [109, 114, 'скоро над землёй']]; a.equal(S.ausVerzeichnis(t, 100, 200, v), PV + '6: Вечер тихий наступает скоро'); a.equal(S.ausVerzeichnis([[102, 108, 'Вечер был долгий']], 100, 200, v), '');
   a.equal(S.anfangsworte([[102, 108, 'Солнце встаёт над полями'], [109, 114, 'люди идут домой.']], 100, 200), 'Солнце встаёт над полями люди идут домой');
 });
+test('Folie „Kinder“ mit einem Lesefehler daneben, und „Lied Familie …“ nennt nur, wer singt', () => {
+  a.equal(S.deute('- Alain\na u \\ HEN ER\nKinder ö\n').kat, 'Kinderchor'); a.notEqual((S.deute('Kinder ö\nGottesdienst\n01.01.2025') || {}).kat, 'Kinderchor'); a.equal(S.deute('Kinder Gottes sind wir alle\n'), null);
+  const f = S.deute('Lied Familie Beispiel . |\n'); a.deepEqual([f.kat, f.titel, f.sicher], ['Gruppenlied', '', false]); a.equal(S.deute('Chorlied: Familie Gottes freue dich\n').titel, 'Familie Gottes freue dich');
+});
+test('Russischer Titel, auf Deutsch gelesen: Es gilt die russische Zeile; ein deutscher Titel bleibt', async () => {
+  const l = (deu, rus) => S.liesBild(async (s, x) => ({ deubalken: deu, rusbalken: rus })[s + x] || '', nummern), x = await l('Orchester: ytpo B none cBet\n', 'Оуспез: утро в поле свет большой\n'); a.deepEqual([x.kat, x.titel, x.sicher], ['Orchester', 'утро в поле свет большой', false]);
+  a.equal((await l('Orchester: Lobe den Herren\n', 'Оуспез{ег: Торе деи Нетгеи\n')).titel, 'Lobe den Herren');
+});
+test('Ähnliche Worte machen aus dem Kinderchor kein Gemeindelied', () => {
+  const v = S.buch('GB 3: Morgen ist das schönste Licht\nGB 4: Nahe bei Jesus zu leben ist schön'); a.equal(S.ausVerzeichnis([[101, 108, 'Morgen ist das große Licht, wir sind klein']], 100, 200, v), ''); a.match(S.ausVerzeichnis([[101, 108, 'Morgen ist das schönste Licht']], 100, 200, v), /^GB 3/);
+  a.match(S.ausVerzeichnis([[101, 108, 'Nah bei Jesus zu leben ist schön']], 100, 200, v), /^GB 4/);
+});
+test('Mehrere Lieder unter derselben Folie: alle unsicher, das Gehörte nennt das richtige', () => {
+  const v = S.buch('GL 24: Mittag\nGL 25: Sonne leuchtet über weite Felder'), F = { folien: [{ von: 0, bis: 90, bild: 1 }, { von: 90, bis: 800, bild: 2 }] }, je = new Map([[1, null], [2, { kat: K.GESANG, art: K.GESANG, titel: 'GL 24: Mittag', sicher: true }]]), l = [{ von: 100, bis: 300 }, { von: 330, bis: 480 }, { von: 520, bis: 700 }];
+  a.deepEqual(S.kapitel(l, F, je, [[333, 340, 'Sonne leuchtet über weite Felder']], v).map(k => [k.titel.slice(0, 5), !!k.unsicher]), [['GL 24', false], ['GL 25', true], ['GL 24', true]]);
+});
+test('Kurzer Vers gleich nach dem Lied wird abgetrennt, wenn die Folie gleich danach verschwindet', () => {
+  const t = (() => { const teil = (n, f) => Array.from({ length: n * S.JE }, (_, i) => f(i)), w = [...teil(10, () => [82, 0]), ...teil(180, i => [25 + i % 3, .75]), ...teil(5, () => [82, 0]), ...teil(45, i => [25 + i % 3, .75]), ...teil(20, () => [82, 0]), ...teil(100, i => [i % 14 < 5 ? 52 : 30 + i % 5, .3])]; return { b: w.map(x => x[0]), stet: w.map(x => x[1]) }; })();
+  a.equal(S.lieder(t, [{ von: 5, bis: 203, lied: 'A' }]).length, 2); a.equal(S.lieder(t, [{ von: 5, bis: 245, lied: 'A' }]).length, 1); // die Folie bleibt: nur eine Strophenpause
+});

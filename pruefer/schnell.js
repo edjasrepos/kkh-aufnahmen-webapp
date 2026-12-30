@@ -46,7 +46,9 @@ function klang(stuecke) {
   return { b, stet };
 }
 // Je Sekunde: still (längere Stille) und punkte (größer als 0 = eher Musik, kleiner = eher Rede)
-function deutlich({ b, stet }, R = REGEL) {
+const GERECHNET = new WeakMap(); // derselbe Ton wird oft gebraucht
+function deutlich(ton, R = REGEL) { const da = R === REGEL && GERECHNET.get(ton.b); if (da && da.stet === ton.stet) return da.w; const w = rechne(ton, R); if (R === REGEL) GERECHNET.set(ton.b, { stet: ton.stet, w }); return w; }
+function rechne({ b, stet }, R) {
   const n = Math.floor(b.length / JE), spitze = anteil(b, .1), grenze = spitze + R.still, lang = new Uint8Array(b.length), still = [], punkte = []; let a = null;
   for (let i = 0; i <= b.length; i++) { if (i < b.length && b[i] >= grenze) { if (a === null) a = i; } else if (a !== null) { if (i - a >= JE * .8) lang.fill(1, a, i); a = null; } }
   for (let s = 0; s < n; s++) {
@@ -84,8 +86,14 @@ function lieder(ton, folien = [], R = REGEL) {
   let l = []; for (const [a, e] of stuecke(w, R)) {
     let von = a; for (let s = a + 1; s < e; s++) if (w.still[s] && !w.still[s - 1]) { let z = s; while (z < e && w.still[z]) z++; if (z - s >= R.zuLang || z - s >= R.pause && !(auf(s - 3) && auf(s - 3) === auf(z + 3))) { l.push([von, s]); von = z; } s = z; } l.push([von, e]);
   }
+  // Ein kurzer Vers gleich nach dem Lied: Pause ab 4 Sekunden, und die Folie des Liedes verschwindet kurz nach seinem Beginn
+  l = l.flatMap(([a, e]) => { const q = folien.find(q => q.lied && q.von < a + 20 && q.bis > a + 60 && q.bis < e - 20), p = q && pause(Math.max(a + 60, q.bis - 20), q.bis); return p && p[1] - p[0] >= 4 && e - p[1] >= R.mindest && e - p[1] <= 65 ? [[a, p[0]], [p[1], e]] : [[a, e]]; });
   l = l.flatMap(([a, e]) => { const r = []; let v = auf(a + 10); for (const q of folien) if (q.lied && q.von > a + 15 && q.von < e - 15) { if (v && q.lied !== v) { const p = pause(Math.max(a + 10, q.von - 30), Math.min(e - 10, q.von + 30)); if (p) { r.push([a, p[0]]); a = p[1]; } } v = q.lied; } return [...r, [a, e]]; });
-  l = l.map(([a, e]) => saubere(w, a, e, R)).filter(Boolean); l.forEach((x, i) => { if (i && x[0] < l[i - 1][1]) x[0] = l[i - 1][1]; });
+  l = l.map(([a, e]) => saubere(w, a, e, R)).filter(Boolean);
+  // Orchester spielt auch Stellen, die nach Rede klingen: unter derselben Folie ohne Pause ist es ein Stück, und es beginnt an der letzten Pause um den Folienwechsel
+  const orchester = s => folien.find(q => /^Orchester\|/.test(q.lied || '') && s >= q.von && s < q.bis), ruhig = (a, e) => { const p = pause(a, e); return !p || p[1] - p[0] < 2; };
+  l = l.reduce((r, x) => { const v = r[r.length - 1], q = orchester(x[0] + 3); if (v && q && orchester(v[1] - 3) === q && x[0] - v[1] < 25 && ruhig(v[1] - 1, x[0] + 1)) v[1] = x[1]; else r.push(x); return r; }, []);
+  l.forEach((x, i) => { const q = orchester(x[0] + 3); if (!q || x[0] - q.von < 3 || x[0] - q.von > 40 || i && l[i - 1][1] > q.von - 12) return; const p = pause(Math.max(0, q.von - 12), x[0] + 1); if (p && p[1] < x[0] && p[1] - p[0] >= 2 && ruhig(p[1], x[0])) x[0] = p[1]; }); l.forEach((x, i) => { if (i && x[0] < l[i - 1][1]) x[0] = l[i - 1][1]; });
   l = l.filter(([a, e]) => e - a >= R.mindest);
   return l.map(([a, e], i) => ({ ton: a, aus: e, von: Math.max(i ? Math.ceil(l[i - 1][1]) : 0, Math.floor(a)), bis: Math.min(w.n, Math.ceil(e)) })); // keine Zugabe: Die App spielt schon 2 Sekunden davor und danach mit
 }
@@ -118,11 +126,11 @@ function balkenNummer(deu, rus, verzeichnis) {
 // Was steht auf der Folie? { kat, art, titel, sicher } oder null, auch bei der neutralen Folie zwischen den Teilen
 function deute(text, verzeichnis = new Map()) {
   const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
-  if (/^[^\p{L}]*Kinder[^\p{L}]*$/iu.test(alles)) return { kat: 'Kinderchor', art: 'Kinderlied', titel: '', sicher: false, kinder: true }; // Lieder und Gedichte der Kinder unter einer Folie
+  if (/^[^\p{L}]*Kinder[^\p{L}]*$/iu.test(alles) || alles.length < 60 && !/gottesdienst/i.test(alles) && z.some(x => /^[^\p{L}]*Kinder(?:[^\p{L}]+\p{L}{1,2})?[^\p{L}]*$/u.test(x))) return { kat: 'Kinderchor', art: 'Kinderlied', titel: '', sicher: false, kinder: true }; // Lieder und Gedichte der Kinder unter einer Folie
   const bibeltext = new Set([...alles.matchAll(/(?<![\d,.-])(\d{1,3})(?=\p{L}{2})/gu)].map(m => m[1])).size >= 3; // „1Singet dem HERRN ein neues Lied“ ist kein Lied
   for (let i = 0; i < z.length; i++) {
     const m = /(?:^|[^\p{L}])((?:Gemeinsames? |Männer|Frauen|Jugend|Kinder|Gemischter )?(?:Chorlied|Chor|Gruppenlied|Kinderchor|Kinderlied|Jungschar(?:[ -]?lied)?|Orchester|Musikstück|Lied|Solo|Duett))(?!\p{L})\s*:?\s*(.*)$/iu.exec(z[i]); if (!m || alles.length > 200 && (z[i].length > 90 || bibeltext)) continue;
-    const kat = K.kategorie(/jungschar/i.test(m[1]) ? 'Kinderlied' : m[1]), gut = t => (t.match(/\p{L}{3,}/gu) || []).length >= 2, dazu = m[2] || z.slice(i + 1).find(q => gut(q) && !/klosterkirche|gottesdienst/i.test(q)) || '', titel = dazu.replace(/^["„“”«»'\s]+|["„“”«»'\s]+$/g, '').slice(0, 200); return { kat, art: m[1], ...(gut(titel) || m[2] && /\p{L}{4}/u.test(titel) ? { titel, sicher: true } : { titel: '', sicher: false }) };
+    const kat = K.kategorie(/jungschar/i.test(m[1]) ? 'Kinderlied' : m[1]), gut = t => (t.match(/\p{L}{3,}/gu) || []).length >= 2, dazu = m[2] || z.slice(i + 1).find(q => gut(q) && !/klosterkirche|gottesdienst/i.test(q)) || '', titel = dazu.replace(/^["„“”«»'\s]+|["„“”«»'\s]+$/g, '').slice(0, 200); if (/^Familie \p{Lu}[\p{L}-]+(?:[^\p{L}]+\p{L}{1,2})?[^\p{L}]*$/u.test(titel)) return { kat: kat === 'Weitere Lieder' ? 'Gruppenlied' : kat, art: kat === 'Weitere Lieder' ? 'Gruppenlied' : m[1], titel: '', sicher: false }; /* wer singt, nicht was */ return { kat, art: m[1], ...(gut(titel) || m[2] && /\p{L}{4}/u.test(titel) ? { titel, sicher: true } : { titel: '', sicher: false }) };
   }
   const x = z.length < 25 && z.find(q => K.erkenne(q).art === 'Predigt'); if (x) return { kat: 'Predigt', art: 'Predigt', titel: K.erkenne(x).titel, sicher: true };
   const einzig = alles.length < 30 && /(?:^|\D)(\d{3,4})\D*$/.exec(alles), l = einzig ? ['GL ', 'GB '].map(b => b + +einzig[1]).filter(n => verzeichnis.has(n)) : []; if (l.length === 1) return { kat: K.GESANG, art: K.GESANG, titel: l[0] + ': ' + verzeichnis.get(l[0]), sicher: false }; // Buch unlesbar, die Nummer gibt es nur in einem
@@ -150,8 +158,13 @@ const lesen = async (bild, sprache, art) => art === 'balken' ? liesBalken(bild, 
 async function liesBild(lies, verzeichnis) {
   const q = await lies('deu', 'balken'); if (q && q.trim()) { const rus = await lies('rus', 'balken'), n = balkenNummer(q, rus, verzeichnis); if (n && n.sicher) return n; if (n) { const z = t => t.split(':')[0], x = await ganzesBild(lies, verzeichnis); return x && x.kat === K.GESANG && x.sicher && (n.auch || [n.titel]).some(t => z(t) === z(x.titel)) ? x : n; } // die ganze Folie entscheidet
     const r = nummer(rus, verzeichnis); if (r && /^П/.test(r.titel)) return { ...r, sicher: false }; const d = deute(q.replace(/[\s.|_—–-]+$/gm, ''), verzeichnis); if (d && d.kat === K.GESANG) return d;
+    const ru = d && K.MUSIK.includes(d.kat) && /(?<!\p{L})\p{Lu}(?!\p{L})|\p{Ll}\p{Lu}/u.test(d.titel) ? russischerTitel(rus) : ''; if (ru) return { ...d, titel: ru, sicher: false }; // russischer Titel, auf Deutsch gelesen nur Buchstabensalat
     if (d && K.MUSIK.includes(d.kat)) { const x = await ganzesBild(lies, verzeichnis); return x && x.kat === d.kat && x.titel ? { ...x, sicher: x.sicher || wortliste(x.titel).join() === wortliste(d.titel).join() } : d; } } // im ganzen Bild stimmen die Umlaute öfter
   return ganzesBild(lies, verzeichnis);
+}
+// „Оуспез{ег: утро в поле свет большой“: hinter dem Doppelpunkt nur echte russische Wörter. Deutsche Schrift, russisch gelesen, hat Ziffern, Zeichen und Großbuchstaben mitten im Wort
+function russischerTitel(t) {
+  const z = String(t).split('\n').find(x => x.includes(':')) || '', titel = z.slice(z.indexOf(':') + 1).replace(/^[\s"„“”«»]+|[\s"„“”«».|_—-]+$/g, ''), w = titel.split(/[\s,;!?.–—-]+/).filter(Boolean); return w.filter(x => x.length >= 3).length >= 2 && w.every(x => /^[А-ЯЁ]?[а-яё]*$/.test(x) && (x.length < 3 || /[аеёиоуыэюя]/i.test(x))) ? titel : '';
 }
 async function ganzesBild(lies, verzeichnis) {
   const a = await lies('deu', '6'), d = deute(a, verzeichnis), zahl = t => (/\d{1,4}/.exec(t || '') || [''])[0];
@@ -191,10 +204,12 @@ function mitVersen(verzeichnis, titel) { const m = new Map(), l = []; for (const
 function ausVersen(text, von, bis, verzeichnis) {
   const w = wortliste(text.filter(x => x[0] >= von - 3 && x[0] < bis).map(x => x[2]).join(' ')); let best = null; for (const [worte, t] of VERSE.get(verzeichnis) || []) for (let i = 0; i < w.length; i++) if (worte.includes(w[i])) { const da = new Set(w.slice(i, i + worte.length + 5)), n = worte.filter(x => da.has(x)).length; if (n >= 3 && n / worte.length >= .75 && (!best || n > best.n)) best = { n, t }; } return best ? best.t : '';
 }
+// „Morgen ist das große Licht“ (Kinderchor) ist nicht „Morgen ist das schönste Licht“: Hat ein Titel nur wenige eigene Worte, müssen alle stimmen
+const KLEIN = new Set('der die das des dem den ein eine einen einem einer und ist sind war bin bist hat hast ich wir ihr sie uns mir mich dir dich sich mein meine meinem meinen dein deine deinem deinen sein seine unser auf aus bei für mit von vor zum zur nach nicht noch nur als wie was wer dass daß doch auch will willst jesus jesu christus christi herr herrn gott gottes'.split(' '));
 function ausVerzeichnis(text, von, bis, verzeichnis) {
   if (!TITEL.has(verzeichnis)) TITEL.set(verzeichnis, [...verzeichnis].map(([n, t]) => [n, t, [...new Set(wortliste(t).filter(w => w.length > 2))]]).filter(x => x[2].length >= 4));
   const w = wortliste(text.filter(x => x[0] >= von - 3 && x[0] < Math.min(bis, von + 60)).map(x => x[2]).join(' ')); let best = null;
-  for (const [n, t, worte] of TITEL.get(verzeichnis)) for (let i = 0; i < w.length; i++) if (worte.includes(w[i])) { const da = new Set(w.slice(i, i + worte.length + 6)), gut = worte.filter(x => da.has(x)).length; if (gut >= 4 && gut / worte.length >= .75 && (!best || gut > best.gut)) best = { gut, titel: n + ': ' + t }; }
+  for (const [n, t, worte] of TITEL.get(verzeichnis)) for (let i = 0; i < w.length; i++) if (worte.includes(w[i])) { const da = new Set(w.slice(i, i + worte.length + 6)), gut = worte.filter(x => da.has(x)).length, kern = worte.filter(x => !KLEIN.has(x)); if (gut >= 4 && gut / worte.length >= .75 && !(kern.length <= 3 && kern.some(x => ![...da, w[i - 1] || ''].some(y => y.slice(0, 3) === x.slice(0, 3)))) && (!best || gut > best.gut)) best = { gut, titel: n + ': ' + t }; }
   return best ? best.titel : '';
 }
 // An gewöhnlichen Donnerstagen singt fast immer nur die Gemeinde (Vortrag in 12 von 193). Zeigt keine Folie etwas anderes, ist ein Lied ohne Folie dann kein Vortragslied
@@ -208,7 +223,7 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
     else if (sag) y = { ...k, kat: sag.kat, art: sag.art, titel: sag.titel, quelle: 'ansage', unsicher: true };
     // Ohne Folie und Ansage: Die Übertragung beginnt meist mitten im gemeinsamen Gesang; kurze Verse zum Schluss oder gleich nach einem Gemeindelied singt auch die Gemeinde
     else { const g = x.von < 20 || !i && x.von < 120 || i && lang <= 90 && (i === l.length - 1 || vor.kat === K.GESANG && x.von - vor.bis < 30), a = g || F.gemeinde ? K.GESANG : 'Weitere Lieder'; y = { ...k, kat: a, art: a, titel: '', quelle: 'keine', unsicher: true }; }
-    if (y.quelle === 'folie' && vor && vor.quelle === 'folie' && vor.kat === y.kat && vor.titel === y.titel) y.unsicher = true; // zweites Lied unter derselben Folie: Sie wurde wohl nicht umgestellt
+    if (y.quelle === 'folie') y.folie = y.titel; if (y.quelle === 'folie' && vor && vor.folie === y.titel && vor.kat === y.kat) { y.unsicher = y.doppelt = true; const t = y.kat === K.GESANG && ausVerzeichnis(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { titel: t, quelle: 'worte' }); } // zweites Lied unter derselben Folie: Sie wurde wohl nicht umgestellt
     if (y.auch) { // zwei Nummern möglich: Ansage oder gesungene Worte entscheiden
       const nah = text.filter(t => t[1] > x.von - 60 && t[0] < x.von + 60).map(t => t[2]).join(' '), gesagt = y.auch.filter(t => new RegExp('(?<!\\d)' + /\d+/.exec(t)[0] + '(?!\\d)').test(nah)), t = gesagt.length === 1 ? gesagt[0] : ausVerzeichnis(text, x.von, x.bis, new Map(y.auch.map(t => [t.split(': ')[0], t.slice(t.indexOf(': ') + 2)]))); if (t) { y.titel = t; delete y.unsicher; delete y.auch; } }
     if (i === l.length - 1 && lang <= 120 && !(y.quelle === 'folie' && !y.unsicher)) { const t = ausVersen(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
@@ -241,13 +256,13 @@ const zeilen = l => [...l].sort((a, b) => a.von - b.von).map(k => ({ von: K.zeit
 // Kurz hören, nur wo Folie und Titel fehlen. Die Erkennung rechnet in Stücken von 30 Sekunden, deshalb je Stelle höchstens 29: zuerst der Anfang aller Lieder, dann die Ansage davor, wo der Anfang nichts klärt.
 // ganz (Durchlauf 2): auch noch 29 Sekunden davor und dahinter. Schon Gehörtes wird nie wiederholt. darf() sagt, ob noch Zeit ist
 const gedeckt = (gehoert, a, b) => { for (const [x, y] of [...gehoert].sort((p, q) => p[0] - q[0])) if (x <= a + 1 && y > a) a = y; return a >= b - 1; };
-const offen = k => !!k.auch || k.quelle === 'keine' || k.quelle === 'ansage' && !k.titel || !k.titel && k.kat !== K.GESANG;
+const offen = k => !!k.auch || !!k.doppelt && k.quelle === 'folie' || k.quelle === 'keine' || k.quelle === 'ansage' && !k.titel || !k.titel && k.kat !== K.GESANG;
 async function hoereLieder(l, F, je, verzeichnis, hoere, { text = [], gehoert = [], ganz = false, darf = () => true } = {}) {
   const deute = () => kapitel(l, F, je, text, verzeichnis, gehoert); let mal = 0, aus = 0;
-  for (const stelle of [k => [k.von - 1, Math.min(k.bis, k.von + 28)], k => [k.von - 28, k.von + 1], ...(ganz ? [k => [k.von - 56, k.von - 27], k => [k.von + 27, Math.min(k.bis, k.von + 56)]] : [])]) for (const k of deute().filter(offen)) {
+  let nr = 0; for (const stelle of [k => [k.von - 1, Math.min(k.bis, k.von + 28)], k => [k.von - 28, k.von + 1], ...(ganz ? [k => [k.von - 56, k.von - 27], k => [k.von + 27, Math.min(k.bis, k.von + 56)]] : [])]) { const erste = !nr++; for (const k of deute().filter(k => offen(k) && (erste || !k.doppelt))) {
     const [a, b] = stelle(k).map(x => Math.max(0, x)); if (b - a < 3 || gedeckt(gehoert, a, b)) continue; if (!darf()) { aus++; continue; } mal++; const neu = (await hoere(a, b)).filter(x => !text.some(t => t[2] === x[2] && Math.abs(t[0] - x[0]) < 5)); // an der Naht doppelt
     text = [...text, ...neu].sort((x, y) => x[0] - y[0]); gehoert = [...gehoert, [a, b]];
-  } return { musik: deute(), text, gehoert, mal, aus };
+  } } return { musik: deute(), text, gehoert, mal, aus };
 }
 
 // ---------- Vergleich ----------

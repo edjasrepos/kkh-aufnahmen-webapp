@@ -78,6 +78,14 @@ Das ist nur ein Hinweis: Folie, Ton und Gehörtes gehen vor, nur Geratenes ist `
 
 **Danach gebaut:** Durchlauf 1 teilt den Rest schon so ein wie Durchlauf 2 und hört die Eröffnung, wenn es unter 8 Minuten ab Messende bleibt. Durchlauf 2 hört sie sonst selbst, sucht bei Predigten ohne Bibelfolie in zwei Schritten zu 85 Sekunden Gebet und Bibelstelle und prüft kurze Reden vor einem Lied. Noch nicht an einem ganzen neuen Gottesdienst gelaufen.
 
+**Zwölf weitere Vergleiche (30.12.2026):** 2 Donnerstage, 7 Sonntage (Mission, Beiträge, Abendmahl, Taufe, Advent), 3 Feiertage. Bei GitHub 4 bis 30 Minuten, im Schnitt 17. Lieder 164 von 166 gefunden, „Nur Lieder“ 36 von 37, 3 zu viel.
+Daraus gebaut, an denselben zwölf nachgerechnet (also noch kein Beweis für neue): Art der übrigen Kapitel 106 statt 89 von 119, falsche Art und trotzdem „sicher“ 2 statt 9, „Nur Lieder“ 37 von 37 und 1 zu viel.
+- Zeitgrenze in Durchlauf 2: Lieder bis 7, alles andere bis 14 Minuten nach Beginn, das Wichtigste zuerst. Rund 45 Sekunden je angefangene 29 Sekunden Ton.
+- Predigt: auch kurze Bibelfolien mit nur einem Vers; kommt die Folie zu spät, wird das Amen gesucht (Gebet davor: 95 von 100 unter 125 Sekunden).
+- Schlussgebet steht vor dem kurzen Schlussvers (410 von 425), danach Grüße.
+- Stilles Gebet: 115 bis 200 Sekunden nach dem Lied hinter der ersten Predigt, höchstens 25 Sekunden Geräusche.
+- Taufe, Beichte und Abendmahl werden getrennt gesucht. Am echten Ton noch ungeprüft, ebenso die Zeitgrenze.
+
 ## Vorgemerkt für KKH Live
 Wunsch von Edja, 29.12.2026. Erst nach den Testgottesdiensten und nur, was sich bewährt hat, in `laptop/kkh-kapitel/SKILL.md` übernehmen. Den Text vorher zeigen; auf `main` nur mit seinem Ja. Am Programm `live.js` ändert sich nichts.
 1. **Klare Folie: nicht mehr nach dem Titel hören.** Steht Nummer oder Titel gut lesbar da, reichen Folie und Pegel für Titel, Anfang und Ende. Weiter gehört wird am Anfang der Übertragung, bei unklarer Folie und wenn die Folie nicht zum Pegel passt. Spart Zeit und Abo.
