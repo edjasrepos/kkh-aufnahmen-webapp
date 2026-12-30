@@ -276,7 +276,7 @@ test('Ohne Bibelfolie: Gebet, Glaubensbekenntnis und Predigt getrennt (28.04.202
   const l = (await R.gottesdienst({ ...t, gelesen: { 1: { deu3: 'Gottesdienst\n' } }, folien: [{ von: 0, bis: 2000, bild: 1 }], ist: [g(0, 200), g(1656, 1836)] }, sagt(z))).kapitel.filter(k => k.von > 200 && k.von < 1600).map(k => [k.art, k.titel]);
   a.deepEqual(l, [['Gebet', ''], ['Gebet', 'Glaubensbekenntnis'], ['Predigt', '1. Korinther 10, 16']]);
 });
-test('„Gruppenlied (Kinder)“ nennt, wer singt, keinen Titel (15.04.2022)', () => { a.equal(S.deute('Gruppenlied (Kinder)').titel, ''); a.equal(S.deute('Gruppenlied (Kinder)').sicher, false); });
+test('„Gruppenlied (Kinder)“ nennt, wer singt, keinen Titel (15.04.2022)', () => { a.equal(S.deute('Gruppenlied (Kinder)').titel, ''); a.equal(S.deute('Gruppenlied (Kinder)').sicher, false); a.equal(S.deute('Gruppenlied (Kinder)').kat, 'Kinderchor'); a.equal(S.deute('Gruppenlied (Frauen)').kat, 'Gruppenlied'); });
 test('Nummer in beiden Büchern: die Stelle im Gottesdienst entscheidet, unsicher (10.04.2022)', () => {
   const V = require('../pruefer/schnell.js').buch('GL 611: Erstes\nGB 611: Zweites'), g = (von, bis) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel: '' }), l = [g(0, 82), g(360, 560), { von: 570, bis: 600, kat: 'Begrüßung/Einleitung', art: 'Begrüßung' }, g(610, 700), { von: 720, bis: 2000, kat: 'Predigt', art: 'Predigt' }, g(2010, 2100), g(2200, 2300)], t = [330, 602, 2003, 2150].map(x => [x, x + 5, '611']);
   a.deepEqual(Z.nachStelle(l, t, V).map(k => (k.titel || '') + (k.unsicher ? '?' : '')), ['', 'GL 611: Erstes?', '', 'GB 611: Zweites?', '', 'GB 611: Zweites?', '']);
