@@ -214,3 +214,8 @@ test('„1729 im Russischen“ zweimal angesagt ist sicher (30.12.2021)', () => 
   a.deepEqual(f(['1729. 1729 im Russischen.']), ['Песнь возрождения 1729'.slice(0, 21), false]); a.equal(f(['Nummer 1729. Nein, 172 im Russischen.'])[1], true);
 });
 test('Aufzählung angesagter Strophen wie auf der Folie (30.12.2021)', () => { a.equal(S.strophen(', 1, 2, 7, 8'), ' (Str. 1-2, 7-8)'); a.equal(S.strophen(', 1-3'), ' (Str. 1-3)'); });
+test('Erst die Gemeinde, dann der Chor; „Gesamtbuch“ ist das Gesangbuch (26.12.2021)', () => {
+  const V = S.buch('GL 89: Seht ihrs leuchten, hört ihrs schallen\nGB 102: Der du, mein Leid zu stillen\nGL 102: Anders'), g = t => { const x = S.ansage(t, V); return x && [x.kat, x.titel]; };
+  a.deepEqual(g('Wir singen dieses Lied und dann hören wir Chor und dann gehen wir zum Anfang.'), ['Gemeinsamer Gesang', '']); a.deepEqual(g('Und dann hören wir den Chor.'), ['Chorlied', '']); a.deepEqual(g('Wir singen noch das Lied Nummer 102 aus dem Gesamtbuch, das Lied Nummer 102.'), ['Gemeinsamer Gesang', 'GB 102: Der du, mein Leid zu stillen']);
+  const k = S.kapitel([{ von: 317, bis: 581 }], { folien: [] }, new Map(), [[289, 318, 'Wir singen dieses Lied und dann hören wir Chor.'], [340, 345, 'Seht ihr\'s Leuchten, hört ihr\'s Schalen fern und nah']], V, [[288, 346]])[0]; a.deepEqual([k.kat, k.titel, !!k.unsicher], ['Gemeinsamer Gesang', 'GL 89: Seht ihrs leuchten, hört ihrs schallen', false]);
+});

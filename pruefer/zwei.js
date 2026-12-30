@@ -24,7 +24,7 @@ const nummernIn = sag => [...sag.replace(/\p{L}{8,}/gu, w => zahlwort(w) || w).r
 const nummerIn = sag => nummernIn(sag).pop(), ohneTitel = k => k.kat === K.GESANG && !k.titel && k.von > 60;
 function nachStelle(l, text, V) {
   const erstes = l.findIndex(k => !K.istMusik(k)), p = l.map((k, i) => k.kat === 'Predigt' ? i : -1).filter(i => i >= 0); return l.map((k, i) => {
-    if (!ohneTitel(k)) return k; const sag = angesagt(l, i, text), n = nummerIn(sag), gl = S.SCHATZ.test(sag), gb = /gesangbuch|gesangsbuch/i.test(sag), gesagt = gl !== gb, klar = new Set(nummernIn(sag)).size === 1;
+    if (!ohneTitel(k)) return k; const sag = angesagt(l, i, text), n = nummerIn(sag), gl = S.SCHATZ.test(sag), gb = /gesangbuch|gesangsbuch|gesamtbuch/i.test(sag), gesagt = gl !== gb, klar = new Set(nummernIn(sag)).size === 1;
     const buch = gesagt ? gl ? 'GL ' : 'GB ' : /strophe|(?<!\p{L})(?:verse?|den letzten|die letzten)(?!\p{L})/iu.test(sag) ? 'GB ' : i < erstes ? 'GL ' : p.length && (i > erstes && i < p[0] || i === p[p.length - 1] + 1) ? 'GB ' : '';
     return n && buch && V.has(buch + n) ? { ...k, titel: buch + n + ': ' + V.get(buch + n), unsicher: !gesagt || !klar } : k; });
 }
