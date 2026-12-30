@@ -137,6 +137,7 @@ function balkenNummer(deu, rus, verzeichnis) {
 // Der Jahresspruch 2021 („Meine Zeit steht in deinen Händen, Ps. 31,16“) füllt die Folie; was angesagt wird, steht darunter (24.12.2021)
 const unterSpruch = t => (/Meine Zeit steht[\s\S]*?Ps ?\. ?31 ?[.,] ?16([\s\S]*)$/.exec(String(t || '')) || [])[1] || '';
 function deute(text, verzeichnis = new Map()) {
+  if (/(?<!\d)1\. ?Predigt[\s\S]*(?<!\d)2\. ?Predigt/.test(String(text))) return null; // Das ganze Programm auf einer Folie, sie steht den ganzen Gottesdienst (03.10.2021)
   const unten = unterSpruch(text); if (/\p{L}{4}/u.test(unten)) return deute(unten, verzeichnis);
   const z = String(text).split('\n').map(schlicht).filter(x => /[\p{L}\d]{2}/u.test(x)), alles = z.join(' '), nr = alles.length < 80 ? nummer(alles, verzeichnis) : null; if (nr) return nr;
   if (/^[^\p{L}]*Kinder[^\p{L}]*$/iu.test(alles) || alles.length < 60 && !/gottesdienst/i.test(alles) && z.some(x => /^(?:[^\p{L}]*\p{L}{1,2}[^\p{L}]+)?[^\p{L}]*Kinder(?:[^\p{L}]+\p{L}{1,2})?[^\p{L}]*$/u.test(x))) return { kat: 'Kinderchor', art: 'Kinderlied', titel: '', sicher: false, kinder: true }; // Lieder und Gedichte der Kinder unter einer Folie
