@@ -183,9 +183,10 @@ function deuteGehoertes(k, text) {
   if (k.kat === 'Predigt' && k.bis - k.von <= 600 && /vermeldung|bekanntmachung|geburtstagskind|zum schlussgebet/i.test(t.slice(0, 400))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen'); // der Vers zum Geburtstag ist kein Predigttext
   if (k.kat === 'Predigt') { const s = bibelstelle([gesprochen(t)]); return s && !(OHNE_ZAHL.test(k.titel) && !s.includes(k.titel.split(' ')[0])) ? { ...k, titel: s } : k; }
   const kopf = t.slice(0, 220), name = /Missionswerk[s]? ((?:[A-ZÄÖÜ][\p{L}-]+ ?){1,3})/u.exec(t), arbeit = /(?:Bericht|Arbeit|Dienst)[^.?!]{0,40}? ((?:im|in der|in|unter|bei) (?:den |dem )?[A-ZÄÖÜ][\p{L}-]{3,})/u.exec(t);
+  if (k.kat !== 'Predigt' && k.bis - k.von < 120 && /gottesdienst[^?!]{0,90}(?<!\p{L})(?:beg[ia]nn|geschehe|eröffn)\p{L}*[^?!]{0,20} im namen (?:gottes|des vaters)/iu.test(t.slice(0, 220))) return mit(ANFANG, 'Begrüßung');
   if (k.kat !== 'Predigt' && (/(?<!\p{L})gedichte?(?!\p{L})/iu.test(t.slice(0, 220)) || gereimt(t))) return mit(GEDICHT, 'Gedichte', /(?<!\p{L})(?:kinder|jungschar|sonntagsschule)/iu.test(t.slice(0, 220)) ? 'Kindergedichte' : k.kat === GEDICHT ? 'Gedichte' : 'Gedicht', true); // auch Erwachsene tragen Gedichte vor
   const feier = feierlich(t, k); if (feier) return mit(FEIER, ...feier);
-  if (/(?<!\p{L})gr(?:uß|üße|üßen)(?!\p{L})|vermeldung|bekanntmach|einladung/iu.test(t) && k.bis - k.von < 240) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen');
+  if (/(?<!\p{L})gr(?:uß|üße|üßen)(?!\p{L})|vermeldung|bekanntmach|einladung/iu.test(t) && (k.bis - k.von < 240 || k.bis - k.von < 600 && /vermeldung|bekanntmach/i.test(t.slice(0, 250)))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen');
   if (/glauben? an gott/i.test(kopf)) return mit(GEBET, 'Gebet', 'Glaubensbekenntnis'); if (/geschehe im namen|begrüßen?\b|herzlich willkommen/i.test(kopf)) return mit(ANFANG, 'Begrüßung');
   if (name) return mit(BEITRAG, 'Missionsbeitrag', 'Missionswerk ' + name[1].trim()); if (/\bbericht/i.test(t)) return mit(BEITRAG, 'Bericht', 'Bericht' + (arbeit ? ' über die Arbeit ' + arbeit[1] : ''), !arbeit);
   if (ANREDE.test(kopf) && k.bis - k.von < 480) return mit(GEBET, 'Gebet'); if (k.kat !== GEDICHT && /mein name ist|zeugnis|erzählen/i.test(t)) return mit(BEITRAG, /zeugnis/i.test(t) ? 'Zeugnis' : BEITRAG, '', true);
@@ -260,7 +261,9 @@ async function gottesdienst(d, hoere, nachlesen = async () => '') {
   const dauer = Math.floor(d.b.length / JE), l = ablauf(ist, d, folien, dauer).map(k => { const n = k.nachsatz && ist.find(x => x.von >= k.bis - 1); return k.nachsatz && (tauf || n && n.von - k.bis <= 60 && /ich bin getauft auf deinen/i.test(n.titel || '')) ? { ...k, tauf: true } : k; }), mit = async (a, e, sprache) => { const t = await hoere(a, e, sprache); zahl.push(e - a); alles.push(...t); return t; }, zahl = [], alles = [...(d.text || [])], fertig = await nachhoeren(l, mit, d, d.datum);
   // „Aus dem Lied 42, die Strophen 1 bis 3“, und nach der Predigt steht GB 42 auf der Folie: Es ist dasselbe Lied
   for (const [i, k] of ist.entries()) { if (k.kat !== K.GESANG || k.titel) continue; const m = [...alles.filter(t => t[1] > k.von - 50 && t[0] < k.von + 2).map(t => t[2]).join(' ').matchAll(/(?<!\d)(\d{1,4}),? (?:die )?(?:Strophen?|Verse?) (\d{1,2})(?:(?: bis |\s?[-–]\s?)(\d{1,2}))?/gi)].pop(), q = m && ist.find(x => x !== k && !x.unsicher && (x.titel || '').startsWith('GB ' + m[1] + ':')); if (q) { ist[i] = { ...k, titel: q.titel.replace(/ \((?:Str|letzter).*\)$/, '') + ' (Str. ' + m[2] + (m[3] ? '-' + m[3] : '') + ')', quelle: 'ansage' }; delete ist[i].unsicher; } }
-  return { kapitel: runde([...ist, ...fertig].sort((a, b) => a.von - b.von), dauer), gehoert: zahl.reduce((n, x) => n + x, 0), stellen: zahl.length };
+  // Ein kurzer Rest derselben Predigt nach einer Pause („Wir singen zum Schluss …“) ist kein eigenes Kapitel
+  const ganz = []; for (const k of [...ist, ...fertig].sort((a, b) => a.von - b.von)) { const v = ganz[ganz.length - 1]; if (v && k.kat === 'Predigt' && v.kat === 'Predigt' && k.titel === v.titel.replace(/ \(Fortsetzung\)$/, '') + ' (Fortsetzung)' && k.bis - k.von < 60 && k.von - v.bis <= 30) ganz[ganz.length - 1] = { ...v, bis: k.bis }; else ganz.push(k); }
+  return { kapitel: runde(ganz, dauer), gehoert: zahl.reduce((n, x) => n + x, 0), stellen: zahl.length };
 }
 
 // ---------- Vergleich ----------

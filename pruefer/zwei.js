@@ -103,7 +103,7 @@ async function lauf2() {
   const hoere = async (a, b, sprache = 'de') => { if (sprache === 'de' && b - a >= 60 && (d.gehoert || []).some(x => x[0] <= a + 3 && x[1] >= b - 3)) return d.text.filter(x => x[1] > a && x[0] < b); if (!passt(Date.now() - uhr, a, b)) { aus++; return []; } mal++; // Eröffnung schon in Durchlauf 1 gehört
     if (!ton) { ton = path.join(o, 'ton.flac'); await O.hole(weg(id) + 'ton.flac', ton); } sek += b - a; const t = (await OFF.erkenne(ton, a, b, sprache, 'gut', o)).filter(x => !erfunden(x[2])); gehoertes.push({ a, b, sprache, t }); return t; };
   // Lieder, die Durchlauf 1 nicht klären konnte, gründlicher hören
-  const V = await buch(), je = new Map(); for (const [n, t] of Object.entries(d.gelesen)) je.set(+n, await S.liesBild(async (s, a) => t[s + a] || '', V));
+  const V = await buch(), je = new Map(); for (const [n, t] of Object.entries(d.gelesen)) je.set(+n, await S.liesBild(async (s, a) => t[s + a] || '', V)); je.gelesen = d.gelesen;
   const m = await S.hoereLieder(d.ist, { folien: d.folien, gemeinde: S.nurGemeinde(g.datum, d, je) }, je, V, hoere, { text: d.text, gehoert: d.gehoert, ganz: true, ohne: erstes, darf: () => passt(Date.now() - uhr, 0, 29, LIEDZEIT) }); d.ist = m.musik; d.text = m.text; d.gehoert = m.gehoert;
   if (!d.datum) d.datum = g.datum; const r = await R.gottesdienst(d, hoere, async f => { const bild = path.join(o, 'bilder', String(f.bild).padStart(5, '0') + '.jpg'); if (!fs.existsSync(bild)) return ''; gelesen++; return nachlesen(bild); });
   // Lieder ohne Titel sind oft russisch

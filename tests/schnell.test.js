@@ -174,3 +174,13 @@ test('Verlesenes „Liedersschatz 649°“ zählt wie Liederschatz (18.08.2022)'
 test('Verlesenes Plus bei den Strophen: „814, 145+7“ (31.07.2022)', async () => {
   const x = await S.liesBild(async (s, art) => art === 'balken' ? s === 'deu' ? 'Wolga Gesangbuch 814, 145+7\n' : 'Сбезапдбисй 814, 1+5+7 =\n' : '', S.buch('GB 814: Wo Jesus ist')); a.deepEqual([x.titel, x.sicher], ['GB 814: Wo Jesus ist (Str. 1, 5, 7)', true]);
 });
+test('Dieselbe Nummer vor und nach der Predigt ist sicher, unter stehengebliebener Folie nicht (10.07.2022)', () => {
+  const lied = { kat: 'Gemeinsamer Gesang', art: 'Gemeinsamer Gesang', titel: 'GB 452: Mein Jesu', sicher: true }, f = (folien, l) => S.kapitel(l, { folien }, new Map([[1, lied], [2, null]])).map(k => !!k.unsicher);
+  a.deepEqual(f([{ von: 0, bis: 60, bild: 2 }, { von: 60, bis: 260, bild: 1 }, { von: 260, bis: 1900, bild: 2 }, { von: 1900, bis: 2020, bild: 1 }], [{ von: 70, bis: 250 }, { von: 1910, bis: 2010 }]), [false, false]);
+  a.deepEqual(f([{ von: 0, bis: 60, bild: 2 }, { von: 60, bis: 700, bild: 1 }], [{ von: 70, bis: 250 }, { von: 400, bis: 690 }]), [false, true]);
+});
+test('Auf der Folie steht nur der Titel, und so beginnt der Gesang (10.07.2022)', () => {
+  const f = (zeile, t) => { const je = new Map([[1, null], [2, null]]); je.gelesen = { 1: { deu6: 'Meine Zeit steht\nin deinen Händen.\n\n' + zeile + ' |\n' }, 2: {} }; const k = S.kapitel([{ von: 200, bis: 380 }], { folien: [{ von: 0, bis: 190, bild: 2 }, { von: 190, bis: 390, bild: 1 }] }, je, [[205, 215, t]], new Map(), [[199, 260]])[0]; return [k.titel, !!k.unsicher]; };
+  a.deepEqual(f('Sei still, mein Herz', 'Sei still, mein Herz, was immer dir geschieht.'), ['Sei still, mein Herz', false]);
+  a.deepEqual(f('Gottesdienst in Hennef', 'Sei still, mein Herz, was immer dir geschieht.'), ['Sei still, mein Herz, was immer dir geschieht', true]);
+});

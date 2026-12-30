@@ -227,6 +227,12 @@ function ausVerzeichnis(text, von, bis, verzeichnis) {
 }
 // An gewöhnlichen Donnerstagen singt fast immer nur die Gemeinde (Vortrag in 12 von 193). Zeigt keine Folie etwas anderes, ist ein Lied ohne Folie dann kein Vortragslied
 const nurGemeinde = (datum, F, je) => /^\d{4}-/.test(datum || '') && new Date(datum).getUTCDay() === 4 && !F.folien.some(q => { const d = je.get(q.bild); return d && K.MUSIK.includes(d.kat) && d.kat !== K.GESANG; });
+// Dieselbe Nummer steht nach mindestens 5 Minuten mit anderen Folien noch einmal da, etwa vor und nach der Predigt: Sie wurde neu gezeigt
+const neuGezeigt = (F, je, ab, q) => q.von > ab && F.folien.reduce((n, f) => n + (schluessel(je.get(f.bild)) !== schluessel(je.get(q.bild)) ? Math.max(0, Math.min(f.bis, q.von) - Math.max(f.von, ab)) : 0), 0) >= 300;
+// Auf der Folie steht nur der Titel („Sei still, mein Herz“), und genau so beginnt der Gesang: Dann stimmt der Titel
+function folienzeile(F, je, x, gehoert) {
+  const w = wortliste(gehoert).join(' ') + ' '; for (const q of F.folien) { const g = (je.gelesen || {})[q.bild]; if (!g || Math.min(q.bis, x.bis) - Math.max(q.von, x.von) < (x.bis - x.von) * .6) continue; for (const s of ['deubalken', 'deu6', 'deu3']) for (const r of String(g[s] || '').split('\n')) { const t = r.replace(/^[^\p{L}]+|[^\p{L}!?]+$/gu, ''), n = wortliste(t); if (n.length >= 3 && w.startsWith(n.join(' ') + ' ')) return t; } } return '';
+}
 // gehoert: [[von, bis]], wo wirklich gehört wurde; ohne ein einziges Wort im Lied spielt wohl das Orchester
 function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
   const r = []; l.forEach((x, i) => {
@@ -236,13 +242,13 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
     else if (sag) y = { ...k, kat: sag.kat, art: sag.art, titel: sag.titel, quelle: 'ansage', unsicher: true };
     // Ohne Folie und Ansage: Die Übertragung beginnt meist mitten im gemeinsamen Gesang; kurze Verse zum Schluss oder gleich nach einem Gemeindelied singt auch die Gemeinde
     else { const g = x.von < 20 || !i && x.von < 120 || i && lang <= 90 && (i === l.length - 1 || vor.kat === K.GESANG && x.von - vor.bis < 30), a = g || F.gemeinde ? K.GESANG : 'Weitere Lieder'; y = { ...k, kat: a, art: a, titel: '', quelle: 'keine', unsicher: true }; }
-    if (y.quelle === 'folie') y.folie = y.titel; if (y.quelle === 'folie' && vor && vor.folie === y.titel && vor.kat === y.kat) { y.unsicher = y.doppelt = true; const t = y.kat === K.GESANG && ausVerzeichnis(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { titel: t, quelle: 'worte' }); } // zweites Lied unter derselben Folie: Sie wurde wohl nicht umgestellt
+    if (y.quelle === 'folie') y.folie = y.titel; if (y.quelle === 'folie' && vor && vor.folie === y.titel && vor.kat === y.kat && !neuGezeigt(F, je, vor.bis, z.q)) { y.unsicher = y.doppelt = true; const t = y.kat === K.GESANG && ausVerzeichnis(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { titel: t, quelle: 'worte' }); } // zweites Lied unter derselben Folie: Sie wurde wohl nicht umgestellt
     if (y.auch) { // zwei Nummern möglich: Ansage oder gesungene Worte entscheiden
       const nah = text.filter(t => t[1] > x.von - 60 && t[0] < x.von + 60).map(t => t[2]).join(' '), gesagt = y.auch.filter(t => new RegExp('(?<!\\d)' + /\d+/.exec(t)[0] + '(?!\\d)').test(nah)), t = gesagt.length === 1 ? gesagt[0] : ausVerzeichnis(text, x.von, x.bis, new Map(y.auch.map(t => [t.split(': ')[0], t.slice(t.indexOf(': ') + 2)]))); if (t) { y.titel = t; delete y.unsicher; delete y.auch; } }
     if (i === l.length - 1 && lang <= 120 && !(y.quelle === 'folie' && !y.unsicher)) { const t = ausVersen(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
     if (y.quelle === 'keine' || y.quelle === 'ansage' && y.kat === K.GESANG && !y.titel) { const t = ausVerzeichnis(text, x.von, x.bis, verzeichnis); if (t) Object.assign(y, { kat: K.GESANG, art: K.GESANG, titel: t, quelle: 'worte' }); }
     if (y.quelle === 'keine' && y.kat !== K.GESANG && gedeckt(gehoert, x.von + 5, Math.min(x.bis, x.von + 55)) && wort(text.filter(t => t[0] >= x.von - 1 && t[0] < x.von + 60).map(t => t[2]).join(' ')) < 3) Object.assign(y, { kat: 'Orchester', art: 'Orchester' });
-    if (!y.titel && y.kat !== K.GESANG && y.kat !== 'Orchester') { y.titel = anfangsworte(text, x.von, x.bis); y.unsicher = true; } r.push(y);
+    if (!y.titel && y.kat !== K.GESANG && y.kat !== 'Orchester') { y.titel = anfangsworte(text, x.von, x.bis); y.unsicher = true; const t = y.titel && folienzeile(F, je, x, y.titel); if (t) { y.titel = t; delete y.unsicher; } } r.push(y);
   }); return r;
 }
 
