@@ -290,3 +290,7 @@ test('Fehlt bei der angesagten Nummer das Buch, wird die ganze Ansage gehört; m
 test('Abgekürzte Bibelbücher auf der Folie (03.04.2022)', () => {
   a.equal(R.bibelstelle(['Apostelgesch. 8, 26-38 }']), 'Apostelgeschichte 8, 26-38'); a.equal(R.bibelstelle(['1. Kor. 10, 16']), '1. Korinther 10, 16'); a.equal(R.bibelstelle(['Johannes 3, 16']), 'Johannes 3, 16'); a.equal(R.bibelstelle(['Wort. 3, 16']), '');
 });
+test('Donnerstag ganz ohne Folien: lange Reden sind Predigten (31.03.2022)', async () => {
+  const t = bau(['lied', 200], ['still', 8], ['rede', 1400], ['still', 8], ['lied', 180], ['still', 8], ['rede', 200], ['still', 8]), g = (von, bis, titel) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel, quelle: 'ansage' }), f = async datum => (await R.gottesdienst({ ...t, datum, gelesen: { 1: { deu3: 'Gottesdienst\n' } }, folien: [{ von: 0, bis: 2000, bild: 1 }], ist: [g(0, 200, ''), g(1616, 1796, 'GB 463: X')] }, sagt([]))).kapitel.find(k => k.bis - k.von > 1000).kat;
+  a.equal(await f('2022-03-31'), 'Predigt'); a.equal(await f('2022-04-03'), 'Berichte/Beiträge');
+});

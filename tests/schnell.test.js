@@ -190,7 +190,7 @@ test('Nur ein Liedtitel im Balken: „Neu gemacht“ (03.07.2022)', () => {
 });
 test('Zweimal angesagte Nummer mit Buch oder ganzer gesungener Titel sind sicher (03.07.2022)', () => {
   const V = S.buch('GL 396: Jesu, zieh zum Kreuze mich\nGL 472: Willst Du, Herr, Dein Lamm nicht leiten\nGL 26: Von Gnade'), f = (t, von = 200) => { const k = S.kapitel([{ von, bis: von + 180 }], { folien: [] }, new Map(), t.map(([a, b, s]) => [von + a, von + b, s]), V, [[von - 29, von + 28]])[0]; return [k.titel.slice(0, 6), !!k.unsicher]; };
-  a.deepEqual(f([[-20, -12, 'Wir singen gemeinsam das Lied 396.'], [-11, -5, 'Liederschatz 396.']]), ['GL 396', false]); a.deepEqual(f([[-11, -5, 'Liederschatz 396.']]), ['GL 396', true]);
+  a.deepEqual(f([[-20, -12, 'Wir singen gemeinsam das Lied 396.'], [-11, -5, 'Liederschatz 396.']]), ['GL 396', false]); a.deepEqual(f([[-11, -5, 'Liederschatz 396.']]), ['GL 396', false], 'Buch und eine einzige Nummer genügen'); a.deepEqual(f([[-20, -12, 'Das Lied 472.'], [-11, -5, 'Liederschatz 396.']]), ['GL 396', true], 'zwei verschiedene Nummern');
   a.deepEqual(f([[5, 12, 'Willst du, Herr, dein Lamm nicht leiten,']]), ['GL 472', false]); a.deepEqual(f([[5, 12, 'Willst du, Herr, dein Lamm nicht leiten,']], 40), ['GL 472', true], 'das erste Lied bleibt unsicher');
 });
 test('„216 1,3“ ist GB 216, und ein Wechsel der Strophen mitten im Lied trennt nicht (15.05.2022)', async () => {
