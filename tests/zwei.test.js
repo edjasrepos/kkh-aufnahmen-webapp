@@ -196,3 +196,7 @@ test('Ganzer Psalm auf der Folie, Versnummern mit Abstand (10.11.2022)', () => {
   a.deepEqual(R.bibelfolie({ deu3: 'Psalm 124\n\n1 Von David, ein Wallfahrtslied. Wäre der HERR nicht bei\nuns, 2 wäre der HERR nicht bei uns, 3 so verschlängen sie\n4 so ersäufte uns Wasser\n' }, null), { titel: 'Psalm 124' });
   a.equal(R.bibelfolie({ deu3: 'Gottesdienst\nPsalm 124\n10.11.2022\n' }, null), null);
 });
+test('Taufe nach der Predigt: Danach singt die Gemeinde „Ich bin getauft auf deinen Namen“ (23.10.2022)', async () => {
+  const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 40], ['rede', 60], ['still', 17], ['rede', 390], ['still', 5], ['lied', 100], ['still', 10], ['rede', 600]), f = titel => R.gottesdienst({ ...t, gelesen: texte, folien: folien(t.b.length / S.JE, [105, 1640, 2]), ist: [lied(0, 100), lied(1522, 1622, titel)] }, sagt([[1430, 1450, 'Der Herr segne dich und behüte dich.']]));
+  const art = r => r.kapitel.filter(k => k.von > 1000 && k.von < 1500).map(k => [k.art, Math.round(k.von / 10)]); a.deepEqual(art(await f('GB 235: Ich bin getauft auf deinen Namen')), [['Taufe', 105]]); a.ok(art(await f('GB 9: X')).every(k => k[0] === 'Predigt'));
+});

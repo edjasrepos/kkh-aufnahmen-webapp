@@ -61,7 +61,9 @@ function ablauf(lieder, ton, folien, dauer) {
     for (const p of g.predigt) if (p.ende) stuecke = stuecke.flatMap(([x, y]) => p.ende[1] > x + 60 && p.ende[1] < y - 20 ? [[x, p.ende[0]], [p.ende[1], y]] : [[x, y]]);
     const G = folien.filter(f => f.gedicht && Math.min(f.bis, g.e) - Math.max(f.von, g.a) >= 20 && !g.predigt.some(p => Math.min(f.bis, p.bis) - Math.max(f.von, p.von) > 10)); for (const f of G) for (const kante of [f.von, f.bis]) { const q = pause(ton.b, w.grenze, kante, 13, 13); if (q) stuecke = stuecke.flatMap(([x, y]) => q[1] > x + 5 && q[1] < y - 5 ? [[x, q[0]], [q[1], y]] : [[x, y]]); }
     for (const [x, y] of stuecke) { const unter = G.find(f => Math.min(f.bis, y) - Math.max(f.von, x) >= (y - x) * .6); if (unter) { g.teile.push({ von: x, bis: y, gedicht: true }); continue; } const p = g.predigt.find(p => x >= (p.schnitt ? p.schnitt[1] : g.a) - 3 && x < (p.ende ? p.ende[1] - 1 : p.bis)); g.teile.push({ von: x, bis: y, ...(p ? { predigt: true, titel: p.titel } : {}) }); }
-    g.teile.forEach((t, j) => { const v = g.teile[j - 1]; if (t.predigt && v && v.predigt && v.titel === t.titel && v.bis - v.von >= PREDIGT && t.bis - t.von >= 90 && t.bis - t.von <= 900) t.nachsatz = true; }); // Die Bibelfolie blieb stehen, aber nach langer Ruhe kommt noch etwas: oft die Taufe
+    g.teile.forEach((t, j) => { if (t.predigt && t.bis - t.von >= 90 && t.bis - t.von <= 900 && g.teile.slice(0, j).some(v => v.predigt && v.titel === t.titel && v.bis - v.von >= PREDIGT)) t.nachsatz = true; });
+    g.teile = g.teile.filter((t, j) => { const n = g.teile[j + 1]; if (!j || !t.predigt || !n || !n.nachsatz || n.titel !== t.titel || t.bis - t.von >= 90 || n.von - t.bis > 25) return true; n.von = t.von; return false; }); // der kurze Beginn davor gehört dazu
+    // Die Bibelfolie blieb stehen, aber nach langer Ruhe kommt noch etwas: oft die Taufe
     g.laenge = g.teile.reduce((n, t) => n + t.bis - t.von, 0);
   }
   // Lange Rede ohne Bibelfolie: Predigt, wenn sonst Predigten da sind oder keine Beiträge auf Folien; sonst unklar
@@ -252,7 +254,7 @@ async function gottesdienst(d, hoere, nachlesen = async () => '') {
   for (const f of folien) if (f.bibel && !f.bibel.titel) f.bibel.titel = await nachlesen(f);
   // Kurz vor dem Schlussvers klingt das gemeinsam gesprochene Amen manchmal wie ein Lied
   const n = d.ist.length, vorletztes = d.ist[n - 2], keins = vorletztes && vorletztes.quelle && vorletztes.quelle !== 'folie' && vorletztes.bis - vorletztes.von <= 45 && d.ist[n - 1].bis - d.ist[n - 1].von <= 95 && d.ist[n - 1].von - vorletztes.bis <= 30 ? vorletztes : null, ist = beichtablauf(d.ist.filter(k => k !== keins), d.text || []);
-  const dauer = Math.floor(d.b.length / JE), l = ablauf(ist, d, folien, dauer).map(k => k.nachsatz && tauf ? { ...k, tauf } : k), mit = async (a, e, sprache) => { const t = await hoere(a, e, sprache); zahl.push(e - a); return t; }, zahl = [], fertig = await nachhoeren(l, mit, d, d.datum);
+  const dauer = Math.floor(d.b.length / JE), l = ablauf(ist, d, folien, dauer).map(k => { const n = k.nachsatz && ist.find(x => x.von >= k.bis - 1); return k.nachsatz && (tauf || n && n.von - k.bis <= 60 && /ich bin getauft auf deinen/i.test(n.titel || '')) ? { ...k, tauf: true } : k; }), mit = async (a, e, sprache) => { const t = await hoere(a, e, sprache); zahl.push(e - a); return t; }, zahl = [], fertig = await nachhoeren(l, mit, d, d.datum);
   return { kapitel: runde([...ist, ...fertig].sort((a, b) => a.von - b.von), dauer), gehoert: zahl.reduce((n, x) => n + x, 0), stellen: zahl.length };
 }
 
