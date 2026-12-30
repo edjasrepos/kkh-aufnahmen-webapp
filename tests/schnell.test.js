@@ -209,3 +209,8 @@ test('Nummern aus einem Heftchen sind keine aus den Liederbüchern (14.02.2022)'
   a.equal(g('Lied Nummer 1 in den Heftchen, Verse 1, 2 und 7. Das im Gesangbuch, die Nummer 750, für die, die keine Heftchen haben, 750 im Gesangbuch. Lied Nummer 1 in den Heftchen, die erste zwei Verse und den letzten singen.'), 'GB 750: Komm, Sterblicher');
   a.equal(g('Nummer 16 in dem Heftchen. Es geht nach Haus. Nummer 16 im Heft.'), undefined); a.equal(g('1 im Gesangbuch, Gesangbuch 1'), 'GB 1: Ich, der Herr');
 });
+test('„1729 im Russischen“ zweimal angesagt ist sicher (30.12.2021)', () => {
+  const V = S.buch('Песнь возрождения 1729: К Тебе спешат\nПеснь возрождения 172: Слава'), f = s => { const k = S.kapitel([{ von: 200, bis: 380 }], { folien: [] }, new Map(), s.map(t => [180, 190, t]), V, [[171, 228]])[0]; return [k.titel.slice(0, 21), !!k.unsicher]; };
+  a.deepEqual(f(['1729. 1729 im Russischen.']), ['Песнь возрождения 1729'.slice(0, 21), false]); a.equal(f(['Nummer 1729. Nein, 172 im Russischen.'])[1], true);
+});
+test('Aufzählung angesagter Strophen wie auf der Folie (30.12.2021)', () => { a.equal(S.strophen(', 1, 2, 7, 8'), ' (Str. 1-2, 7-8)'); a.equal(S.strophen(', 1-3'), ' (Str. 1-3)'); });
