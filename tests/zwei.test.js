@@ -266,3 +266,7 @@ test('Fehlt der Anfang des Gesangs, wird er am Stück nachgehört (02.10.2022)',
   a.equal(Z.anfangFehlt(k, alt), true); a.equal(Z.anfangFehlt(k, [[108, 115, 'Ich danke dir heute'], ...alt]), false); a.equal(Z.anfangFehlt(k, []), false);
   a.equal(Z.besser(k, [[101, 120, 'Ich danke dir, Vater im Himmel.'], ...alt], alt).titel, 'Ich danke dir, Vater im Himmel'); a.equal(Z.besser(k, alt, alt).titel, k.titel); a.equal(Z.besser(k, [], alt).titel, k.titel);
 });
+test('Lange Rede ohne Folie zwischen demselben Gemeindelied ist die Predigt (28.04.2022)', async () => {
+  const f = async nach => { const t = bau(['lied', 200], ['still', 8], ['rede', 1400], ['still', 8], ['lied', 180], ['still', 8], ['rede', 200], ['still', 8]), g = (von, bis, titel) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel, quelle: 'folie' }); return (await R.gottesdienst({ ...t, gelesen: { 1: { deu3: 'Gottesdienst\n' } }, folien: [{ von: 0, bis: 2000, bild: 1 }], ist: [g(0, 200, 'GB 344: Mein Jesu (Str. 1-3)'), g(1616, 1796, nach)] }, sagt([]))).kapitel.filter(k => k.bis - k.von > 1000).map(k => k.kat); };
+  a.deepEqual(await f('GB 344: Mein Jesu'), ['Predigt']); a.deepEqual(await f('GB 34: Anderes'), ['Berichte/Beiträge']);
+});

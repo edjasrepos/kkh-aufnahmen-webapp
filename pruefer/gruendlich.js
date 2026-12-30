@@ -67,7 +67,9 @@ function ablauf(lieder, ton, folien, dauer) {
     g.laenge = g.teile.reduce((n, t) => n + t.bis - t.von, 0);
   }
   // Lange Rede ohne Bibelfolie: Predigt, wenn sonst Predigten da sind oder keine Beiträge auf Folien; sonst unklar
-  for (const g of luecken) if (!g.predigt.length) for (const t of g.teile) if (t.bis - t.von >= PREDIGT) { t.lang = true; if (mitFolie) t.predigt = true; }
+  // Ganz ohne Bibelfolien: Eine lange Rede zwischen zwei Teilen desselben Gemeindeliedes ist die Predigt
+  const buchnummer = k => k && k.kat === K.GESANG && /^(?:GB|GL) \d+:/.test(k.titel || '') ? k.titel.split(':')[0] : '', gerahmt = g => { const j = m.findIndex(k => k.von >= g.e - 1), v = buchnummer(m[j - 1]); return j > 0 && !!v && v === buchnummer(m[j]); };
+  for (const g of luecken) if (!g.predigt.length) for (const t of g.teile) if (t.bis - t.von >= PREDIGT) { t.lang = true; if (mitFolie || gerahmt(g)) t.predigt = true; }
   // Nach dem Gottesdienst: Beginnt eine lange Rede ohne Bibelfolie mehr als 85 Minuten nach der ersten Predigt, ist es ein Bericht (das Schlussgebet kommt sonst nach 79 bis 93 Minuten)
   const beginn = luecken.flatMap(g => g.teile).find(t => t.predigt || t.lang); let danach = luecken.length; luecken.forEach((g, i) => { for (const t of g.teile) if (t.lang && beginn && t.von - beginn.von > 5100) { delete t.predigt; delete t.lang; t.bericht = true; danach = Math.min(danach, i); } });
   // Beichte: rund 2:20 Rede zwischen zwei kurzen Versen, bald nach einer Predigt. Dann folgt später das Abendmahl
@@ -264,7 +266,7 @@ async function gottesdienst(d, hoere, nachlesen = async () => '') {
   // „Aus dem Lied 42, die Strophen 1 bis 3“, und nach der Predigt steht GB 42 auf der Folie: Es ist dasselbe Lied
   for (const [i, k] of ist.entries()) { if (k.kat !== K.GESANG || k.titel) continue; const m = [...alles.filter(t => t[1] > k.von - 50 && t[0] < k.von + 2).map(t => t[2]).join(' ').matchAll(/(?<!\d)(\d{1,4}),? (?:die )?(?:Strophen?|Verse?) (\d{1,2})(?:(?: bis |\s?[-–]\s?)(\d{1,2}))?/gi)].pop(), q = m && ist.find(x => x !== k && !x.unsicher && (x.titel || '').startsWith('GB ' + m[1] + ':')); if (q) { ist[i] = { ...k, titel: q.titel.replace(/ \((?:Str|letzter).*\)$/, '') + ' (Str. ' + m[2] + (m[3] ? '-' + m[3] : '') + ')', quelle: 'ansage' }; delete ist[i].unsicher; } }
   // Steht „Evangelisation“ auf der neutralen Folie, sind die langen Ansprachen ohne Bibelfolie Predigten
-  if (folien.some(f => ['deu6', 'deu3'].some(n => /(?:^|\n)\W*Evangelisation\W*(?:\n|$)/.test((d.gelesen[f.bild] || {})[n] || '')))) { let n = 0; for (const [i, k] of fertig.entries()) if (k.kat === BEITRAG && !k.titel && k.bis - k.von >= 600) fertig[i] = { ...k, kat: 'Predigt', art: 'Predigt', titel: 'Evangelisation' + (n++ ? ' (Fortsetzung)' : ''), unsicher: false }; }
+  if (folien.some(f => ['deu6', 'deu3'].some(n => /(?:^|\n)\W*Evangelisation\W*(?:\n|$)/.test((d.gelesen[f.bild] || {})[n] || '')))) { let n = 0; for (const [i, k] of fertig.entries()) if ((k.kat === BEITRAG || k.kat === 'Predigt') && !k.titel && k.bis - k.von >= 600) fertig[i] = { ...k, kat: 'Predigt', art: 'Predigt', titel: 'Evangelisation' + (n++ ? ' (Fortsetzung)' : ''), unsicher: false }; }
   // Ein kurzer Rest derselben Predigt nach einer Pause („Wir singen zum Schluss …“) ist kein eigenes Kapitel
   const ganz = []; for (const k of [...ist, ...fertig].sort((a, b) => a.von - b.von)) { const v = ganz[ganz.length - 1]; if (v && k.kat === 'Predigt' && v.kat === 'Predigt' && k.titel === v.titel.replace(/ \(Fortsetzung\)$/, '') + ' (Fortsetzung)' && (k.bis - k.von < 60 || v.bis - v.von < 120) && k.von - v.bis <= 30) ganz[ganz.length - 1] = { ...v, bis: k.bis }; else ganz.push(k); }
   return { kapitel: runde(ganz, dauer), gehoert: zahl.reduce((n, x) => n + x, 0), stellen: zahl.length };
