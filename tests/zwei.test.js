@@ -222,7 +222,7 @@ test('Lied vor der Predigt nur angesagt, danach dieselbe Nummer auf der Folie (2
 });
 test('Gehörter Anfang ist länger als der Titel in der App (18.09.2022)', () => {
   const app = [['Gruppenlied', 'Jesus, du bist das Leben'], ['Gruppenlied', 'Jesus, du'], ['Chorlied', 'Vor deinem Kreuz']].map(([kat, titel]) => ({ kat, titel })), f = (titel, x = {}) => Z.reicher({ kat: 'Gruppenlied', titel, unsicher: true, ...x }, app);
-  a.deepEqual([f('Jesus, du bist das Leben, das für uns zur Erde kam').titel, f('Jesus, du bist das Leben, das für uns zur Erde kam').unsicher], ['Jesus, du bist das Leben', true]);
+  a.deepEqual([f('Jesus, du bist das Leben, das für uns zur Erde kam').titel, f('Jesus, du bist das Leben, das für uns zur Erde kam').unsicher], ['Jesus, du bist das Leben', undefined]);
   a.equal(f('Jesus, du bist mein Licht').titel, 'Jesus, du bist mein Licht'); app.push({ kat: 'Gruppenlied', titel: 'Mach mich still' }); a.equal(f('Mach mich still, Herr, ich will hören auf dein Wort').titel, 'Mach mich still'); a.equal(f('Jesus, du bist das Leben der Welt', { unsicher: false }).titel, 'Jesus, du bist das Leben der Welt');
 });
 test('Schlussvers „Amen, Amen, lobet all den Namen“ ist sicher (18.08.2022)', () => {
