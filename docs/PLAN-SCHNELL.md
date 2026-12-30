@@ -120,3 +120,5 @@ Das erste Gemeindelied (Beginn in der ersten Minute) bleibt immer „unsicher“
 - Dauert einer länger als 70 Minuten, wird er einmal neu angestoßen, danach übersprungen. Nach zwei solchen hintereinander hört das Programm auf.
 - Vier Vergleiche mit unbekannten Gottesdiensten (Abendmahl, Taufe, Donnerstag, Sonntag): 54 von 54 Liedern gefunden, 53 mit richtiger Art, „Nur Lieder“ 8 von 8; nach Durchlauf 1 sofort sicher 40, alle richtig; andere Kapitel 31 von 35; 22 von 93 unsicher; im Schnitt 14:50 Minuten.
 - Danach ergänzt: Beichte, Einsetzungsworte, Schlussverse an späteren Zeilen, russische Predigt.
+
+**Ganz am Ende des Altbestands zu tun (Edja, 30.12.2026):** Das Aufheben des Gehörten aus Durchlauf 2 wieder ausbauen (`gehoert` in `lauf2.json`, `pruefer/zwei.js`) und das bis dahin Gespeicherte bei Cloudflare löschen.
