@@ -13,7 +13,7 @@ const Spieler = (() => {
   const TONBEFEHL = { playVideo: () => spieleTon(), pauseVideo: () => ton.pause(), seekTo: x => { ton.currentTime = x; }, setPlaybackRate: x => { ton.playbackRate = x; } };
   const tonLaenge = () => { if (Number.isFinite(ton.duration) && ton.duration > 0) gesamt = ton.duration; };
   function baueTon() {
-    ton = new Audio(); ton.preload = 'auto'; sperreFunk(); const bei = (was, f) => ton.addEventListener(was, () => { if (rahmen === ton) f(); });
+    ton = new Audio(); ton.preload = 'auto'; const bei = (was, f) => ton.addEventListener(was, () => { if (rahmen === ton) f(); });
     bei('loadedmetadata', () => { tonLaenge(); if (Math.abs(ton.currentTime - beginn) > 1) ton.currentTime = beginn; ton.playbackRate = tempo; }); bei('durationchange', tonLaenge);
     bei('playing', () => { tonNeu = false; stand(1, ton.currentTime); melde(''); sperrbild(); }); bei('waiting', () => { stand(3); stelle(); }); bei('pause', () => { if (!ton.ended) stand(2); stelle(); }); bei('ended', () => stand(0));
     bei('timeupdate', () => { if (ton.readyState && !ton.seeking) { stand(undefined, ton.currentTime); stelle(); } }); bei('seeking', () => stelle()); bei('seeked', () => stelle()); bei('ratechange', () => stelle());
@@ -25,13 +25,10 @@ const Spieler = (() => {
   // ---------- Lautsprecher im WLAN ----------
   // Das Symbol im Android-Bedienfeld gehört dem System und lässt sich von hier nicht steuern. Der Browser hat für WLAN-Lautsprecher eine eigene Auswahl. Bei YouTube steckt sie im Player selbst.
   const FUNK = { NotFoundError: 'Kein Lautsprecher gefunden. Handy und Lautsprecher müssen im selben WLAN sein.', NotSupportedError: 'Dieser Browser kann die Aufnahme nicht auf einen Lautsprecher übertragen.' };
-  let funk = null, funkUhr = 0;
-  // Android: Ton bleibt auf dem Handy, bis jemand den Lautsprecher-Knopf antippt; sonst könnte der Browser von selbst übertragen. Nicht am iPhone, dort hinge AirPlay daran.
-  function sperreFunk() { clearTimeout(funkUhr); if (/Android/i.test(navigator.userAgent) && ton.remote && ton.remote.state === 'disconnected') ton.disableRemotePlayback = true; }
+  let funk = null;
   function baueFunk() {
     funk = document.createElement('button'); funk.type = 'button'; funk.id = 'sFunk'; funk.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6M3 11.500a7.500 7.500 0 0 1 7.500 7.500M3 15.200a3.800 3.800 0 0 1 3.800 3.800M3 19h.01"/></svg>';
-    funk.onclick = async () => { melde(''); clearTimeout(funkUhr); ton.disableRemotePlayback = false; try { await ton.remote.prompt(); clearTimeout(funkUhr); funkUhr = setTimeout(sperreFunk, 3e4); } catch (e) { sperreFunk(); if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') melde(FUNK[e.name] || 'Die Lautsprecher-Auswahl lässt sich gerade nicht öffnen. Bitte noch einmal versuchen.'); } }; // NotAllowedError: Auswahl ohne Lautsprecher geschlossen. Nach der Wahl erst später sperren, sonst bräche der Aufbau ab
-    ton.remote.addEventListener('disconnect', sperreFunk);
+    funk.onclick = async () => { melde(''); try { await ton.remote.prompt(); } catch (e) { if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') melde(FUNK[e.name] || 'Die Lautsprecher-Auswahl lässt sich gerade nicht öffnen. Bitte noch einmal versuchen.'); } }; // NotAllowedError: Auswahl ohne Lautsprecher geschlossen
     for (const was of ['connecting', 'connect', 'disconnect']) ton.remote.addEventListener(was, zeigeFunk);
   }
   function zeigeFunk() {
