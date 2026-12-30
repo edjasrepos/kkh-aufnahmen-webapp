@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.16'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.17'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -386,7 +386,7 @@
       if (g && li.hidden && letzteGruppe !== id) { g.klappe(true); vonSelbst = id; } letzteGruppe = id;
     }
     if (!li || li.hidden) { folgtKapitel = ''; return los(); }
-    if (neu || sprungZu >= 0) { kopf.style.setProperty('--unter', $('qFeld').offsetHeight + 'px'); kopf.classList.add('oben'); scrollBy(0, li.getBoundingClientRect().top - $('qFeld').offsetHeight - kopf.getBoundingClientRect().height); sprungZu = scrollY; } folgtKapitel = was;
+    if (neu || sprungZu >= 0) { kopf.classList.add('oben'); scrollBy(0, li.getBoundingClientRect().top - $('qFeld').offsetHeight - kopf.getBoundingClientRect().height); sprungZu = scrollY; } folgtKapitel = was;
   }
   // Geschwindigkeit wählen, Stufen wie bei YouTube, 1x in der Mitte
   for (const b of document.querySelectorAll('.tempo')) b.onclick = () => {
@@ -421,6 +421,7 @@
   const WENIGE = 30, frisch = () => ({ alle: null, einzeln: new Map() }); let aktuelle = [], gefiltert = false, wenige = false, suchKlappe = frisch(), filterKlappe = frisch(); const listenKlappe = frisch(), neueSuche = () => { suchKlappe = frisch(); }, neuerFilter = () => { filterKlappe = frisch(); };
   const sucht = () => !!($('q').value.trim() || $('fehlt').checked || (!$('lUnsicher').hidden && $('unsicher').checked)), klappe = () => sucht() ? suchKlappe : gefiltert ? filterKlappe : listenKlappe;
   const alleZu = () => klappe().alle ?? !(sucht() || (gefiltert && wenige)), istZu = id => { const k = klappe(); return k.einzeln.has(id) ? k.einzeln.get(id) : alleZu() && !(k.alle === null && aktuelle.includes(id)); };
+  new ResizeObserver(() => document.documentElement.style.setProperty('--unter', $('qFeld').offsetHeight + 'px')).observe($('qFeld')); // darunter bleibt der Kopf des offenen Gottesdienstes stehen
   function zeigeKlappen() {
     for (const b of document.querySelectorAll('#videos .video')) {
       const zu = istZu(b.dataset.gottesdienst), k = b.querySelector('.vpfeil'); if (!zu && b.fuelle) { b.fuelle(); b.fuelle = null; } b.classList.toggle('zu', zu); b.querySelector('ul').hidden = zu; k.setAttribute('aria-expanded', !zu);
@@ -479,9 +480,12 @@
     const imZeitraum = v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis));
     const baue = (v, alle, l, suche) => () => {
       const b = el('section', null, 'video'); b.dataset.gottesdienst = v.id; const kopfz = el('div', null, 'vkopf'), t = el('div'), ul = el('ul');
-      t.append(el('h2', tagKurz(v.datum)), el('p', unterzeile(v, l.length), 'leise'));
+      t.append(el('h2', tagKurz(v.datum))); const unter = el('p', unterzeile(v, l.length), 'leise vunter'); // steht unter dem Kopf: Beim Scrollen bleibt nur die Zeile mit dem Datum stehen
       const pfeil = el('button', null, 'vpfeil'); pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum));
-      pfeil.onclick = t.onclick = () => { klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); folge(); }; const pk = ganzKnopf(v, l); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
+      pfeil.onclick = t.onclick = unter.onclick = () => {
+        klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); folge();
+        const hoch = b.getBoundingClientRect().top - $('qFeld').getBoundingClientRect().bottom; if (istZu(v.id) && hoch < 0) scrollBy(0, hoch); // mitten drin zugeklappt: bei diesem Gottesdienst bleiben
+      }; const pk = ganzKnopf(v, l); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && !K.nurTon(v.id) && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && !K.nurTon(v.id) && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
@@ -508,7 +512,7 @@
         a.type = 'button'; a.onclick = () => p.click(); const info = el('span', null, 'leise'); if (live) info.append(el('time', 'Live'), ' '); info.append(live ? 'Kapitel kommen nach und nach' : K.wartetNoch(v, jetzt()) ? 'Kapitel folgen' : 'Ohne Kapitel'); d.append(el('strong', ganzerEintrag(v).titel), info); a.append(d); kn.append(p); li.append(a, kn); ul.prepend(li);
       }
       };
-      b.append(kopfz, ul); return b;
+      b.append(kopfz, unter, ul); return b;
       };
     const worte = K.woerter($('q').value), aehnliche = [], gezeigte = [], bleibt = {}; // bleibt: Zahl je Inhalt nach Suche, Zeit und Sonstige, ohne die Auswahl der Inhalte selbst
     const bloecke = sichtbare().filter(v => v.id === gesucht || imZeitraum(v)).map(v => {

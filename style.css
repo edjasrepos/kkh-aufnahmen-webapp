@@ -122,7 +122,6 @@ body.auto { overflow: hidden; }
 #q { padding-right: 48px; } #q::-webkit-search-cancel-button { display: none; } #qLeer { position: absolute; right: 0; top: 12px; bottom: 10px; width: 48px; padding: 0; border: 0; } #qLeer svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } #q:placeholder-shown + #qLeer { display: none; }
 /* Gottesdienste ein- und ausklappen */
 :is(#alleKlappen, #allePl) { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; flex: none; margin-left: -2px; color: var(--leise); } :is(#alleKlappen, #allePl) svg, .vpfeil svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } :is(#alleKlappen, #allePl).zu .iEin, :is(#alleKlappen, #allePl):not(.zu) .iAus { display: none; } #anzahl { white-space: nowrap; }
-.vkopf.oben { position: sticky; top: var(--unter); z-index: 1; } /* über dem laufenden Kapitel */
 .vpfeil { width: 44px; height: 44px; margin: -9px -12px 0 -11px; padding: 0; border: 0; border-radius: 50%; flex: none; color: var(--leise); } .vkopf > div { cursor: pointer; } .video.zu { padding: 14px 0 8px; border-bottom: 1px solid var(--linie); } .zu .vpfeil svg { transform: rotate(-90deg); } .zu h2 { font-size: 18px; } .video ul[hidden] { display: none; }
 @media (max-width: 380px) { #treffer { gap: 4px; } #tKnoepfe { gap: 2px; } #treffer .pille { padding: 4px 12px 4px 8px; } #treffer button:not(.pille) { width: 42px; } }
 @media (max-width: 340px) { #treffer button:not(.pille) { width: 38px; } }
@@ -165,9 +164,10 @@ nav button { gap: 0; padding: 4px 4px 5px; }
 @media (max-width: 380px) { #spieler.ton:not(.klein, .auto) #sBild { width: 63px; } } /* quadratisch, sonst hängt der Lautsprecher-Knopf neben dem Bild */
 /* Liste Aufnahmen: Titel über die freie Breite, Zeit und Art darunter */
 .kapitel .eintrag, .kapitel .leise { line-height: 1.3; } .kapitel .leise { display: block; margin: 1px 0 0; } .kapitel time { font-size: inherit; margin-right: 4px; }
-.vkopf h2 { font-size: 20px; line-height: 1.25; margin: 0; } .vkopf p { margin: 0; line-height: 1.3; } .video { padding-top: 12px; } .video ul { margin-top: 0; }
+.vkopf h2 { font-size: 20px; line-height: 1.25; margin: 0; } .vunter { margin: 0; padding-left: 31px; line-height: 1.3; cursor: pointer; } .video { padding-top: 12px; } .video ul { margin-top: 0; }
 /* Offener Gottesdienst: getönter Kopf über die ganze Breite. Gruppen darin: Pfeil rechts, Inhalt mit Linie */
-.video:not(.zu) .vkopf { background: light-dark(#f6ecee, #33191e); margin: 0 -16px; padding: 10px 16px 8px; } .video:not(.zu) li:first-child { border-top: 0; }
+.video:not(.zu) :is(.vkopf, .vunter) { background: light-dark(#f6ecee, #33191e); margin: 0 -16px; } .video:not(.zu) .vkopf { position: sticky; top: var(--unter, 66px); z-index: 1; padding: 8px 16px 5px; } .video:not(.zu) .vunter { padding: 0 16px 6px 47px; } .video:not(.zu) li:first-child { border-top: 0; }
+.vkopf > :is(.vpfeil, .spielknopf, .punkte) { margin-bottom: -12px; } /* die Tippflächen sind höher als die Zeile */
 .gauf svg { fill: none; stroke: var(--leise); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); } [aria-expanded=true] + .knoepfe .gauf svg { transform: none; }
 .ingruppe { margin-left: 4px; padding-left: 14px; border-left: 3px solid var(--akzent); } .gleich .art { display: none; }
-@media (max-width: 380px) { .vkopf { gap: 5px; } .vkopf h2, .zu h2 { font-size: 19px; } .vkopf .spielknopf { min-width: 40px; } } /* Datum in einer Zeile */
+@media (max-width: 380px) { .vkopf { gap: 5px; } .vunter { padding-left: 26px; } .video:not(.zu) .vunter { padding-left: 42px; } .vkopf h2, .zu h2 { font-size: 19px; } .vkopf .spielknopf { min-width: 40px; } } /* Datum in einer Zeile */
