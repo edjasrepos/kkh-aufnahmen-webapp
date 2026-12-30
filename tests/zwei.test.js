@@ -222,7 +222,7 @@ test('Lied vor der Predigt nur angesagt, danach dieselbe Nummer auf der Folie (2
 });
 test('Gehörter Anfang ist länger als der Titel in der App (18.09.2022)', () => {
   const app = [['Gruppenlied', 'Jesus, du bist das Leben'], ['Gruppenlied', 'Jesus, du'], ['Chorlied', 'Vor deinem Kreuz']].map(([kat, titel]) => ({ kat, titel })), f = (titel, x = {}) => Z.reicher({ kat: 'Gruppenlied', titel, unsicher: true, ...x }, app);
-  a.deepEqual([f('Jesus, du bist das Leben, das für uns zur Erde kam').titel, f('Jesus, du bist das Leben, das für uns zur Erde kam').unsicher], ['Jesus, du bist das Leben', undefined]);
+  a.deepEqual([f('Jesus, du bist das Leben, das für uns zur Erde kam').titel, f('Jesus, du bist das Leben, das für uns zur Erde kam').unsicher], ['Jesus, du bist das Leben', true]);
   a.equal(f('Jesus, du bist mein Licht').titel, 'Jesus, du bist mein Licht'); app.push({ kat: 'Gruppenlied', titel: 'Mach mich still' }); a.equal(f('Mach mich still, Herr, ich will hören auf dein Wort').titel, 'Mach mich still'); a.equal(f('Jesus, du bist das Leben der Welt', { unsicher: false }).titel, 'Jesus, du bist das Leben der Welt');
 });
 test('Schlussvers „Amen, Amen, lobet all den Namen“ ist sicher (18.08.2022)', () => {
@@ -333,4 +333,16 @@ test('„Dass wir getauft sind“ in der Predigt ist keine Taufe (05.12.2021)', 
 test('„2.Kö 13, 21 - 22“ und die frühe Ansage „wir hören ein Chorlied“ (14.11.2021)', () => {
   const b = t => R.bibelstelle([t]); a.equal(b('| 6,\n2 2.Kö 13, 21 - 22\n'), '2. Könige 13, 21-22'); a.equal(b('1 Kor 13, 1-3'), '1. Korinther 13, 1-3'); a.equal(b('1 Uhr 13, 5-6'), ''); a.equal(b('2 Personen 3, 4-5'), '');
   const k = (vor, t) => S.kapitel([{ von: 585, bis: 849 }], { folien: [] }, new Map(), [[585 - vor, 585 - vor + 3, t]], new Map(), [])[0].kat; a.equal(k(51, 'Setzet euch, wir hören ein Chorlied.'), 'Chorlied'); a.equal(k(80, 'Wir hören ein Chorlied.'), 'Weitere Lieder');
+});
+
+test('Titel ohne Nummer in den sicheren Titeln der App nachschlagen', () => {
+  const k = (kat, titel, x = {}) => ({ kat, titel, ...x }), liste = S.liedliste([k('Chorlied', 'Leise rauscht der alte Brunnen'), k('Gruppenlied', 'Leise rauscht der alte Brunnen'), k('Kinderchor', 'Bunte Vögel ziehen weiter'), k('Chorlied', 'Vielleicht verhört', { unsicher: true }), k(K.GESANG, 'GB 7: Mit Nummer'), k('Orchester', 'Orchester'), k('Predigt', 'Johannes 3, 16')]);
+  a.deepEqual(liste, ['Leise rauscht der alte Brunnen', 'Bunte Vögel ziehen weiter']);
+  const lied = (x = {}) => ({ von: 100, bis: 250, kat: 'Gruppenlied', art: 'Gruppenlied', titel: '', unsicher: true, quelle: 'folie', ...x }), f = (text, x) => { const r = Z.nachschlagen(lied(x), text, liste); return [r.titel, !!r.unsicher, r.kat]; };
+  a.deepEqual(f([[80, 90, 'Wir hören jetzt das Lied Leise rauscht der alte Brunnen']]), ['Leise rauscht der alte Brunnen', false, 'Gruppenlied']); // angesagt; die Art bleibt
+  a.deepEqual(f([[80, 90, 'Leise rauscht der alte Brunnen']], { quelle: 'keine' }), ['Leise rauscht der alte Brunnen', true, 'Gruppenlied']); // Art nicht belegt
+  a.deepEqual(f([[104, 110, 'bunte Vögel ziehen heut']]), ['Bunte Vögel ziehen weiter', true, 'Gruppenlied']); // nur gesungen
+  a.deepEqual(f([[104, 110, 'der Vögel ziehen viele']]), ['', true, 'Gruppenlied']); // zu wenig
+  a.deepEqual(f([[104, 110, 'Am Morgen singen wir ein Lied']].concat([[120, 130, 'und weiter geht es durch das Land mit frohem Schritt']], [[180, 190, 'bunte Vögel ziehen weiter']])), ['', true, 'Gruppenlied']); // mitten im Lied, der Anfang heißt anders
+  a.deepEqual(f([[80, 90, 'Leise rauscht der alte Brunnen']], { titel: 'Von der Folie', unsicher: false }), ['Von der Folie', false, 'Gruppenlied']); a.deepEqual(f([[80, 90, 'Leise rauscht der alte Brunnen']], { kat: K.GESANG }), ['', true, K.GESANG]);
 });

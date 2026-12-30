@@ -226,6 +226,20 @@ function mitVersen(verzeichnis, titel) { const m = new Map(), l = []; for (const
 function ausVersen(text, von, bis, verzeichnis) {
   const w = wortliste(text.filter(x => x[0] >= von - 3 && x[0] < bis).map(x => x[2]).join(' ')); let best = null; for (const [worte, t] of VERSE.get(verzeichnis) || []) for (let i = 0; i < w.length; i++) if (worte.includes(w[i])) { const da = new Set(w.slice(i, i + worte.length + 5)), n = worte.filter(x => da.has(x)).length; if (n >= 3 && n / worte.length >= .75 && (!best || n > best.n)) best = { n, t }; } return best ? best.t : '';
 }
+// Titel ohne Nummer (Chor, Gruppen, Kinder, Orchester) aus der App, wie VERZEICHNIS-LIEDER.md: nur sichere, häufigste Schreibweise zuerst
+function liedliste(kapitel) {
+  const l = new Map(); for (const k of kapitel) { const t = (k.titel || '').trim(), w = wortliste(t).join(' '); if (!K.istMusik(k) || k.unsicher || !w || w === wortliste(k.kat).join(' ') || /^(?:GB|GL|Песнь возрождения)\s*\d/.test(t)) continue; const x = l.get(w) || new Map(); l.set(w, x); x.set(t, (x.get(t) || 0) + 1); }
+  return [...l.values()].map(x => [...x].sort((a, b) => b[1] - a[1])[0][0]);
+}
+// Angesagter Titel: sicher. Nur im Gesang gehört: der ganze Titel oder drei Worte hintereinander, nicht nur Allerweltsworte und nur bei einem Lied; bleibt unsicher
+// Titel sind fast immer die Anfangsworte. Ist der Anfang zu hören, zählt deshalb nur, was dort steht: Mitten im Lied kommen auch die Titel anderer Lieder vor
+function ausListe(text, von, bis, liste) {
+  const worte = t => wortliste(t).map(w => w.replace(/(.)\1/gu, '$1').replace(/^oh$/, 'o')), satz = l => ' ' + l.flatMap(x => worte(x[2])).join(' ') + ' ', gesang = text.filter(x => x[0] >= von - 3 && x[0] < bis && wortliste(x[2]).length >= 3).sort((a, b) => a[0] - b[0]);
+  const sag = satz(text.filter(x => x[1] > von - 60 && x[0] < von - 1)), alles = satz(gesang), lied = gesang.length && gesang[0][0] <= von + 25 ? ' ' + alles.trim().split(' ').slice(0, 14).join(' ') + ' ' : alles;
+  const eigen = l => l.filter(w => w.length > 2 && !KLEIN.has(w)).length, da = liste.map(t => ({ t, w: worte(t.replace(/\(.*\)/, '')) })), ganz = wo => da.filter(x => x.w.length >= 3 && eigen(x.w) >= 2 && wo.includes(' ' + x.w.join(' ') + ' '));
+  const eins = (l, sicher) => { const m = Math.max(...l.map(x => x.w.length)), b = l.filter(x => x.w.length === m); return b.length === 1 ? { titel: b[0].t, sicher } : null; }, a = ganz(sag), b = a.length ? a : ganz(lied); if (b.length) return eins(b, !!a.length);
+  const c = da.filter(x => [0, 1].some(i => { const d = x.w.slice(i, i + 3); return d.length === 3 && eigen(d) >= 2 && lied.includes(' ' + d.join(' ') + ' '); })); return c.length === 1 ? { titel: c[0].t, sicher: false } : null;
+}
 // „Morgen ist das große Licht“ (Kinderchor) ist nicht „Morgen ist das schönste Licht“: Hat ein Titel nur wenige eigene Worte, müssen alle stimmen
 const KLEIN = new Set('der die das des dem den ein eine einen einem einer und ist sind war bin bist hat hast ich wir ihr sie uns mir mich dir dich sich mein meine meinem meinen dein deine deinem deinen sein seine unser auf aus bei für mit von vor zum zur nach nicht noch nur als wie was wer dass daß doch auch will willst jesus jesu christus christi herr herrn gott gottes'.split(' '));
 function ausVerzeichnis(text, von, bis, verzeichnis) {
@@ -355,5 +369,5 @@ async function nachrechnen(datei) {
   }
   const s = summe(alle); for (const [n, t] of TEXT) console.log(t + ': ' + s[n]);
 }
-module.exports = { strophen, gesagteStrophen, ohneHeft, SCHATZ, wortliste, mitVersen, nurGemeinde, balkenNummer, JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, balken, folge, kapitel, ausVerzeichnis, hoereLieder, wechselnd, unterKinder, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
+module.exports = { strophen, gesagteStrophen, ohneHeft, SCHATZ, wortliste, mitVersen, nurGemeinde, balkenNummer, JE, REGEL, klang, deutlich, stuecke, lieder, buch, nummer, ansage, anfangsworte, deute, liesFolien, liesBild, balken, folge, kapitel, ausVerzeichnis, liedliste, ausListe, hoereLieder, wechselnd, unterKinder, rest, zeilen, tonAus, lesen, vergleiche, summe, TEXT };
 if (require.main === module) (async () => { if (process.argv[2] === 'nachrechnen' && process.argv[3]) return nachrechnen(process.argv[3]); if (process.argv[2] !== 'test') throw panne('Unbekannter Schritt.'); const n = Number(process.argv[3] || 3); if (!Number.isInteger(n) || n < 1 || n > 20) throw panne('Die Anzahl muss zwischen 1 und 20 liegen.'); await test(n); })().catch(x => { console.log('::error::' + (x.offen ? x.message : 'Unerwarteter Fehler.')); process.exitCode = 1; });

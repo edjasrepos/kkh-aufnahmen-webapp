@@ -89,7 +89,8 @@ async function lauf1() {
     return zeit(a, e);
   };
   let ganz = null; try { ganz = (await R.gottesdienst({ ist: musik, folien: F.folien, gelesen: je.gelesen, b: ton.b, stet: ton.stet, datum: g.datum, text }, mehr)).kapitel; } catch (x) { console.log('Genaue Einteilung ging nicht, grobe benutzt.'); }
-  const alles = (ganz || [...musik, ...S.rest(musik, F, je, still, Math.min(g.dauer, still.length), { b: ton.b, grenze: S.deutlich(ton).grenze })]).map(vorlaeufig); if (!alles.length) throw panne('Es wurde nichts gefunden.');
+  let liste = []; try { liste = S.liedliste(await ohneSelbst(id)); } catch (x) { console.log('Titel der App fehlen.'); }
+  const alles = (ganz || [...musik, ...S.rest(musik, F, je, still, Math.min(g.dauer, still.length), { b: ton.b, grenze: S.deutlich(ton).grenze })]).map(vorlaeufig).map(k => nachschlagen(k, text, liste)); if (!alles.length) throw panne('Es wurde nichts gefunden.');
   console.log('Lieder: ' + l.length + ', davon „Nur Lieder“: ' + musik.filter(k => k.kat !== K.GESANG).length + ', kurz gehört: ' + mal + (aus ? ', aus Zeitgründen nicht: ' + aus : '') + ' (Beginn nach ' + vorher + '), andere Kapitel: ' + (alles.length - l.length) + ', nach ' + sekunden(uhr));
   await lege(weg(id) + 'einzelheiten.json', { id, ist: musik, folien: F.folien, gelesen: je.gelesen, text, gehoert, b: ton.b, stet: ton.stet });
   if ((await zeichen(id)).app) { await lege(weg(id) + 'lauf1.json', tabelle(id, g, alles)); await lege(weg(id) + 'frei.json', { aendern: [] }); return console.log('Durchlauf 1 fertig nach ' + sekunden(uhr) + '. Nur Vergleich, nichts eingetragen.'); }
@@ -124,17 +125,24 @@ function russisch(k, x, V) {
   const n = { ...k, unsicher: true }, worte = x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []; if (worte.length < (k.titel ? 8 : 4)) return n; const t = S.ausVerzeichnis(x, k.von, k.bis, V), folie = k.quelle === 'folie';
   if (t) return folie ? { ...n, titel: t.slice(t.indexOf(': ') + 2) } : { ...n, kat: K.GESANG, art: K.GESANG, titel: t }; const a = S.anfangsworte(x, k.von, k.bis); return { ...n, titel: a || k.titel || '', ...(k.kat === 'Orchester' && !folie && { kat: 'Weitere Lieder', art: 'Weitere Lieder' }) };
 }
+// Lied ohne Titel von der Folie: in den sicheren Titeln der App nachschlagen (VERZEICHNIS-LIEDER.md), nur nach Titeln. Die Art kommt weiter aus Ton und Bild; sicher nur, wenn der Titel angesagt ist und die Art auf der Folie steht
+function nachschlagen(k, text, liste) {
+  if (!K.istMusik(k) || k.kat === K.GESANG || !k.unsicher || k.titel && k.titel !== S.anfangsworte(text, k.von, k.bis)) return k; const x = S.ausListe(text, k.von, k.bis, liste), w = t => S.wortliste(t).join(' '); if (!x || !x.sicher && k.titel && w(k.titel).startsWith(w(x.titel))) return k;
+  const n = { ...k, titel: x.titel }; if (x.sicher && k.quelle === 'folie') delete n.unsicher; return n;
+}
+const ohneSelbst = async id => { const { app } = await zeichen(id); return (await appDaten()).filter(v => v.id !== app && v.id !== id).flatMap(v => v.kapitel); }; // beim Vergleich zählt der Gottesdienst selbst nicht mit
 function reicher(k, alle) {
   if (!K.istMusik(k) || k.kat === K.GESANG || !k.titel) return k; const w = t => S.wortliste(t).join(' '), kurz = w(k.titel); if (kurz.length < 5) return k;
   // Gehört wurde mehr als der Titel, unter dem das Lied schon in der App steht: „Jesus, du bist das Leben, das für uns …“
-  if (k.unsicher) { const x = alle.filter(x => x.kat === k.kat && !x.unsicher && x.titel && w(x.titel).split(' ').length >= 3 && w(x.titel).length >= 14 && (kurz + ' ').startsWith(w(x.titel) + ' ')).sort((a, b) => w(b.titel).length - w(a.titel).length)[0]; if (x) { const n = { ...k, titel: x.titel }; if (w(x.titel).split(' ').length >= 4 && w(x.titel).length >= 18) delete n.unsicher; return n; } } // mindestens vier Worte genau so gesungen: sicher
+  if (k.unsicher) { const x = alle.filter(x => x.kat === k.kat && !x.unsicher && x.titel && w(x.titel).split(' ').length >= 3 && w(x.titel).length >= 14 && (kurz + ' ').startsWith(w(x.titel) + ' ')).sort((a, b) => w(b.titel).length - w(a.titel).length)[0]; if (x) return { ...k, titel: x.titel }; } // nur gesungen, nicht angesagt: bleibt unsicher
   for (const selbe of [true, false]) {
     const l = alle.filter(x => K.istMusik(x) && x.kat !== K.GESANG && !x.unsicher && x.titel && (x.kat === k.kat) === selbe), lang = new Map(); for (const x of l) if (w(x.titel).startsWith(kurz + ' ')) lang.set(w(x.titel), x.titel); if (!lang.size) continue;
     const s = [...lang.keys()].sort((a, b) => a.length - b.length), voll = s[s.length - 1]; if (!s.every(x => voll === x || voll.startsWith(x + ' '))) return k; // zwei verschiedene Lieder beginnen so
     return { ...k, titel: lang.get(voll), ...((!selbe || !kurz.includes(' ')) && { unsicher: true }) };
   } return k;
 }
-const appDaten = async () => {
+let gelesenApp = null; const appDaten = () => gelesenApp || (gelesenApp = holeApp().catch(x => { gelesenApp = null; throw x; })); // je Durchlauf nur einmal holen
+const holeApp = async () => {
   const r = await fetch('https://api.github.com/repos/' + e.REPO + '/contents/daten.txt', { headers: { Authorization: 'Bearer ' + e.GITHUB_TOKEN, Accept: 'application/vnd.github.raw+json', 'User-Agent': 'kkh-aufnahmen' }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw panne('Die App-Daten ließen sich nicht lesen.');
   return K.sauberDaten(await K.entschluessle(await r.text(), e.ZUGANGSCODE)).videos;
 };
@@ -158,8 +166,8 @@ async function lauf2() {
   const letztes = r.kapitel.findLastIndex(k => K.istMusik(k)); if (letztes >= 0) r.kapitel[letztes] = R.schlussvers(r.kapitel[letztes], [...d.text, ...gehoertes.flatMap(x => x.t)]);
   r.kapitel = r.kapitel.map(k => erstes(k) ? { ...k, unsicher: true } : k);
   const vorher = r.kapitel.length; r.kapitel = await R.schlussgebete(r.kapitel, hoere, d, d.datum, () => passt(Date.now() - uhr, 0, 29)); console.log('Gebete am Ende einer Predigt: ' + (r.kapitel.length - vorher) + ', nach ' + sekunden(uhr));
-  const { app } = await zeichen(id), andere = (await appDaten()).filter(v => v.id !== app && v.id !== id).flatMap(v => v.kapitel); let mehr = 0; // beim Vergleich zählt der Gottesdienst selbst nicht mit
-  r.kapitel = r.kapitel.map(k => { const n = reicher(k, andere); if (n !== k) mehr++; return n; }); console.log('Titel aus der App ergänzt: ' + mehr); console.log('Nachgelesen: ' + gelesen + ' Folien, gehört: ' + mal + ' Stellen mit ' + sek + ' s' + (aus + m.aus ? ', aus Zeitgründen nicht: ' + (aus + m.aus) : '') + ', nach ' + sekunden(uhr)); if (app) return vergleich(id, app, { ...d, nachgehoert: gehoertes }, r.kapitel, g); // alles in Durchlauf 2 Gehörte zum Lernen
+  const { app } = await zeichen(id), andere = await ohneSelbst(id), liste = S.liedliste(andere), alleTexte = [...d.text, ...gehoertes.flatMap(x => x.t)].sort((a, b) => a[0] - b[0]); let mehr = 0;
+  r.kapitel = r.kapitel.map(k => { const n = nachschlagen(reicher(k, andere), alleTexte, liste); if (n !== k) mehr++; return n; }); console.log('Titel aus der App ergänzt: ' + mehr); console.log('Nachgelesen: ' + gelesen + ' Folien, gehört: ' + mal + ' Stellen mit ' + sek + ' s' + (aus + m.aus ? ', aus Zeitgründen nicht: ' + (aus + m.aus) : '') + ', nach ' + sekunden(uhr)); if (app) return vergleich(id, app, { ...d, nachgehoert: gehoertes }, r.kapitel, g); // alles in Durchlauf 2 Gehörte zum Lernen
   const t = tabelle(id, g, berichtige(r.kapitel, (frei && frei.aendern) || [])), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf2.json', { ...t, gehoert: gehoertes }); /* das Gehörte nur zum Lernen, liegt im geschützten Eingang */ await lege(weg(id) + 'eingetragen.json', { eintraege: ist.length });
   for (const n of ['video/' + id + '.webm', weg(id) + 'ton.flac', 'video/' + id + '.zwei']) await O.ruf('DELETE', n);
   console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length + ', nach ' + sekunden(uhr) + '. Video gelöscht.');
@@ -188,5 +196,5 @@ async function fehler() {
   let id = ''; try { id = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id : stand(await C.liste('kkh-eingang'), 'lauf2').pop(); } catch (x) { /* ohne Datum */ }
   const m = K.nurTon(id || '') && /^ton(\d{4})(\d\d)(\d\d)/.exec(id); await N.meldeFehler(m ? { id, datum: m.slice(1).join('-') } : null);
 }
-module.exports = { schlusslied, zahlwort, nummernIn, nachStelle, ansagenHoeren, versuche, vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, anfangFehlt, besser, russisch, reicher, stand, berichtige, versatz };
+module.exports = { schlusslied, zahlwort, nummernIn, nachStelle, ansagenHoeren, versuche, vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, anfangFehlt, besser, russisch, reicher, nachschlagen, stand, berichtige, versatz };
 if (require.main === module) ({ nachsehen, lauf1, lauf2, fehler, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });
