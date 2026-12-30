@@ -33,6 +33,15 @@ async function ansagenHoeren(l, text, hoere) {
   let t = text; for (let i = 0; i < l.length; i++) { const k = l[i], vor = l[i - 1]; if (!ohneTitel(k)) continue; const sag = angesagt(l, i, t); if (nummerIn(sag) && (S.SCHATZ.test(sag) || /gesangs?buch/i.test(sag))) continue;
     const a = Math.max(0, k.von - 58, vor && K.istMusik(vor) ? vor.bis - 3 : 0), b = k.von + 1; if (b - a < 5) continue; const neu = await hoere(a, b); if (neu.length && (nummerIn(neu.map(x => x[2]).join(' ')) || !nummerIn(sag))) t = [...t.filter(x => x[1] <= a || x[0] >= b), ...neu].sort((x, y) => x[0] - y[0]); } return t;
 }
+// Steckt am Ende des Schlussgebets noch ein Vers der Gemeinde? Nach „In Jesu Namen. Amen.“ wird oft noch gesungen (15.04., 31.03. und 27.02.2022)
+async function schlusslied(l, hoere, ton, V) {
+  const k = l[l.length - 1]; if (!k || k.kat !== 'Gebet/Abschluss' || k.bis - k.von < 150 || !l.some(K.istMusik)) return l;
+  const t = await hoere(Math.max(k.von, k.bis - 87), k.bis), j = t.findLastIndex(x => /jesu? namen/i.test(x[2])); if (j < 0) return l;
+  const nach = t.slice(j + 1).filter(x => !/^\W*(?:amen\W*)+$/i.test(x[2])), ansage = nach.findIndex(x => /\d/.test(x[2])), gesang = nach.slice(ansage + 1); if (!gesang.length || k.bis - gesang[0][0] < 20) return l;
+  const n = ansage < 0 ? 0 : +(/\d{1,4}/.exec(nach[ansage][2])[0]), buch = !n ? '' : S.SCHATZ.test(nach[ansage][2]) ? 'GL ' : 'GB ', worte = R.schlussvers({ von: gesang[0][0] - 1, bis: Math.min(k.bis, gesang[0][0] + 90), kat: K.GESANG, titel: '' }, nach), im = worte.titel || S.ausVerzeichnis(gesang, gesang[0][0], k.bis, V), nr = n && V.has(buch + n) ? buch + n + ': ' + V.get(buch + n) : '', titel = im || nr; if (!titel) return l;
+  const g = S.deutlich(ton).grenze, vorne = R.pause(ton.b, g, t[j][1], 2, 8), start = R.pause(ton.b, g, gesang[0][0], ansage < 0 ? 8 : Math.max(0, Math.min(8, gesang[0][0] - nach[ansage][1])), 8), von = start ? start[1] : gesang[0][0], ende = Math.min(vorne ? vorne[0] : t[j][1], von); if (k.bis - von < 20) return l;
+  return [...l.slice(0, -1), { ...k, bis: ende }, { von, bis: k.bis, kat: K.GESANG, art: K.GESANG, titel, unsicher: !(im && nr && im.split(':')[0] === nr.split(':')[0]) && !(worte.titel && !worte.unsicher) }];
+}
 const e = process.env, panne = O.panne, weg = id => 'arbeit/' + id + '/', TMP = e.RUNNER_TEMP || require('node:os').tmpdir(), VERSUCHE = 3, LAUF1ZEIT = 480000, HOERZEIT = 360000, LIEDZEIT = 420000, SCHLUSSZEIT = 840000; // so lange nach dem Beginn hört Durchlauf 1 noch hinein; in Durchlauf 2 Lieder bis LIEDZEIT, alles andere bis SCHLUSSZEIT
 // Rechenzeit: rund 45 Sekunden je angefangene 29 Sekunden Ton (gemessen an zwölf Gottesdiensten)
 const passt = (seit, a, b, bis = SCHLUSSZEIT) => seit + Math.ceil((b - a) / 29) * 45000 <= bis;
@@ -143,6 +152,7 @@ async function lauf2() {
   for (let i = 0; i < r.kapitel.length; i++) { const k = r.kapitel[i], a = Math.min(k.von + 15, Math.max(k.von, k.bis - 29)); if (!nurGehoert(k, d.text) || !passt(Date.now() - uhr, 0, 58)) continue; const x = await hoere(a, Math.min(k.bis, a + 29), 'auto'); if (kyrillisch(x)) r.kapitel[i] = russisch({ ...k, titel: '' }, await hoere(k.von, Math.min(k.bis, k.von + 58), 'ru'), V);
     // Erst spät Worte verstanden: Der Anfang fehlt wohl. Am Stück gehört versteht die Erkennung ihn meist („Ich danke dir, Vater im Himmel“ statt „Schöne Sangelecht …“)
     else if (anfangFehlt(k, d.text)) { const y = await hoere(k.von, Math.min(k.bis, k.von + 59.5), 'de'); r.kapitel[i] = besser(k, y, d.text); } }
+  const mitVers = await schlusslied(r.kapitel, hoere, d, V); if (mitVers.length > r.kapitel.length) console.log('Lied am Ende des Schlussgebets gefunden.'); r.kapitel = mitVers;
   // Zuletzt, was am wenigsten drängt: Wird am Ende einer Predigt gebetet?
   const letztes = r.kapitel.findLastIndex(k => K.istMusik(k)); if (letztes >= 0) r.kapitel[letztes] = R.schlussvers(r.kapitel[letztes], [...d.text, ...gehoertes.flatMap(x => x.t)]);
   r.kapitel = r.kapitel.map(k => erstes(k) ? { ...k, unsicher: true } : k);
@@ -177,5 +187,5 @@ async function fehler() {
   let id = ''; try { id = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id : stand(await C.liste('kkh-eingang'), 'lauf2').pop(); } catch (x) { /* ohne Datum */ }
   const m = K.nurTon(id || '') && /^ton(\d{4})(\d\d)(\d\d)/.exec(id); await N.meldeFehler(m ? { id, datum: m.slice(1).join('-') } : null);
 }
-module.exports = { zahlwort, nummernIn, nachStelle, ansagenHoeren, versuche, vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, anfangFehlt, besser, russisch, reicher, stand, berichtige, versatz };
+module.exports = { schlusslied, zahlwort, nummernIn, nachStelle, ansagenHoeren, versuche, vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, anfangFehlt, besser, russisch, reicher, stand, berichtige, versatz };
 if (require.main === module) ({ nachsehen, lauf1, lauf2, fehler, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });

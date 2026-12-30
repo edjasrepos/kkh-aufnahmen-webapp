@@ -314,3 +314,11 @@ test('Buch mit Zahl ohne Punkt, „vermelden“ und eine Liedansage unter wechse
   const g = async s => (await R.nachhoeren([{ von: 0, bis: 61, kat: 'Gedichte/Anspiele', art: 'Gedichte', titel: 'Gedichte', unsicher: true, kritisch: true }], async () => [[0, 29, s]])).length;
   a.equal(await g('799. Das Lied Nummer 799. Wir singen die ersten zwei Verse und den letzten.'), 0); a.equal(await g('Ein Gedicht: Wir singen dir ein neues Lied, der Vers beginnt.'), 1);
 });
+test('Lied am Ende des Schlussgebets wird ein eigenes Kapitel (15.04., 31.03., 27.02.2022)', async () => {
+  const t = bau(['lied', 200], ['still', 8], ['rede', 260], ['still', 4], ['rede', 4], ['still', 4], ['lied', 60], ['still', 4]), V = S.buch('GB 21: Höchster Gott, wir danken dir\nGB 139: Kein Tröpflein Bluts war dir zu teuer\nGB 127: Christe, du Lamm Gottes'), l = [{ von: 0, bis: 200, kat: K.GESANG, art: K.GESANG, titel: 'A' }, { von: 208, bis: 540, kat: 'Gebet/Abschluss', art: 'Gebet', titel: 'Schlussgebet, Vaterunser und Segen' }];
+  const f = async x => { const r = await Z.schlusslied(l, async () => x, t, V); return r.length === 2 ? 'gleich' : [r[1].bis, Math.floor(r[2].von), r[2].titel.split(':')[0], r[2].unsicher]; }, amen = [[455, 463, 'Tausendmal sei dir, liebster Jesu, dank dafür.'], [463, 467, 'In Jesu Namen. Amen.']];
+  const a1 = await f([...amen, [472, 475, '21, Vers 3.'], [480, 490, 'Gib uns, eh wir gehn nach Haus, deinen väterlichen Segen.'], [490, 500, 'Breite deine Hände aus, leite uns auf deinen Wegen.']]); a.deepEqual(a1.slice(2), ['GB 21', false]); a.ok(a1[0] >= 463 && a1[0] <= 470 && a1[1] >= 478 && a1[1] <= 481, String(a1));
+  a.deepEqual((await f([...amen, [472, 475, '139'], [480, 490, 'Kein Tröpflein Blut war dir zu teuer,'], [490, 500, 'du gabst es willig für mich her.']])).slice(2), ['GB 139', false]);
+  a.deepEqual((await f([...amen, [472, 475, '127'], [480, 500, 'Unverständlich gesungen.']])).slice(2), ['GB 127', true], 'nur die Nummer: unsicher');
+  a.equal(await f([...amen, [468, 470, 'Amen. Amen.']]), 'gleich'); a.equal(await f([...amen, [480, 500, 'Dann allen einen gesegneten Heimweg.']]), 'gleich'); a.equal(await f([]), 'gleich');
+});
