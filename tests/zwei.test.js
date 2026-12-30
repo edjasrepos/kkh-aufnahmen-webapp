@@ -294,3 +294,8 @@ test('Donnerstag ganz ohne Folien: lange Reden sind Predigten (31.03.2022)', asy
   const t = bau(['lied', 200], ['still', 8], ['rede', 1400], ['still', 8], ['lied', 180], ['still', 8], ['rede', 200], ['still', 8]), g = (von, bis, titel) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel, quelle: 'ansage' }), f = async datum => (await R.gottesdienst({ ...t, datum, gelesen: { 1: { deu3: 'Gottesdienst\n' } }, folien: [{ von: 0, bis: 2000, bild: 1 }], ist: [g(0, 200, ''), g(1616, 1796, 'GB 463: X')] }, sagt([]))).kapitel.find(k => k.bis - k.von > 1000).kat;
   a.equal(await f('2022-03-31'), 'Predigt'); a.equal(await f('2022-04-03'), 'Berichte/Beiträge');
 });
+test('Zählt der Prediger nach der Bibelfolie weiter („Viertens“), ist es noch dieselbe Predigt (17.03.2022)', async () => {
+  const t = bau(['lied', 100], ['still', 10], ['rede', 885], ['still', 1.2], ['rede', 255], ['still', 12], ['lied', 140], ['still', 5]), f = async satz => (await R.gottesdienst({ ...t, folien: [{ von: 0, bis: 105, bild: 1 }, { von: 105, bis: 994, bild: 2 }, { von: 994, bis: 1420, bild: 1 }], gelesen: { 1: { deu6: 'Gottesdienst' }, 2: { deu6: 'Matthäus 26, 47-56\n47Und als er noch redete' } }, ist: [{ von: 0, bis: 100, kat: K.GESANG, titel: 'A' }, { von: 1263, bis: 1403, kat: K.GESANG, titel: 'B' }] }, async (a, e) => [[a, e, satz]])).kapitel.filter(k => k.von > 101 && k.bis < 1260).map(k => k.kat);
+  const ja = await f('Viertens, da verließen ihn alle Jünger und flohen.'), nein = await f('Ich grüße euch herzlich aus der Gemeinde.');
+  a.deepEqual(ja, ['Predigt']); a.equal(nein.length, 2, 'ohne Aufzählung bleibt es getrennt');
+});
