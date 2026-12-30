@@ -257,6 +257,12 @@ test('Angabe hinter dem Datum: Feiertag, Rest des Videotitels oder Wochentag', (
     ['Klosterkirche Hennef 08.03.2026 Gottesdienst - Karl-Heinz Muster', 'Karl-Heinz Muster'], ['Gottesdienst in der Klosterkirche Hennef am 08.03.2026', 'Sonntag'], ['Klosterkirche Hennef 08.03.2026: Jugendgottesdienst', 'Jugendgottesdienst']]) a.equal(x('2026-03-08', t), soll, t);
   a.equal(x('', 'Gottesdienst'), '');
 });
+test('Zeile unter dem Datum: Feiertag nie doppelt', () => {
+  for (const [datum, titel, soll] of [['2020-12-25', '1. Weihnachtstag', '1. Weihnachtstag'], ['2021-12-26', 'Weihnachten', '2. Weihnachtstag'], ['2021-12-24', 'Heiligabend', 'Heiligabend'], ['2021-10-03', 'Erntedankfest', 'Erntedank'], ['2021-10-03', 'Erntedankfest (2)', 'Erntedank (2)'], ['2021-10-03', 'Erntedankfest Tag 1', 'Erntedank, Tag 1'],
+    ['2021-05-13', 'Gottesdienst Christihimmelfahrt', 'Christi Himmelfahrt'], ['2021-04-05', 'Ostermontag Gottesdienst', 'Ostermontag'], ['2021-04-02', 'Gottesdienst', 'Karfreitag'], ['2021-05-09', 'Gottesdienst (2)', 'Muttertag (2)'], ['2021-12-26', 'Weihnachtskonzert', '2. Weihnachtstag, Weihnachtskonzert'],
+    ['2026-05-14', 'Gottesdienst | Rainer Wagner', 'Christi Himmelfahrt, Gottesdienst | Rainer Wagner'], ['2019-08-04', 'Taufe', 'Taufe'], ['2026-03-08', 'Gottesdienst', 'Gottesdienst'], ['2026-03-08', 'Erntedankfest', 'Erntedankfest']]) a.equal(K.unterzeile({ datum, titel: 'Klosterkirche Hennef ' + datum.split('-').reverse().join('.') + ' ' + titel }), soll, titel);
+  a.equal(K.unterzeile({ datum: '', titel: '' }), 'Gottesdienst');
+});
 test('Teilen: bei Gottesdiensten nur mit Ton nur bestimmte Inhalte, bei YouTube alles', () => {
   a.deepEqual(K.KATEGORIEN.filter(kat => !K.darfTeilen('ton20230319', { kat })), ['Predigt', 'Begrüßung/Einleitung', 'Gebet/Abschluss', 'Abendmahl/Taufe/Segnung', 'Berichte/Beiträge']);
   a.ok(!K.darfTeilen('ton20230319')); a.ok(K.darfTeilen('AAAAAAAAAAA')); a.ok(K.darfTeilen('AAAAAAAAAAA', { kat: 'Predigt' }));

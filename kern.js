@@ -317,6 +317,13 @@
       .split(/[|,;•·()]|\s[-–—:]+\s|\s*:\s+/).map(x => x.trim().replace(/^[-–—:\s]+|[-–—:\s]+$/g, '').replace(/(\s+(vom|am|um|in|im|aus|der|den|dem))+$/i, '').replace(/\s+/g, ' ')).filter(x => !FLOSKEL.test(x));
     return [...new Set(teile)].join(', ') || TAGE[new Date(v.datum + 'T12:00:00Z').getUTCDay()];
   }
+  // Zeile unter dem Datum: Feiertag und was der Titel über Ort und Datum hinaus sagt. Nennt der Titel denselben Feiertag noch einmal („Erntedankfest“, „Weihnachten“), fällt er dort weg
+  const FESTNAMEN = [[/Weihnachtstag$/, '(?:\\d\\.\\s*)?Weihnacht(?:en|stag|sfest)'], [/^Heiligabend$/, 'Heiligabend|Heiliger Abend|Weihnachten'], [/^Erntedank$/, 'Erntedank(?:fest)?'], [/Himmelfahrt$/, '(?:Christi\\s*)?Himmelfahrt'], [/^Pfingst/, 'Pfingst(?:en|sonntag|montag|fest)'], [/^Oster/, 'Oster(?:n|sonntag|montag|fest)']];
+  function unterzeile(v) {
+    const sauber = t => t.replace(/\s+/g, ' ').replace(/^[\s,|:–-]+|[\s,|:–-]+$/g, ''), fest = feiertag(v.datum || ''), t = sauber((v.titel || '').normalize('NFC').replace(/(Klosterkirche )?Hennef/i, '').replace(/\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/g, '')) || 'Gottesdienst'; if (!fest) return t;
+    const name = (FESTNAMEN.find(([r]) => r.test(fest)) || [0, fest.replace(/\./g, '\\.')])[1], ohne = sauber(t.replace(new RegExp('(^|[^\\p{L}\\d])(?:' + name + ')(?!\\p{L})', 'giu'), '$1').replace(/\(\s*\)/g, '')), rest = sauber(ohne.replace(/^Gottesdienst(?=\s*(?:\(\d\))?$)/, ''));
+    return fest + (rest ? (/^\(\d\)$/.test(rest) ? ' ' : ', ') + rest : '');
+  }
   // auch unter dem Namen des ganzen Festes zu finden; ohne Zahl, sonst träfe „Mt 3“ den 3. Advent
   const festworte = n => n.replace(/^\d\. /, '') + (/^Oster/.test(n) ? ' Ostern' : /^Pfingst/.test(n) ? ' Pfingsten' : /Weihnacht|Heiligabend/.test(n) ? ' Weihnachten' : '');
 
@@ -461,6 +468,6 @@
     return erg.sort((x, y) => x.von - y.von);
   }
 
-  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, unterzeile, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);

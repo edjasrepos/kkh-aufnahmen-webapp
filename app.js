@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.24'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.25'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -255,10 +255,7 @@
   const kurzlink = (id, t) => K.nurTon(id) ? '' : 'https://youtu.be/' + id + (t ? '?t=' + t : '');
   const tagKurz = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).replace('.,', ',') : 'Ohne Datum';
   // Zeile unter dem Datum: Festtag, was der Titel über Ort und Datum hinaus sagt, und die Zahl der Einträge
-  function unterzeile(v, n) {
-    const fest = K.feiertag(v.datum), t = v.titel.replace(/(Klosterkirche )?Hennef/i, '').replace(/\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/g, '').replace(/\s+/g, ' ').replace(/^[\s,|:–-]+|[\s,|:–-]+$/g, '') || 'Gottesdienst';
-    return [fest, fest && t === 'Gottesdienst' ? '' : t, n ? n + (n === 1 ? ' Eintrag' : ' Einträge') : ''].filter(Boolean).join(', ');
-  }
+  const unterzeile = (v, n) => K.unterzeile(v) + (n ? ', ' + n + (n === 1 ? ' Eintrag' : ' Einträge') : '');
   const vonBis = (t, ende) => K.zeit(t) + (ende > t ? '–' + K.zeit(ende) : ''), dauer = (t, ende) => 'Dauer: ' + K.zeit(ende - t);
   // Gottesdienste nur mit Ton: Der Abschnitt wird auf dem Gerät ausgeschnitten (schnitt.js) und als Datei verschickt. Es gelten nur Art und Zeiten aus den freigegebenen Daten, nie ein eigener Vorschlag.
   let tonDatei = null, tonAuftrag = null; const kannTeilen = f => { try { return !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } };
