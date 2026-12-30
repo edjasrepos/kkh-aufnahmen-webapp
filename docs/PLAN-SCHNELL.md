@@ -100,3 +100,12 @@ Nicht nötig: Folien grau machen, dort sieht Claude das Bild selbst. Ohne Claude
 2. Reinhören bei fehlenden Titeln, grobe Kapitel für den Rest, Eintragen, eigener Ablauf mit Vorrang vor dem Altbestand.
 3. Lauf 2: Merker „Lauf 1 fertig“; ein Lied behält seine Kennung auch bei geänderter Art; Gelöschtes nicht wieder anlegen; von Hand Geändertes bleibt.
 4. Kirchenrechner, dann zwei Sonntage neben KKH Live.
+
+## Weiteres Vorgehen (Edja, 30.12.2026)
+
+1. Vier Vergleiche mit neuen Gottesdiensten abwarten.
+2. Beide Durchläufe tragen ohne Freigabe in die App ein; Durchlauf 2 startet von selbst.
+3. Altbestand, der noch nicht in der App ist, einspielen (nur Ton).
+4. Ein Creator prüft mit Hilfe von Claude, vor allem die unsicheren Kapitel.
+5. Danach neue Gottesdienste: Link in der App für die Liveübertragung, nach dem Hochladen der Videodatei Kapitel aus Durchlauf 1 und Benachrichtigung, Durchlauf 2 berichtigt.
+6. Benachrichtigung nach Durchlauf 1 auch für ältere Gottesdienste, nur an Creator (`meldeAlt`). Sind Benachrichtigungen für alle freigeschaltet, braucht es das Kennzeichen `creator` am Gerät aus der neuen App-Version. Bisher galt nur der Gottesdienst vom selben Tag.

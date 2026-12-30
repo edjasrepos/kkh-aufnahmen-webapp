@@ -7,7 +7,7 @@
 // Nennt das Zeichen .zwei einen YouTube-Gottesdienst der App ({ app }), wird nur verglichen: Beide Durchläufe folgen gleich aufeinander, in die App kommt nichts, die Unterschiede liegen in arbeit/ID/vergleich.json
 // Das Protokoll ist öffentlich: nur Zahlen. Der Stand liegt im Eingang: arbeit/ID/lauf1.json, frei.json, eingetragen.json, gültig nur, wenn jünger als video/ID.zwei
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), K = require('../kern.js'), U = require('./umschlag.js'), S = require('./schnell.js'), R = require('./gruendlich.js'), O = require('./offline.js'), C = require('./kapitel.js'), OFF = require('../laptop/offline.js');
+const fs = require('node:fs'), path = require('node:path'), K = require('../kern.js'), U = require('./umschlag.js'), S = require('./schnell.js'), R = require('./gruendlich.js'), O = require('./offline.js'), C = require('./kapitel.js'), N = require('./nachricht.js'), OFF = require('../laptop/offline.js');
 const e = process.env, panne = O.panne, weg = id => 'arbeit/' + id + '/', TMP = e.RUNNER_TEMP || require('node:os').tmpdir(), VERSUCHE = 3, LAUF1ZEIT = 480000, HOERZEIT = 360000, LIEDZEIT = 420000, SCHLUSSZEIT = 840000; // so lange nach dem Beginn hört Durchlauf 1 noch hinein; in Durchlauf 2 Lieder bis LIEDZEIT, alles andere bis SCHLUSSZEIT
 // Rechenzeit: rund 45 Sekunden je angefangene 29 Sekunden Ton (gemessen an zwölf Gottesdiensten)
 const passt = (seit, a, b, bis = SCHLUSSZEIT) => seit + Math.ceil((b - a) / 29) * 45000 <= bis;
@@ -56,6 +56,7 @@ async function lauf1() {
   await lege(weg(id) + 'einzelheiten.json', { id, ist: musik, folien: F.folien, gelesen: je.gelesen, text, gehoert, b: ton.b, stet: ton.stet });
   if ((await zeichen(id)).app) { await lege(weg(id) + 'lauf1.json', tabelle(id, g, alles)); await lege(weg(id) + 'frei.json', { aendern: [] }); return console.log('Durchlauf 1 fertig nach ' + sekunden(uhr) + '. Nur Vergleich, nichts eingetragen.'); }
   const t = tabelle(id, g, alles), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf1.json', t); console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length + ', nach ' + sekunden(uhr) + '. Durchlauf 2 wartet auf die Freigabe.');
+  await N.meldeAlt({ id, datum: g.datum, kapitel: ist }); // Creator können prüfen; für Gottesdienste vom selben Tag hat tabelle.js schon alle benachrichtigt
 }
 
 // Edjas Berichtigungen gehen vor: Überschneidendes fällt weg, Gelöschtes kommt nicht wieder
