@@ -257,9 +257,9 @@ const zeilen = l => [...l].sort((a, b) => a.von - b.von).map(k => ({ von: K.zeit
 // ganz (Durchlauf 2): auch noch 29 Sekunden davor und dahinter. Schon Gehörtes wird nie wiederholt. darf() sagt, ob noch Zeit ist
 const gedeckt = (gehoert, a, b) => { for (const [x, y] of [...gehoert].sort((p, q) => p[0] - q[0])) if (x <= a + 1 && y > a) a = y; return a >= b - 1; };
 const offen = k => !!k.auch || !!k.doppelt && k.quelle === 'folie' || k.quelle === 'keine' || k.quelle === 'ansage' && !k.titel || !k.titel && k.kat !== K.GESANG;
-async function hoereLieder(l, F, je, verzeichnis, hoere, { text = [], gehoert = [], ganz = false, darf = () => true } = {}) {
+async function hoereLieder(l, F, je, verzeichnis, hoere, { text = [], gehoert = [], ganz = false, darf = () => true, ohne = () => false } = {}) {
   const deute = () => kapitel(l, F, je, text, verzeichnis, gehoert); let mal = 0, aus = 0;
-  let nr = 0; for (const stelle of [k => [k.von - 1, Math.min(k.bis, k.von + 28)], k => [k.von - 28, k.von + 1], ...(ganz ? [k => [k.von - 56, k.von - 27], k => [k.von + 27, Math.min(k.bis, k.von + 56)]] : [])]) { const erste = !nr++; for (const k of deute().filter(k => offen(k) && (erste || !k.doppelt))) {
+  let nr = 0; for (const stelle of [k => [k.von - 1, Math.min(k.bis, k.von + 28)], k => [k.von - 28, k.von + 1], ...(ganz ? [k => [k.von - 56, k.von - 27], k => [k.von + 27, Math.min(k.bis, k.von + 56)]] : [])]) { const erste = !nr++; for (const k of deute().filter(k => offen(k) && !ohne(k) && (erste || !k.doppelt))) {
     const [a, b] = stelle(k).map(x => Math.max(0, x)); if (b - a < 3 || gedeckt(gehoert, a, b)) continue; if (!darf()) { aus++; continue; } mal++; const neu = (await hoere(a, b)).filter(x => !text.some(t => t[2] === x[2] && Math.abs(t[0] - x[0]) < 5)); // an der Naht doppelt
     text = [...text, ...neu].sort((x, y) => x[0] - y[0]); gehoert = [...gehoert, [a, b]];
   } } return { musik: deute(), text, gehoert, mal, aus };

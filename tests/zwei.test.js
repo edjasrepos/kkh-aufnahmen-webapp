@@ -163,8 +163,9 @@ test('Kurzer Bibeltext mit nur einem Vers ist eine Predigtfolie, wenn er lange s
   a.equal(await f('31Himmel und Erde werden vergehen;\nmeine Worte aber werden nicht vergehen.\n'), 'Predigt'); a.notEqual(await f('Gottesdienst\nHimmel und Erde werden vergehen; meine Worte aber werden nicht vergehen.\n'), 'Predigt');
 });
 test('Durchlauf 1: Nur Lieder mit klar gelesener Folie sind gleich sicher', () => {
-  const lied = { von: 1, bis: 200, kat: 'Chorlied', art: 'Chorlied', titel: 'A', quelle: 'folie' }, u = x => !!Z.vorlaeufig({ ...lied, ...x }).unsicher; a.equal(u({}), false); a.equal(u({ kat: K.GESANG }), false);
-  for (const x of [{ unsicher: true }, { titel: '' }, { quelle: 'ansage' }, { quelle: 'worte' }, { quelle: undefined }, { auch: ['B'] }, { kat: 'Predigt', art: 'Predigt' }]) a.equal(u(x), true, JSON.stringify(x));
+  const lied = { von: 100, bis: 300, kat: 'Chorlied', art: 'Chorlied', titel: 'A', quelle: 'folie' }, u = x => !!Z.vorlaeufig({ ...lied, ...x }).unsicher; a.equal(u({}), false); a.equal(u({ kat: K.GESANG }), false);
+  a.equal(u({ von: 1 }), false, 'ein Chorlied am Anfang darf sicher sein');
+  for (const x of [{ unsicher: true }, { titel: '' }, { quelle: 'ansage' }, { quelle: 'worte' }, { quelle: undefined }, { auch: ['B'] }, { kat: K.GESANG, von: 30 }, { kat: 'Predigt', art: 'Predigt' }]) a.equal(u(x), true, JSON.stringify(x));
 });
 test('Beichte: Das gesungene „Herr, erbarme dich“ zerteilt sie nicht, die Verse davor und danach bekommen ihre Titel', async () => {
   const g = mahl(), sing = (von, bis) => ({ von, bis, kat: 'Weitere Lieder', art: 'Weitere Lieder', titel: '', unsicher: true, quelle: 'keine' }), text = [[1022, 1036, 'Wir knien hier zu deinen Füßen, mit Buß und Reu, Gebet und Flehn.'], [1085, 1090, 'mit Worten, Werken und Gedanken'], [1092, 1096, 'und womit ich deine zeitliche und ewige Strafe'], [1150, 1158, 'Herr, erbarme dich.'], [1226, 1240, 'Christi Blut und Gerechtigkeit']];

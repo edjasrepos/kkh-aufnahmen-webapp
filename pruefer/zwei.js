@@ -36,7 +36,9 @@ const tabelle = (id, g, l) => C.tabelleAus({ kkhTabelle: 1, gottesdienste: [{ id
 // Liederverzeichnis, dazu die Schlussverse aus den Titeln der App; ohne App-Daten geht es auch
 const buch = async () => { const V = S.buch(await C.gibVerzeichnis()); try { S.mitVersen(V, (await appDaten()).flatMap(v => v.kapitel.map(k => k.titel))); } catch (x) { console.log('Schlussverse fehlen.'); } return V; };
 // Lieder mit klar gelesener Folie sind schon nach Durchlauf 1 sicher (an 26 Gottesdiensten 226 von 226 mit richtiger Art); alles andere bleibt bis Durchlauf 2 „unsicher“
-const vorlaeufig = ({ unsicher, ...k }) => K.istMusik(k) && k.quelle === 'folie' && k.titel && !unsicher && !k.auch ? k : { ...k, unsicher: true };
+// Das erste Gemeindelied beginnt oft mitten im Lied, je nachdem, wann die Übertragung startet: immer unsicher, niemand prüft es, Durchlauf 2 hört es nicht noch einmal (Edja, 30.12.2026)
+const erstes = k => k.kat === K.GESANG && k.von <= 60;
+const vorlaeufig = ({ unsicher, ...k }) => K.istMusik(k) && !erstes(k) && k.quelle === 'folie' && k.titel && !unsicher && !k.auch ? k : { ...k, unsicher: true };
 async function lauf1() {
   const id = C.auftrag(), o = OFF.ordner(id), f = n => path.join(o, n), uhr = Date.now(), F = O.lies(f('folien.json')), g = O.lies(f('gottesdienst.json')), V = await buch();
   const [ton, je] = await Promise.all([S.tonAus(f('ton.wav')), S.liesFolien(F, o, V)]), l = S.lieder(ton, S.folge(F, je)), vorher = sekunden(uhr);
@@ -98,11 +100,12 @@ async function lauf2() {
     if (!ton) { ton = path.join(o, 'ton.flac'); await O.hole(weg(id) + 'ton.flac', ton); } sek += b - a; const t = (await OFF.erkenne(ton, a, b, sprache, 'gut', o)).filter(x => !erfunden(x[2])); gehoertes.push({ a, b, sprache, t }); return t; };
   // Lieder, die Durchlauf 1 nicht klären konnte, gründlicher hören
   const V = await buch(), je = new Map(); for (const [n, t] of Object.entries(d.gelesen)) je.set(+n, await S.liesBild(async (s, a) => t[s + a] || '', V));
-  const m = await S.hoereLieder(d.ist, { folien: d.folien, gemeinde: S.nurGemeinde(g.datum, d, je) }, je, V, hoere, { text: d.text, gehoert: d.gehoert, ganz: true, darf: () => passt(Date.now() - uhr, 0, 29, LIEDZEIT) }); d.ist = m.musik; d.text = m.text; d.gehoert = m.gehoert;
+  const m = await S.hoereLieder(d.ist, { folien: d.folien, gemeinde: S.nurGemeinde(g.datum, d, je) }, je, V, hoere, { text: d.text, gehoert: d.gehoert, ganz: true, ohne: erstes, darf: () => passt(Date.now() - uhr, 0, 29, LIEDZEIT) }); d.ist = m.musik; d.text = m.text; d.gehoert = m.gehoert;
   if (!d.datum) d.datum = g.datum; const r = await R.gottesdienst(d, hoere, async f => { const bild = path.join(o, 'bilder', String(f.bild).padStart(5, '0') + '.jpg'); if (!fs.existsSync(bild)) return ''; gelesen++; return nachlesen(bild); });
   // Lieder ohne Titel sind oft russisch
-  for (let i = 0; i < r.kapitel.length; i++) if (vielleichtRussisch(r.kapitel[i], d.text, d.gehoert)) { const k = r.kapitel[i]; r.kapitel[i] = russisch(k, await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'), V); }
+  for (let i = 0; i < r.kapitel.length; i++) if (!erstes(r.kapitel[i]) && vielleichtRussisch(r.kapitel[i], d.text, d.gehoert)) { const k = r.kapitel[i]; r.kapitel[i] = russisch(k, await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'), V); }
   // Zuletzt, was am wenigsten drängt: Wird am Ende einer Predigt gebetet?
+  r.kapitel = r.kapitel.map(k => erstes(k) ? { ...k, unsicher: true } : k);
   const vorher = r.kapitel.length; r.kapitel = await R.schlussgebete(r.kapitel, hoere, d, d.datum, () => passt(Date.now() - uhr, 0, 29)); console.log('Gebete am Ende einer Predigt: ' + (r.kapitel.length - vorher) + ', nach ' + sekunden(uhr));
   const { app } = await zeichen(id), andere = (await appDaten()).filter(v => v.id !== app && v.id !== id).flatMap(v => v.kapitel); let mehr = 0; // beim Vergleich zählt der Gottesdienst selbst nicht mit
   r.kapitel = r.kapitel.map(k => { const n = reicher(k, andere); if (n !== k) mehr++; return n; }); console.log('Titel aus der App ergänzt: ' + mehr); console.log('Nachgelesen: ' + gelesen + ' Folien, gehört: ' + mal + ' Stellen mit ' + sek + ' s' + (aus + m.aus ? ', aus Zeitgründen nicht: ' + (aus + m.aus) : '') + ', nach ' + sekunden(uhr)); if (app) return vergleich(id, app, { ...d, nachgehoert: gehoertes }, r.kapitel, g); // alles in Durchlauf 2 Gehörte zum Lernen
@@ -134,5 +137,5 @@ async function fehler() {
   let id = ''; try { id = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id : stand(await C.liste('kkh-eingang'), 'lauf2')[0]; } catch (x) { /* ohne Datum */ }
   const m = K.nurTon(id || '') && /^ton(\d{4})(\d\d)(\d\d)/.exec(id); await N.meldeFehler(m ? { id, datum: m.slice(1).join('-') } : null);
 }
-module.exports = { vorlaeufig, passt, erfunden, vielleichtRussisch, russisch, reicher, stand, berichtige, versatz };
+module.exports = { vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, russisch, reicher, stand, berichtige, versatz };
 if (require.main === module) ({ nachsehen, lauf1, lauf2, fehler, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });
