@@ -3,7 +3,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
 const wurzel = path.join(__dirname, '..'), art = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webmanifest: 'application/manifest+json' }, bilder = process.env.BILDER;
 (async () => {
   const srv = http.createServer((q, r) => { const p = q.url.split('?')[0].replace(/^\/app\//, '') || 'index.html', f = path.join(wurzel, p); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': art[p.split('.').pop()] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0);
-  const url = 'http://localhost:' + srv.address().port + '/app/', b = await chromium.launch(), fehler = [], D = 'kkh-aufnahmen-daten/', G = 'kkh-aufnahmen-geraete/', f = new Map(), code = K.neuerCode(); let nr = 0, zuMaechtig = false; const lege = (n, t) => f.set(n, { t, sha: 's' + ++nr });
+  const url = 'http://localhost:' + srv.address().port + '/app/', b = await chromium.launch(), fehler = [], D = 'kkh-aufnahmen-daten/', G = 'kkh-aufnahmen-geraete/', f = new Map(), code = K.neuerCode(); let nr = 0, zuMaechtig = false, stoerung = false; const lege = (n, t) => f.set(n, { t, sha: 's' + ++nr });
   const GUT = 'github_pat_' + 'a'.repeat(30), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   lege(D + 'daten.txt', await K.verschluessle(K.sauberDaten({ videos: ['AAAAAAAAAAA', 'BBBBBBBBBBB'].map((id, i) => ({ id, titel: 'x', datum: '2026-12-2' + (5 + i), dauer: 6000, kapitel: K.kapitelAus('0:00 Orchester\n5:00 Predigt: Lukas 2') })), ohne: [] }), code));
   const PUSH = erlaubt => { // nachgebildeter Browser-Teil
@@ -21,7 +21,7 @@ const wurzel = path.join(__dirname, '..'), art = { html: 'text/html', js: 'text/
       const q = r.request(), u = new URL(q.url()), gib = (status, j) => r.fulfill({ status, headers: cors, body: typeof j === 'string' ? j : JSON.stringify(j || {}) }); if (q.method() === 'OPTIONS') return gib(200, '');
       if (u.host === 'raw.githubusercontent.com') { const x = f.get(D + u.pathname.split('/main/')[1]); return x ? gib(200, x.t) : gib(404, ''); } if (u.host !== 'api.github.com') return r.abort();
       const [, repo, n] = /^\/repos\/edjasrepos\/([^/]+\/)contents\/(.+)$/.exec(u.pathname) || [], k = repo + n, x = f.get(k), t = (q.headers().authorization || '').slice(7); if (!t) return x && repo === D ? gib(200, x.t) : gib(404);
-      if (t !== 'pat' && t !== GUT) return gib(401); if (repo === D && t === GUT) return zuMaechtig ? gib(409) : gib(403); if (repo === G && t !== GUT) return gib(404); if (q.method() === 'GET') return x ? gib(200, { sha: x.sha, encoding: 'base64', content: Buffer.from(x.t).toString('base64') }) : gib(404);
+      if (t !== 'pat' && t !== GUT) return gib(401); if (repo === D && t === GUT) return zuMaechtig ? gib(409) : gib(403); if (repo === G && t !== GUT) return gib(404); if (repo === G && stoerung) return gib(403); if (q.method() === 'GET') return x ? gib(200, { sha: x.sha, encoding: 'base64', content: Buffer.from(x.t).toString('base64') }) : gib(404);
       const j = JSON.parse(q.postData()); a.equal(j.message, 'Aktualisiert'); if ((x || {}).sha !== j.sha) return gib(409); if (q.method() === 'DELETE') f.delete(k); else lege(k, Buffer.from(j.content, 'base64').toString()); gib(200);
     }); return p;
   }
@@ -46,6 +46,18 @@ const wurzel = path.join(__dirname, '..'), art = { html: 'text/html', js: 'text/
   await h.check('[name=pWahl][value=tage]'); await h.click('#pSpeichern'); await text(h, '#pMeldung', 'sind an'); a.equal(liste().length, 2);
   // Neuer geheimer Schlüssel: Das Gerät meldet sich beim nächsten Öffnen neu an
   await c.click('#pEinrichten summary'); await c.click('#pNeu'); await c.waitForSelector('#pGeheim'); const neu = await einst(); a.notEqual(neu.oeffentlich, e.oeffentlich); a.equal(neu.token, GUT); a.equal(neu.frei, true); const vorher = await h.evaluate(() => localStorage['test:sub']); await h.reload(); await h.waitForFunction(x => localStorage['test:sub'] && localStorage['test:sub'] !== x, vorher); await h.waitForTimeout(300); a.ok(liste().some(g => g.sub.endpoint === JSON.parse(vorher).e) === false); a.equal(JSON.parse(await h.evaluate(() => localStorage['test:sub'])).k, neu.oeffentlich);
+  // GitHub hat das Handy aus der Liste gelöscht: Beim Öffnen holt es eine neue Adresse und sagt es. Danach ändert sich nichts mehr
+  const datei = async p => G + 'geraete/' + await p.evaluate(() => localStorage['kkh:geraet']) + '.json', adresse = p => p.evaluate(() => (JSON.parse(localStorage['test:sub'] || 'null') || {}).e), hd = await datei(h), tot = await adresse(h);
+  f.delete(hd); await h.reload(); await text(h, '#meldung', 'war abgemeldet'); const lebt = await adresse(h); a.notEqual(lebt, tot); a.deepEqual([JSON.parse(f.get(hd).t).sub.endpoint, JSON.parse(f.get(hd).t).wahl], [lebt, 'tage']);
+  const ruhig = nr; await h.reload(); await h.waitForSelector('.video'); await h.waitForTimeout(400); a.equal(nr, ruhig); a.equal(await adresse(h), lebt);
+  // Antwortet GitHub mit einem Fehler, bleibt die Anmeldung, wie sie ist
+  stoerung = true; f.delete(hd); await h.reload(); await h.waitForSelector('.video'); await h.waitForTimeout(400); a.equal(await adresse(h), lebt); a.ok(!f.has(hd)); stoerung = false;
+  // Ohne Neuladen: Zurückkommen prüft erst nach 10 Minuten wieder
+  const zurueck = () => h.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await zurueck(); await h.waitForTimeout(400); a.ok(!f.has(hd));
+  await h.evaluate(() => { const n = Date.now; Date.now = () => n() + 11 * 6e4; }); await zurueck(); await text(h, '#meldung', 'war abgemeldet'); a.ok(f.has(hd)); a.notEqual(await adresse(h), lebt);
+  // Erlaubnis zurückgesetzt: Die App fragt wieder, mit der alten Auswahl. Gesperrt: Sie sagt es
+  await h.evaluate(() => { localStorage['test:erlaubt'] = 'default'; localStorage.removeItem('test:sub'); }); await h.reload(); await h.waitForSelector('#dPush[open]'); await text(h, '#puTitel', 'wieder einschalten'); a.ok(await h.isChecked('[name=puWahl][value=tage]')); await foto(h, 'wieder'); await h.click('#puJa'); await h.waitForSelector('#dPush', { state: 'hidden' }); a.equal(JSON.parse(f.get(hd).t).sub.endpoint, await adresse(h));
+  await h.evaluate(() => { localStorage['test:erlaubt'] = 'denied'; }); await h.reload(); await text(h, '#meldung', 'keine Benachrichtigungen mehr'); a.ok(!await h.isVisible('#dPush')); await auf(h); a.ok(await h.isVisible('#pErlaubnis')); await foto(h, 'gesperrt'); await h.evaluate(() => { localStorage['test:erlaubt'] = 'granted'; }); await h.reload(); await h.waitForSelector('.video'); await h.waitForTimeout(300); a.ok(!await h.isVisible('#pErlaubnis'));
   // Abmelden
   await auf(h); await h.check('[name=pWahl][value=aus]'); await h.click('#pSpeichern'); await text(h, '#pMeldung', 'sind aus'); a.equal(liste().length, 1); a.equal(await h.evaluate(() => localStorage['test:sub']), undefined);
   // Erlaubnis verweigert, und Browser ohne Push
