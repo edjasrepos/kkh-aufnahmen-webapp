@@ -33,3 +33,7 @@ test('ganzer Lauf aus der Datei', { skip: !schrift || spawnSync('ffmpeg', ['-ver
   a.match(ruf(ID, 'aufraeumen'), /Aufgeräumt/); a.deepEqual(fs.readdirSync(p('haus', ID)).sort(), ['folien.json', 'nachgehoert.json', 'pegel.json', 'text.json']); a.match(ruf(ID, 'ueberblick'), /Wir singen/); a.match(ruf(ID, 'hoere', '0', '10'), /aufgeräumt/); a.ok(fs.existsSync(video));
   function assertRuhe() { a.ok(!fs.existsSync(p('haus', ID, 'laeuft'))); a.ok(!fs.readdirSync(p('haus', ID)).some(n => /stueck|teil|neu/.test(n))); }
 });
+test('Folien: Nur eine Ziffer anders ist eine neue Folie, Rauschen nicht; gelesen wird das Bild aus der Mitte', () => {
+  const x = bild([500, 40]), y = bild([500, 40], [700, 7]), l = [...mal(40, x), ...mal(40, y)]; a.deepEqual(F.folien(l).folien, [{ nr: 1, von: 0, bis: 200, bild: 21 }, { nr: 2, von: 200, bis: 400, bild: 61 }]);
+  const r = F.folien(Array.from({ length: 200 }, (_, i) => bild([500, 40], [2000 + i * 50, 8]))); a.equal(r.folien.length, 1, 'jedes Bild rauscht anders');
+});

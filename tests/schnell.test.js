@@ -91,7 +91,7 @@ const PV = 'Песнь возрождения ', nummern = S.buch(['799: Eins', 
 test('Schräge 7 im Balken: beide Lesungen zusammen ergeben die Nummer', () => {
   const n = (d, r) => { const x = S.balkenNummer(d, r, nummern); return x && [x.titel, x.sicher, x.auch ? x.auch.length : 0]; };
   a.deepEqual(n('lecHb BO3poxgeHua 7/99\n', PV + '/99\n'), [PV + '799: Eins', true, 0]); a.deepEqual(n('lecHb BO3poxgeHua 8/7\n', PV + '8/77\n'), [PV + '877: Zwei', true, 0]);
-  a.deepEqual(n('Liederschatz 24 |\n', 'Недегхспа{х 24\n'), ['GL 24: Mittag', true, 0]); a.deepEqual(n('Liederschatz 24, 1-3\n', 'Недегхспа{х 24, 1-3\n'), ['GL 24: Mittag (Str. 1-3)', true, 0]);
+  a.deepEqual(n('Liederschatz 24 |\n', 'Недегхспа{х 24\n'), ['GL 24: Mittag', false, 0]); a.deepEqual(n('Liederschatz 24, 1-3\n', 'Недегхспа{х 24, 1-3\n'), ['GL 24: Mittag (Str. 1-3)', false, 0]); // kurze Nummern bestätigt erst das ganze Bild, es könnten Ziffern fehlen
 });
 test('Lesungen widersprechen sich: nie sicher, beide Nummern bleiben zur Wahl', () => {
   const x = S.balkenNummer('Liederschat 977° |\n', 'Недегзсвай 377 = |\n', nummern); a.equal(x.sicher, false); a.deepEqual([...x.auch].sort(), ['GL 377: Morgen', 'GL 977: Abend']);
@@ -146,4 +146,9 @@ test('Mehrere Lieder unter derselben Folie: alle unsicher, das Gehörte nennt da
 test('Kurzer Vers gleich nach dem Lied wird abgetrennt, wenn die Folie gleich danach verschwindet', () => {
   const t = (() => { const teil = (n, f) => Array.from({ length: n * S.JE }, (_, i) => f(i)), w = [...teil(10, () => [82, 0]), ...teil(180, i => [25 + i % 3, .75]), ...teil(5, () => [82, 0]), ...teil(45, i => [25 + i % 3, .75]), ...teil(20, () => [82, 0]), ...teil(100, i => [i % 14 < 5 ? 52 : 30 + i % 5, .3])]; return { b: w.map(x => x[0]), stet: w.map(x => x[1]) }; })();
   a.equal(S.lieder(t, [{ von: 5, bis: 203, lied: 'A' }]).length, 2); a.equal(S.lieder(t, [{ von: 5, bis: 245, lied: 'A' }]).length, 1); // die Folie bleibt: nur eine Strophenpause
+});
+test('Verlorene Ziffern im Balken: Das ganze Bild entscheidet (20.11.2022)', async () => {
+  const V = S.buch('GL 1: Großer Gott\nGL 165: Wo Jesus\nGL 1119: Ich weiß nicht\nGL 1165: Jerusalem\nGL 1115: Der Lebensfürst'), f = async (deu, rus, ganz) => { const r = await S.liesBild(async (s, art) => art === 'balken' ? s === 'deu' ? deu : rus : ganz, V); return [r.titel.split(':')[0], r.sicher]; };
+  a.deepEqual(await f('Liederschatz 1\n', 'Цедег 1 Г И\n', 'Liederschatz 1119\n'), ['GL 1119', true]); a.deepEqual(await f('Liederschatz 1 a\n', 'Цедег 1 165 о\n', 'Liederschatz 1165\n'), ['GL 1165', true]);
+  a.deepEqual(await f('Liederschatz 1\n', 'Цедег 1\n', 'Liederschatz 1\n'), ['GL 1', true]); a.deepEqual(await f('Liederschatz 165\n', 'Цедег 165\n', ''), ['GL 165', true]); a.deepEqual(await f('Liederschatz 1\n', 'Цедег 1\n', ''), ['GL 1', false]); a.deepEqual(await f('Liederschatz 1115 BR\n', 'Цедег 1115 пря\n', 'Liederschatz 1115\n'), ['GL 1115', true]);
 });

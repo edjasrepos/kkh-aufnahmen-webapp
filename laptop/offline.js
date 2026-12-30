@@ -46,13 +46,17 @@ async function pegel(wav) { // je 2 Sekunden der mittlere Wert aus Blöcken von 
   }
   zu(); return Array.from(werte, x => x === undefined ? null : x);
 }
-// Unterscheiden sich mehr als „ab“ Bildpunkte deutlich? Auf ruhigen Folien fällt so schon eine einzige andere Ziffer auf
-const anders = (a, b, ab) => { for (let i = 0, n = 0; i < a.length; i++) if ((a[i] > b[i] ? a[i] - b[i] : b[i] - a[i]) > 40 && ++n > ab) return true; return false; };
+// Unterscheiden sich mehr als „ab“ Bildpunkte deutlich (um mehr als „um“)?
+const anders = (a, b, ab, um = 40) => { for (let i = 0, n = 0; i < a.length; i++) if ((a[i] > b[i] ? a[i] - b[i] : b[i] - a[i]) > um && ++n > ab) return true; return false; };
+function einteilung(bilder, ab, um) {
+  const laeufe = [], sorten = []; for (let i = 0; i < bilder.length; i++) { const l = laeufe[laeufe.length - 1]; if (l && !anders(bilder[i], bilder[l.a], ab, um)) l.n++; else laeufe.push({ a: i, n: 1 }); }
+  const r = []; for (const l of laeufe) { if (l.n < 2 && laeufe.length > 1) continue; let nr = sorten.findIndex(s => !anders(bilder[s], bilder[l.a], ab, um)); if (nr < 0) nr = sorten.push(l.a) - 1; const v = r[r.length - 1]; if (v && v.nr === nr + 1) v.bis = (l.a + l.n) * SCHRITT; else r.push({ nr: nr + 1, von: l.a * SCHRITT, bis: (l.a + l.n) * SCHRITT, bild: l.a + (l.n >> 1) + 1 }); } // einzelne Bilder sind Überblendungen; gelesen wird das Bild aus der Mitte, denn das erste kann noch in der Überblendung liegen
+  return r;
+}
 function folien(bilder) {
-  const stufen = [20, 120, 600, 15000], unruhe = ab => { let n = 0; for (let i = 1; i < bilder.length; i++) if (anders(bilder[i], bilder[i - 1], ab)) n++; return n / bilder.length; }, ab = stufen.find(s => bilder.length < 20 || unruhe(s) < .2) || stufen[3], laeufe = [], sorten = []; // rauscht das Video, gröber vergleichen
-  for (let i = 0; i < bilder.length; i++) { const l = laeufe[laeufe.length - 1]; if (l && !anders(bilder[i], bilder[l.a], ab)) l.n++; else laeufe.push({ a: i, n: 1 }); }
-  const r = []; for (const l of laeufe) { if (l.n < 2 && laeufe.length > 1) continue; let nr = sorten.findIndex(s => !anders(bilder[s], bilder[l.a], ab)); if (nr < 0) nr = sorten.push(l.a) - 1; const v = r[r.length - 1]; if (v && v.nr === nr + 1) v.bis = (l.a + l.n) * SCHRITT; else r.push({ nr: nr + 1, von: l.a * SCHRITT, bis: (l.a + l.n) * SCHRITT, bild: l.a + 1 }); } // einzelne Bilder sind Überblendungen
-  return { grob: ab > 120, folien: r };
+  const stufen = [20, 120, 600, 15000], unruhe = (ab, um) => { let n = 0; for (let i = 1; i < bilder.length; i++) if (anders(bilder[i], bilder[i - 1], ab, um)) n++; return n / bilder.length; }, ab = stufen.find(s => bilder.length < 20 || unruhe(s) < .2) || stufen[3], r = einteilung(bilder, ab); // rauscht das Video, gröber vergleichen
+  // Eine einzige andere Ziffer („Liederschatz 125“, dann „126“) ändert nur 7 bis 20 Punkte. Der feine Vergleich gilt nur, solange er nicht im Rauschen untergeht: Dann gäbe es viel mehr Abschnitte
+  if (ab === 20 && unruhe(4, 25) < .1) { const fein = einteilung(bilder, 4, 25); if (fein.length <= r.length + 12) return { grob: false, folien: fein }; } return { grob: ab > 120, folien: r };
 }
 // Nur die Schlüsselbilder, ohne das Video zu entpacken: Sekunden statt einer halben Stunde (-skip_frame wirkt bei VP9 nicht). Liegen sie zu weit auseinander oder geht es schief: null, dann wie bisher aus dem ganzen Video
 const dicht = (zeiten, hoechstens = 6) => zeiten.length > 1 && zeiten[0] <= hoechstens && zeiten.every((z, i) => Number.isFinite(z) && (!i || z - zeiten[i - 1] <= hoechstens));
