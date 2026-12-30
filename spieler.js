@@ -22,6 +22,20 @@ const Spieler = (() => {
       if (rahmen === ton && nr === n) tonPanne(ab);
     });
   }
+  // ---------- Lautsprecher im WLAN ----------
+  // Das Symbol im Android-Bedienfeld gehört dem System und lässt sich von hier nicht steuern. Der Browser hat für WLAN-Lautsprecher eine eigene Auswahl. Bei YouTube steckt sie im Player selbst.
+  const FUNK = { NotFoundError: 'Kein Lautsprecher gefunden. Handy und Lautsprecher müssen im selben WLAN sein.', NotSupportedError: 'Dieser Browser kann die Aufnahme nicht auf einen Lautsprecher übertragen.' };
+  let funk = null;
+  function baueFunk() {
+    funk = document.createElement('button'); funk.type = 'button'; funk.id = 'sFunk'; funk.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6M3 11.500a7.500 7.500 0 0 1 7.500 7.500M3 15.200a3.800 3.800 0 0 1 3.800 3.800M3 19h.01"/></svg>';
+    funk.onclick = async () => { melde(''); try { await ton.remote.prompt(); } catch (e) { if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') melde(FUNK[e.name] || 'Die Lautsprecher-Auswahl lässt sich gerade nicht öffnen. Bitte noch einmal versuchen.'); } }; // NotAllowedError: Auswahl ohne Lautsprecher geschlossen
+    for (const was of ['connecting', 'connect', 'disconnect']) ton.remote.addEventListener(was, zeigeFunk);
+  }
+  function zeigeFunk() {
+    if (!ton || rahmen !== ton || !ton.remote) { if (funk) funk.remove(); return; }
+    if (!funk) baueFunk(); if (funk.parentNode !== $('sBild')) $('sBild').append(funk);
+    const an = ton.remote.state === 'connected'; funk.classList.toggle('an', an); funk.classList.toggle('sucht', ton.remote.state === 'connecting'); funk.title = an ? 'Läuft auf dem Lautsprecher' : 'Auf Lautsprecher abspielen'; funk.setAttribute('aria-label', funk.title);
+  }
   // Beim ersten Tippen freigeschaltet, sonst darf der Ton auf dem iPhone nach einem YouTube-Lied nicht von selbst beginnen
   addEventListener('click', () => { if (!ton) { baueTon(); ton.load(); } }, { once: true, capture: true });
   function tonPanne(ab) {
@@ -91,7 +105,7 @@ const Spieler = (() => {
   function zeige() {
     if (!breit) { breit = new ResizeObserver(() => laufe()); breit.observe($('sTitel')); breit.observe($('spieler')); } document.dispatchEvent(new Event('spieler')); // Knöpfe in der Liste nachziehen
     const s = liste[nr]; if ($('sTitel').textContent !== s.titel || !$('sTitel').firstElementChild) { const lauf = document.createElement('span'); lauf.textContent = s.titel; $('sTitel').replaceChildren(lauf); } laufe(); const wann = document.createElement('span'); wann.textContent = s.info ? s.info.replace(/(\. )(?=[A-Z])/, '.\u00a0') : ''; $('sInfo').replaceChildren((s.art ? s.art + ', ' : '') + (nr + 1) + ' von ' + liste.length + (s.info ? '\n' : ''), wann); // zwei Zeilen: Gruppenlied, 19 von 272 / 06.12.2026, 2. Advent
-    $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1 && !zurueck; zeigeMotiv(); zeigeHinweis(); wachbleiben();
+    $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1 && !zurueck; zeigeMotiv(); zeigeFunk(); zeigeHinweis(); wachbleiben();
   }
   // halt: gemerkte Stelle nach dem Neuladen, solange YouTube noch nicht läuft; beginn: Stelle, ab der geladen wurde
   let halt = null, beginn = 0, seit = 0, geholt = 0;

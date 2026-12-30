@@ -152,3 +152,7 @@ body.auto { overflow: hidden; }
 /* Nur Ton: Kirchenlogo statt Video, kein Tippschutz, weil der Bildschirm aus sein darf */
 #spieler.ton #sSperre { display: none; } #spieler.ton #sBild { width: 80px; background: none; } #spieler.ton #sBild img { object-fit: contain; } .klein#spieler.ton #sBild { width: 44px; } .auto#spieler.ton #sBild { width: min(100%, var(--bildhoehe)); aspect-ratio: 1; }
 #spieler.ton.auto #sKnoepfe { grid-template-areas: 'v v p p n n' 'm m t t l l' 'z z z a a a'; }
+/* Lautsprecher im WLAN: oben rechts im Bild wie bei YouTube, nur bei Ton. Im kleinen Player ist kein Platz */
+#sBild { position: relative; } #sFunk { position: absolute; top: 0; right: 0; width: 44px; height: 44px; min-height: 0; padding: 0 5px 13px 13px; border: 0; border-radius: 0; background: none; color: #fff; } #sFunk svg { display: block; box-sizing: border-box; width: 26px; height: 26px; padding: 4px; border-radius: 7px; background: #000000a6; fill: none; stroke: currentColor; stroke-width: 2.200; stroke-linecap: round; stroke-linejoin: round; transform: translateY(5px); }
+#sFunk.an svg { background: #f0be5e; color: #1c1300; } #sFunk.sucht svg { opacity: .6; } .klein #sFunk { display: none; }
+.auto #sFunk { width: 72px; height: 72px; padding: 0 10px 14px 14px; } .auto #sFunk svg { width: 48px; height: 48px; padding: 8px; border-radius: 12px; transform: translateY(10px); }
