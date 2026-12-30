@@ -156,7 +156,7 @@ test('Schlussgebet steht vor dem kurzen Schlussvers, danach kommen Grüße', asy
 });
 test('Vers und Beichte in einem Stück nach der Predigt', async () => {
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 16], ['rede', 45], ['still', 3], ['rede', 140], ['still', 5], ['lied', 40], ['still', 10], ['rede', 900], ['still', 10], ['lied', 150], ['still', 5]), g = { ...t, folien: [{ von: 0, bis: 105, bild: 1 }, { von: 105, bis: 1012, bild: 2 }, { von: 1012, bis: 1268, bild: 1 }, { von: 1268, bis: 2172, bild: 3 }, { von: 2172, bis: 2334, bild: 1 }], gelesen: { 1: { deu6: 'Gottesdienst' }, 2: { deu6: 'Römer 12, 17-21' }, 3: { deu6: 'Lukas 5, 1-9' } }, ist: [{ von: 0, bis: 100, kat: K.GESANG, titel: 'A' }, { von: 1219, bis: 1259, kat: K.GESANG, titel: 'B' }, { von: 2179, bis: 2329, kat: K.GESANG, titel: 'C' }] };
-  const r = (await R.gottesdienst(g, async (x, y) => x > 1100 && x < 1219 ? [[x + 20, x + 26, 'So verkündige ich euch die Vergebung eurer Sünden.']] : [])).kapitel.filter(k => k.von >= 1012 && k.von < 1210); a.deepEqual(r.map(k => [k.kat, k.titel, !!k.unsicher]), [[K.GESANG, '', true], ['Abendmahl/Taufe/Segnung', 'Beichte und Absolution', false]]);
+  const r = (await R.gottesdienst(g, async (x, y) => x > 1100 && x < 1219 ? [[x + 20, x + 26, 'So verkündige ich euch die Vergebung eurer Sünden.']] : [])).kapitel.filter(k => k.von >= 1012 && k.von < 1210); a.deepEqual(r.map(k => [k.kat, k.titel, !!k.unsicher]), [[K.GESANG, 'Wir knien hier zu deinen Füßen', false], ['Abendmahl/Taufe/Segnung', 'Beichte und Absolution', false]]);
 });
 test('Kurzer Bibeltext mit nur einem Vers ist eine Predigtfolie, wenn er lange steht', async () => {
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['lied', 100], ['still', 5]), f = async text => (await R.gottesdienst({ ...t, folien: [{ von: 0, bis: 105, bild: 1 }, { von: 105, bis: 1012, bild: 2 }, { von: 1012, bis: 1125, bild: 1 }], gelesen: { 1: { deu6: 'Gottesdienst' }, 2: { deu6: text } }, ist: [{ von: 0, bis: 100, kat: K.GESANG, titel: 'A' }, { von: 1020, bis: 1120, kat: K.GESANG, titel: 'B' }] }, async () => [])).kapitel[1].kat;
@@ -165,4 +165,14 @@ test('Kurzer Bibeltext mit nur einem Vers ist eine Predigtfolie, wenn er lange s
 test('Durchlauf 1: Nur Lieder mit klar gelesener Folie sind gleich sicher', () => {
   const lied = { von: 1, bis: 200, kat: 'Chorlied', art: 'Chorlied', titel: 'A', quelle: 'folie' }, u = x => !!Z.vorlaeufig({ ...lied, ...x }).unsicher; a.equal(u({}), false); a.equal(u({ kat: K.GESANG }), false);
   for (const x of [{ unsicher: true }, { titel: '' }, { quelle: 'ansage' }, { quelle: 'worte' }, { quelle: undefined }, { auch: ['B'] }, { kat: 'Predigt', art: 'Predigt' }]) a.equal(u(x), true, JSON.stringify(x));
+});
+test('Beichte: Das gesungene „Herr, erbarme dich“ zerteilt sie nicht, die Verse davor und danach bekommen ihre Titel', async () => {
+  const g = mahl(), sing = (von, bis) => ({ von, bis, kat: 'Weitere Lieder', art: 'Weitere Lieder', titel: '', unsicher: true, quelle: 'keine' }), text = [[1022, 1036, 'Wir knien hier zu deinen Füßen, mit Buß und Reu, Gebet und Flehn.'], [1085, 1090, 'mit Worten, Werken und Gedanken'], [1092, 1096, 'und womit ich deine zeitliche und ewige Strafe'], [1150, 1158, 'Herr, erbarme dich.'], [1226, 1240, 'Christi Blut und Gerechtigkeit']];
+  g.ist.splice(1, 2, sing(1020, 1065), sing(1150, 1172), sing(1225, 1265)); const r = (await R.gottesdienst({ ...g, text }, sagt([]))).kapitel.filter(k => k.von >= 1015 && k.von < 1270);
+  a.deepEqual(r.map(k => [k.kat, k.titel, !!k.unsicher]), [[K.GESANG, 'Wir knien hier zu deinen Füßen', false], ['Abendmahl/Taufe/Segnung', 'Beichte und Absolution', false], [K.GESANG, 'GB 329: Christi Blut und Gerechtigkeit (Str. 1)', false]]);
+  const o = R.beichtablauf(g.ist, []); a.equal(o.length, g.ist.length); a.ok(!o.some(k => k.beichteDanach)); // ohne gehörte Worte bleibt alles
+  a.ok(R.istBeichte('mit Worten, Werken und Gedanken und womit ich deine zeitliche und ewige Strafe')); a.ok(!R.istBeichte('Herr, erbarme dich.')); a.ok(!R.istBeichte('Er hat uns seine grundlose Barmherzigkeit gezeigt.'));
+});
+test('Einsetzungsworte: in Stücken hören und aufhören, sobald sie kommen', async () => {
+  const stellen = [], r = await R.gottesdienst(mahl(), async (x, y) => { stellen.push([x, y]); return sagt([[2460, 2466, 'In der Nacht, da er verraten ward, nahm er das Brot.']])(x, y); }), z = stellen.filter(s => s[0] >= 2370 && s[0] < 2535); a.ok(z.every(s => s[1] - s[0] <= 58) && z[z.length - 1][0] <= 2460, JSON.stringify(z)); a.ok(r.kapitel.some(k => k.titel === 'Abendmahl: Einsetzungsworte' && !k.unsicher));
 });

@@ -50,7 +50,7 @@ async function lauf1() {
     if (!da(a, e) && e - a >= 100 && Date.now() - uhr + Math.ceil((e - a) / 29) * 40000 < LAUF1ZEIT) { const neu = (await OFF.erkenne(f('ton.wav'), a, e, 'de', 'kurz', o)).filter(x => !erfunden(x[2])); for (let i = text.length - 1; i >= 0; i--) if (text[i][0] >= a && text[i][1] <= e) text.splice(i, 1); text.push(...neu); text.sort((x, y) => x[0] - y[0]); gehoert.push([a, e]); console.log('Eröffnung gehört: ' + (e - a) + ' s'); }
     return zeit(a, e);
   };
-  let ganz = null; try { ganz = (await R.gottesdienst({ ist: musik, folien: F.folien, gelesen: je.gelesen, b: ton.b, stet: ton.stet, datum: g.datum }, mehr)).kapitel; } catch (x) { console.log('Genaue Einteilung ging nicht, grobe benutzt.'); }
+  let ganz = null; try { ganz = (await R.gottesdienst({ ist: musik, folien: F.folien, gelesen: je.gelesen, b: ton.b, stet: ton.stet, datum: g.datum, text }, mehr)).kapitel; } catch (x) { console.log('Genaue Einteilung ging nicht, grobe benutzt.'); }
   const alles = (ganz || [...musik, ...S.rest(musik, F, je, still, Math.min(g.dauer, still.length), { b: ton.b, grenze: S.deutlich(ton).grenze })]).map(vorlaeufig); if (!alles.length) throw panne('Es wurde nichts gefunden.');
   console.log('Lieder: ' + l.length + ', davon „Nur Lieder“: ' + musik.filter(k => k.kat !== K.GESANG).length + ', kurz gehört: ' + mal + (aus ? ', aus Zeitgründen nicht: ' + aus : '') + ' (Beginn nach ' + vorher + '), andere Kapitel: ' + (alles.length - l.length) + ', nach ' + sekunden(uhr));
   await lege(weg(id) + 'einzelheiten.json', { id, ist: musik, folien: F.folien, gelesen: je.gelesen, text, gehoert, b: ton.b, stet: ton.stet });
