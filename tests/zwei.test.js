@@ -287,3 +287,6 @@ test('Fehlt bei der angesagten Nummer das Buch, wird die ganze Ansage gehört; m
   const f = async satz => Z.nachStelle(l, await Z.ansagenHoeren(l, t, hoere(satz)), V)[1]; const x = await f('Aus dem Gesangbuch die Nummer 330.'); a.deepEqual([x.titel, x.unsicher], ['GB 330: Zweites', false]); a.deepEqual(stellen, [[302, 361]]);
   const y = await f(''); a.deepEqual([y.titel, y.unsicher], ['GL 330: Erstes', true]); // nichts Neues gehört: nach der Stelle
 });
+test('Abgekürzte Bibelbücher auf der Folie (03.04.2022)', () => {
+  a.equal(R.bibelstelle(['Apostelgesch. 8, 26-38 }']), 'Apostelgeschichte 8, 26-38'); a.equal(R.bibelstelle(['1. Kor. 10, 16']), '1. Korinther 10, 16'); a.equal(R.bibelstelle(['Johannes 3, 16']), 'Johannes 3, 16'); a.equal(R.bibelstelle(['Wort. 3, 16']), '');
+});

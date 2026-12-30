@@ -10,7 +10,9 @@ const RUHE = 15, KURZ = 8, ZWISCHEN = 45, PREDIGT = 420, HOERE = 27; // Sekunden
 const BUECHER = ['1. Mose', '2. Mose', '3. Mose', '4. Mose', '5. Mose', 'Josua', 'Richter', 'Ruth', '1. Samuel', '2. Samuel', '1. Könige', '2. Könige', '1. Chronik', '2. Chronik', 'Esra', 'Nehemia', 'Esther', 'Hiob', 'Psalm', 'Sprüche', 'Prediger', 'Hohelied', 'Jesaja', 'Jeremia', 'Klagelieder', 'Hesekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadja', 'Jona', 'Micha', 'Nahum', 'Habakuk', 'Zephanja', 'Haggai', 'Sacharja', 'Maleachi',
   'Matthäus', 'Markus', 'Lukas', 'Johannes', 'Apostelgeschichte', 'Römer', '1. Korinther', '2. Korinther', 'Galater', 'Epheser', 'Philipper', 'Kolosser', '1. Thessalonicher', '2. Thessalonicher', '1. Timotheus', '2. Timotheus', 'Titus', 'Philemon', '1. Petrus', '2. Petrus', '1. Johannes', '2. Johannes', '3. Johannes', 'Hebräer', 'Jakobus', 'Judas', 'Offenbarung'];
 // Der erste Buchstabe fehlt manchmal (Schmuckschrift). Bücher mit Zahl zuerst, sonst würde „1. Johannes“ zu „Johannes“
-const MUSTER = [...BUECHER].sort((a, b) => /^\d/.test(b) - /^\d/.test(a)).map(b => { const [, n, name] = /^(?:(\d)\. )?(.+)$/.exec(b); return [b, new RegExp((n ? '(?<!\\d)' + n + '\\s?\\.?\\s*' : '(?<![\\p{L}])') + name[0] + '?' + name.slice(1) + (name === 'Psalm' ? 's?' : '') + '\\s+(\\d{1,3})\\s*[,.: ]\\s*(\\d{1,3})(?:\\s*[-–]\\s*(\\d{1,3})?(?:\\s*,\\s*(\\d{1,3}))?)?', 'iu')]; });
+// Abgekürzt mit Punkt: „Apostelgesch. 8, 26-38“, „1. Kor. 10, 16“
+const kurz = name => (name === 'Apostelgeschichte' ? '|Apg\\.?' : '') + (name.length < 6 ? '' : Array.from({ length: name.length - 3 }, (_, i) => '|' + name.slice(0, i + 3) + '\\.').join(''));
+const MUSTER = [...BUECHER].sort((a, b) => /^\d/.test(b) - /^\d/.test(a)).map(b => { const [, n, name] = /^(?:(\d)\. )?(.+)$/.exec(b); return [b, new RegExp((n ? '(?<!\\d)' + n + '\\s?\\.?\\s*' : '(?<![\\p{L}])') + '(?:' + name[0] + '?' + name.slice(1) + (name === 'Psalm' ? 's?' : '') + kurz(name) + ')\\s+(\\d{1,3})\\s*[,.: ]\\s*(\\d{1,3})(?:\\s*[-–]\\s*(\\d{1,3})?(?:\\s*,\\s*(\\d{1,3}))?)?', 'iu')]; });
 // Versnummern kleben am Text: „12Ihr Lieben“, „13sondern“
 const verse = t => [...String(t).matchAll(/(?<![\d,.-])(\d{1,3})(?=\p{L}{2})/gu)].map(m => +m[1]).filter(n => n < 177);
 function bibelstelle(texte) {
@@ -274,6 +276,8 @@ async function gottesdienst(d, hoere, nachlesen = async () => '') {
   if (folien.some(f => ['deu6', 'deu3'].some(n => /(?:^|\n)\W*Evangelisation\W*(?:\n|$)/.test((d.gelesen[f.bild] || {})[n] || '')))) { let n = 0; for (const [i, k] of fertig.entries()) if ((k.kat === BEITRAG || k.kat === 'Predigt') && !k.titel && k.bis - k.von >= 600) fertig[i] = { ...k, kat: 'Predigt', art: 'Predigt', titel: 'Evangelisation' + (n++ ? ' (Fortsetzung)' : ''), unsicher: false }; }
   // Ein kurzer Rest derselben Predigt nach einer Pause („Wir singen zum Schluss …“) ist kein eigenes Kapitel
   const ganz = []; for (const k of [...ist, ...fertig].sort((a, b) => a.von - b.von)) { const v = ganz[ganz.length - 1]; if (v && k.kat === 'Predigt' && v.kat === 'Predigt' && k.titel === v.titel.replace(/ \(Fortsetzung\)$/, '') + ' (Fortsetzung)' && (k.bis - k.von < 60 || v.bis - v.von < 120) && k.von - v.bis <= 30) ganz[ganz.length - 1] = { ...v, bis: k.bis }; else ganz.push(k); }
+  // Die Übertragung beginnt mitten im Lied, und ein leiser Anfang davon wurde für ein Gebet gehalten: ohne Pause dazwischen ist alles das erste Lied (03.04.2022)
+  if (ganz.length > 1 && ganz[0].von < 60 && !K.istMusik(ganz[0]) && !ganz[0].titel && ganz[0].bis - ganz[0].von <= 180 && ganz[1].kat === K.GESANG && ganz[1].von - ganz[0].bis < 2 && ganz[1].bis - ganz[1].von < 60) ganz.splice(0, 2, { ...ganz[1], von: 0, titel: '', unsicher: true });
   return { kapitel: runde(ganz, dauer), gehoert: zahl.reduce((n, x) => n + x, 0), stellen: zahl.length };
 }
 
