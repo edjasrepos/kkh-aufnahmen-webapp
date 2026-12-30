@@ -1,4 +1,4 @@
-// Zwei Durchläufe ohne Claude, bei GitHub im Daten-Repo („Zwei Durchläufe“). Durchlauf 1 (schnell.js) trägt schnell die Lieder ein, alles „unsicher“. Durchlauf 2 (gruendlich.js) beginnt erst nach Edjas Freigabe und benutzt, was Durchlauf 1 gemessen, gelesen und gehört hat.
+// Zwei Durchläufe ohne Claude, bei GitHub im Daten-Repo („Zwei Durchläufe“). Durchlauf 1 (schnell.js) trägt schnell die Lieder ein; nur Lieder mit klar gelesener Folie sind schon sicher, der Rest ist „unsicher“. Durchlauf 2 (gruendlich.js) beginnt erst nach Edjas Freigabe und benutzt, was Durchlauf 1 gemessen, gelesen und gehört hat.
 // node zwei.js nachsehen   sucht das älteste Video mit dem Zeichen .zwei, das Durchlauf 1 noch nicht hatte
 // node zwei.js lauf1       nach „offline.js messen“ auf demselben Rechner
 // node zwei.js freigeben   AUFTRAG { id?, aendern? }: merkt sich die Freigabe und Edjas Berichtigungen [{ von, bis, kat, art?, titel } oder { von, bis, weg: true }]. Ohne id nur, wenn genau einer wartet
@@ -35,6 +35,8 @@ const tabelle = (id, g, l) => C.tabelleAus({ kkhTabelle: 1, gottesdienste: [{ id
 
 // Liederverzeichnis, dazu die Schlussverse aus den Titeln der App; ohne App-Daten geht es auch
 const buch = async () => { const V = S.buch(await C.gibVerzeichnis()); try { S.mitVersen(V, (await appDaten()).flatMap(v => v.kapitel.map(k => k.titel))); } catch (x) { console.log('Schlussverse fehlen.'); } return V; };
+// Lieder mit klar gelesener Folie sind schon nach Durchlauf 1 sicher (an 26 Gottesdiensten 226 von 226 mit richtiger Art); alles andere bleibt bis Durchlauf 2 „unsicher“
+const vorlaeufig = ({ unsicher, ...k }) => K.istMusik(k) && k.quelle === 'folie' && k.titel && !unsicher && !k.auch ? k : { ...k, unsicher: true };
 async function lauf1() {
   const id = C.auftrag(), o = OFF.ordner(id), f = n => path.join(o, n), uhr = Date.now(), F = O.lies(f('folien.json')), g = O.lies(f('gottesdienst.json')), V = await buch();
   const [ton, je] = await Promise.all([S.tonAus(f('ton.wav')), S.liesFolien(F, o, V)]), l = S.lieder(ton, S.folge(F, je)), vorher = sekunden(uhr);
@@ -49,11 +51,11 @@ async function lauf1() {
     return zeit(a, e);
   };
   let ganz = null; try { ganz = (await R.gottesdienst({ ist: musik, folien: F.folien, gelesen: je.gelesen, b: ton.b, stet: ton.stet, datum: g.datum }, mehr)).kapitel; } catch (x) { console.log('Genaue Einteilung ging nicht, grobe benutzt.'); }
-  const alles = (ganz || [...musik, ...S.rest(musik, F, je, still, Math.min(g.dauer, still.length), { b: ton.b, grenze: S.deutlich(ton).grenze })]).map(k => ({ ...k, unsicher: true })); if (!alles.length) throw panne('Es wurde nichts gefunden.');
+  const alles = (ganz || [...musik, ...S.rest(musik, F, je, still, Math.min(g.dauer, still.length), { b: ton.b, grenze: S.deutlich(ton).grenze })]).map(vorlaeufig); if (!alles.length) throw panne('Es wurde nichts gefunden.');
   console.log('Lieder: ' + l.length + ', davon „Nur Lieder“: ' + musik.filter(k => k.kat !== K.GESANG).length + ', kurz gehört: ' + mal + (aus ? ', aus Zeitgründen nicht: ' + aus : '') + ' (Beginn nach ' + vorher + '), andere Kapitel: ' + (alles.length - l.length) + ', nach ' + sekunden(uhr));
   await lege(weg(id) + 'einzelheiten.json', { id, ist: musik, folien: F.folien, gelesen: je.gelesen, text, gehoert, b: ton.b, stet: ton.stet });
   if ((await zeichen(id)).app) { await lege(weg(id) + 'lauf1.json', tabelle(id, g, alles)); await lege(weg(id) + 'frei.json', { aendern: [] }); return console.log('Durchlauf 1 fertig nach ' + sekunden(uhr) + '. Nur Vergleich, nichts eingetragen.'); }
-  const t = tabelle(id, g, alles), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf1.json', t); console.log('In der App: ' + ist.length + ' Einträge, alle unsicher, nach ' + sekunden(uhr) + '. Durchlauf 2 wartet auf die Freigabe.');
+  const t = tabelle(id, g, alles), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf1.json', t); console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length + ', nach ' + sekunden(uhr) + '. Durchlauf 2 wartet auf die Freigabe.');
 }
 
 // Edjas Berichtigungen gehen vor: Überschneidendes fällt weg, Gelöschtes kommt nicht wieder
@@ -126,5 +128,5 @@ async function mitAuftrag(was) {
   if (a.id ? !da.includes(a.id) : da.length !== 1) throw panne(a.id ? 'Dieser Gottesdienst wartet nicht auf eine Freigabe.' : 'Es warten ' + da.length + ' Gottesdienste auf die Freigabe.'); const l = Array.isArray(a.aendern) ? a.aendern : []; berichtige([], l); for (const x of l) if (!x.weg && !K.KATEGORIEN.includes(x.kat)) throw panne('Eine Berichtigung nennt eine unbekannte Art.');
   await lege(weg(a.id || da[0]) + 'frei.json', { aendern: l }); console.log('Durchlauf 2 ist freigegeben, Berichtigungen: ' + l.length);
 }
-module.exports = { passt, erfunden, vielleichtRussisch, russisch, reicher, stand, berichtige, versatz };
+module.exports = { vorlaeufig, passt, erfunden, vielleichtRussisch, russisch, reicher, stand, berichtige, versatz };
 if (require.main === module) ({ nachsehen, lauf1, lauf2, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });
