@@ -226,8 +226,7 @@ function ausVerzeichnis(text, von, bis, verzeichnis) {
   return best ? best.titel : '';
 }
 // An gewöhnlichen Donnerstagen singt fast immer nur die Gemeinde (Vortrag in 12 von 193). Zeigt keine Folie etwas anderes, ist ein Lied ohne Folie dann kein Vortragslied
-// Nennen die Folien nur Vortragslieder und nie ein Gemeindelied, singt ohne Folie die Gemeinde (23.10.2022)
-const nurGemeinde = (datum, F, je) => { const l = F.folien.map(q => je.get(q.bild)).filter(d => d && K.MUSIK.includes(d.kat)), vortrag = l.filter(d => d.kat !== K.GESANG).length; return !vortrag ? /^\d{4}-/.test(datum || '') && new Date(datum).getUTCDay() === 4 : vortrag >= 2 && vortrag === l.length; };
+const nurGemeinde = (datum, F, je) => /^\d{4}-/.test(datum || '') && new Date(datum).getUTCDay() === 4 && !F.folien.some(q => { const d = je.get(q.bild); return d && K.MUSIK.includes(d.kat) && d.kat !== K.GESANG; });
 // Dieselbe Nummer steht nach mindestens 5 Minuten mit anderen Folien noch einmal da, etwa vor und nach der Predigt: Sie wurde neu gezeigt
 const neuGezeigt = (F, je, ab, q) => q.von > ab && F.folien.reduce((n, f) => n + (schluessel(je.get(f.bild)) !== schluessel(je.get(q.bild)) ? Math.max(0, Math.min(f.bis, q.von) - Math.max(f.von, ab)) : 0), 0) >= 300;
 // Im Balken steht nur ein Liedtitel ohne Art („Neu gemacht“): Beide Lesungen nennen ihn, und die Folie steht fast das ganze Lied lang da
