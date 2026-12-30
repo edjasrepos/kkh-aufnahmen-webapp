@@ -20,6 +20,7 @@ const REGEL = {
   wechsel: 12,      // so deutlich muss es sein, dass Musik beginnt oder endet; höher = weniger, längere Stücke
   mindest: 25,      // kürzere Stücke sind kein Lied (Sekunden)
   klar: 3,          // Stücke, die im Mittel weniger nach Musik klingen, fallen weg
+  geraeusch: 12,    // so viele Sekunden ganz ohne Töne am Anfang sind kein Vorspiel, sondern Geräusche vor dem Orchester
   vorspiel: 12,     // so weit vor dem klaren Beginn wird nach den ersten Tönen nach einer Ruhe gesucht
   zuLang: 10,       // so lange Stille trennt immer
   pause: 7,         // so lange Stille trennt zwei Lieder, wenn die Folie nichts anderes sagt
@@ -92,8 +93,9 @@ function lieder(ton, folien = [], R = REGEL) {
   l = l.map(([a, e]) => saubere(w, a, e, R)).filter(Boolean);
   // Orchester spielt auch Stellen, die nach Rede klingen: unter derselben Folie ohne Pause ist es ein Stück, und es beginnt an der letzten Pause um den Folienwechsel
   const orchester = s => folien.find(q => /^Orchester\|/.test(q.lied || '') && s >= q.von && s < q.bis), ruhig = (a, e) => { const p = pause(a, e); return !p || p[1] - p[0] < 2; };
+  const geraeusch = (a, e) => { let s = Math.ceil(a); while (s < e && w.punkte[s] < 0) s++; return s - a >= R.geraeusch; }; const ersterTon = t => { let s = Math.floor(t); const klar = s => { const q = ton.stet.slice(s * JE, (s + 1) * JE); return q.reduce((x, y) => x + y, 0) / q.length >= .55; }; for (let i = 0; i < 10 && s > 0 && klar(s - 1); i++) s--; return Math.min(t, s); }; // Stühle, Noten, Stimmen: gehört nicht zum Stück
   l = l.reduce((r, x) => { const v = r[r.length - 1], q = orchester(x[0] + 3); if (v && q && orchester(v[1] - 3) === q && x[0] - v[1] < 25 && ruhig(v[1] - 1, x[0] + 1)) v[1] = x[1]; else r.push(x); return r; }, []);
-  l.forEach((x, i) => { const q = orchester(x[0] + 3); if (!q || x[0] - q.von < 3 || x[0] - q.von > 40 || i && l[i - 1][1] > q.von - 12) return; const p = pause(Math.max(0, q.von - 12), x[0] + 1); if (p && p[1] < x[0] && p[1] - p[0] >= 2 && ruhig(p[1], x[0])) x[0] = p[1]; }); l.forEach((x, i) => { if (i && x[0] < l[i - 1][1]) x[0] = l[i - 1][1]; });
+  l.forEach((x, i) => { const q = orchester(x[0] + 3); if (!q || x[0] - q.von < 3 || x[0] - q.von > 40 || i && l[i - 1][1] > q.von - 12) return; const p = pause(Math.max(0, q.von - 12), x[0] + 1); if (p && p[1] < x[0] && p[1] - p[0] >= 2 && ruhig(p[1], x[0])) x[0] = geraeusch(p[1], x[0]) ? ersterTon(x[0]) : p[1]; }); l.forEach((x, i) => { if (i && x[0] < l[i - 1][1]) x[0] = l[i - 1][1]; });
   l = l.filter(([a, e]) => e - a >= R.mindest);
   return l.map(([a, e], i) => ({ ton: a, aus: e, von: Math.max(i ? Math.ceil(l[i - 1][1]) : 0, Math.floor(a)), bis: Math.min(w.n, Math.ceil(e)) })); // keine Zugabe: Die App spielt schon 2 Sekunden davor und danach mit
 }
@@ -107,8 +109,9 @@ function buch(text) { // Zeilen „GL 291: Titel“
 const strophen = t => { // „, 1-3+8“ wird „ (Str. 1-3, 8)“, „, 4+5“ wird „ (Str. 4-5)“
   const m = /^\s*,\s*(\d{1,2}(?:\s*[-+–]\s*\d{1,2})*)(?!\d)/.exec(t); if (!m) return ''; const l = m[1].split('+').map(x => x.split(/[-–]/).map(Number)).reduce((r, x) => { const v = r[r.length - 1]; if (v && x[0] === v[v.length - 1] + 1) r[r.length - 1] = [v[0], x[x.length - 1]]; else r.push(x); return r; }, []); return ' (Str. ' + l.map(x => x.length > 1 ? x[0] + '-' + x[x.length - 1] : x[0]).join(', ') + ')';
 };
+const mitKomma = t => String(t).replace(/(\d) (?=\d{1,2}[-–+]\d)/g, '$1, '); // „330 1-2“: Vor den Strophen fehlt das Komma
 function nummer(text, verzeichnis = new Map()) {
-  const t = String(text).replace(/\s+/g, ' '); let m, b; if ((m = /Песнь\s+возрождения\D{0,5}(\d{1,4})/i.exec(t))) b = 'Песнь возрождения '; else if ((m = /lieders?c?hatz\D{0,12}(\d(?: ?\d){0,3})(?!\d)/i.exec(t))) b = 'GL '; else if ((m = /(?:wolga|gesan(?!g(?!\p{L}))\p{L}+|gbuch)[^\d]{0,25}(\d{1,4})(?!\d)/iu.exec(t))) b = 'GB ';
+  const t = mitKomma(String(text).replace(/\s+/g, ' ')); let m, b; if ((m = /Песнь\s+возрождения\D{0,5}(\d{1,4})/i.exec(t))) b = 'Песнь возрождения '; else if ((m = /lieders?c?hatz\D{0,12}(\d(?: ?\d){0,3})(?!\d)/i.exec(t))) b = 'GL '; else if ((m = /(?:wolga|gesan(?!g(?!\p{L}))\p{L}+|gbuch)[^\d]{0,25}(\d{1,4})(?!\d)/iu.exec(t))) b = 'GB ';
   else if ((m = /(?:^|[^\p{L}\d])[G6]\s?([BL8])\.?\s*(?:Nr\.?\s*)?(\d{1,4})(?!\d)/u.exec(t))) { b = m[1] === 'L' ? 'GL ' : 'GB '; m[1] = m[2]; } if (!m) return null;
   const n = b + +m[1].replace(/ /g, ''), v = verzeichnis.get(n); return { kat: K.GESANG, art: K.GESANG, titel: n + (v ? ': ' + v : '') + (v ? strophen(t.slice(m.index + m[0].length)) : ''), sicher: !!v };
 }
@@ -119,6 +122,7 @@ const lesarten = (t, buch, verzeichnis) => {
 };
 // Deutsche und russische Zeile nennen dieselbe Nummer. Passen sie zusammen, ist sie sicher; sonst bleiben beide zur Wahl, und das Gehörte entscheidet
 function balkenNummer(deu, rus, verzeichnis) {
+  deu = mitKomma(deu); rus = mitKomma(rus);
   const PV = 'Песнь возрождения ', d = nummer(String(deu).replace(/(lieders?c?hat)z?(?=\s)/i, '$1z'), verzeichnis), r = nummer(String(rus).replace(/\//g, '7'), verzeichnis), buch = r && /^П/.test(r.titel) || /BO3|BOo?3|возрожд/i.test(deu + rus) ? PV : d && /^G[LB] /.test(d.titel) ? d.titel.slice(0, 3) : ''; if (!buch || !verzeichnis.size) return null;
   // „14°“ und „1-4 =“: Der Strich ging in einer Lesung verloren
   const teil = t => (/,\s*([\d+–-]+)/.exec(String(t).split('\n')[0]) || ['', ''])[1], strich = /^\d{2}$/.test(teil(deu)) && /^\d[-–]\d$/.test(teil(rus)) && teil(rus).replace(/\D/, '') === teil(deu);

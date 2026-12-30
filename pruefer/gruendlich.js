@@ -140,7 +140,7 @@ function reime(text) {
 }
 const gereimt = text => { const r = reime(text); return r.n >= 2 && r.n / r.zeilen >= .2; }; // in 184 Redestellen höchstens .13
 // Gesprochene Bibelstelle: „Lukas-Evangelium, Kapitel 18, die Verse 1 bis 8“
-const gesprochen = t => t.replace(/(\d)\. (?=[A-ZÄÖÜ])/g, '$1. ').replace(/,? also (?:das )?Evangelium/gi, '').replace(/[- ]Evangelium/gi, '').replace(/,? (?:im |das )?Kapitel /gi, ' ').replace(/,? (?:die |ab |von |den )*Verse?n? /gi, ', ').replace(/ bis (?:Vers )?(?=\d)/g, '-');
+const gesprochen = t => t.replace(/(\p{Lu}\p{Ll}{3,})brief(?!\p{L})/gu, '$1').replace(/,? ab ?vers /gi, ', ').replace(/(\d)[,.] (?=[1-5]\. ?\p{Lu})/gu, '$1; ').replace(/(\d)\. (?=[A-ZÄÖÜ])/g, '$1. ').replace(/,? also (?:das )?Evangelium/gi, '').replace(/[- ]Evangelium/gi, '').replace(/,? (?:im |das )?Kapitel /gi, ' ').replace(/,? (?:die |ab |von |den )*Verse?n? /gi, ', ').replace(/ bis (?:Vers )?(?=\d)/g, '-');
 const BETET = /(?<!\p{L})(?:amen|beten|gebet|betet)(?!\p{L})/iu;
 // Beichte, Abendmahl, Taufe, Segnung: feste Worte der Liturgie
 const BEICHTE = /absolution|vergebung (?:all )?(?:eurer|deiner|unserer) sünden|bekenne(?:n)? .{0,60}sünde|(?<!\p{L})beicht/iu;

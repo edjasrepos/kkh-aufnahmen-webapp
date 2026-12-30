@@ -208,3 +208,6 @@ test('Folie „Predigt“ ohne Stelle, danach „Gedicht“ nur im Balken; „Lu
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 9], ['rede', 90], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200]), d = { ...t, gelesen: { 1: { deu3: 'Wand\n' }, 2: { deubalken: 'Predigt |\n', deu6: 'Predigt |\n' }, 5: { deubalken: 'Gedicht |\n', deu6: 'Meine Zeit steht in deinen Händen, so steht es hier an der Wand der Kirche geschrieben\nGedicht |\n' } }, folien: folien(t.b.length / S.JE, [105, 1008, 2], [1030, 1115, 5]), ist: [lied(0, 100), lied(1119, 1219)] };
   const r = (await R.gottesdienst(d, sagt([[112, 120, 'Wir bleiben bei dem Text aus Lukas 12, also Evangelium, Vers 15 bis 21.']]))).kapitel.filter(k => k.von > 101 && k.von < 1115); a.deepEqual(r.map(k => [k.art, k.titel, Math.round(k.von / 10)]), [['Predigt', 'Lukas 12, 15-21', 11], ['Gedichte', 'Gedicht', 102]]);
 });
+test('Gesprochen: „1. Timotheusbrief, Kapitel 1, Abvers 12“ (02.10.2022)', () => {
+  a.match(R.deuteGehoertes({ von: 0, bis: 900, kat: 'Predigt', art: 'Predigt', titel: '', unsicher: true }, 'Ich möchte einen Text lesen aus dem 1. Timotheusbrief und wir stehen dazu auf. 1. Timotheusbrief, Kapitel 1, 1. Timotheusbrief 1, Abvers 12.').titel, /^1\. Timotheus 1, 12/);
+});

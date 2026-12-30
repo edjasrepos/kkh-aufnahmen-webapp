@@ -157,3 +157,10 @@ test('Kurze Nummer neben anderem Text auf dem Bild, verlorener Strich bei den St
   a.deepEqual(await f('Liederschatz 9 |\n', 'Недег 9 _\n', wand + 'Liederschatz 9 |\n', 'Рз.31.16\nНедег 9 |\n'), ['GL 9: Von dem Heiland', true]); a.deepEqual(await f('Liederschatz 9 |\n', 'Недег 9 _\n', wand + 'Liederschatz 9 |\n', 'Рз.31.16\nНедег 97 |\n'), ['GL 9: Von dem Heiland', false]);
   a.deepEqual(await f('Wolga Gesangbuch 260, 14°\n', 'М/о]да 260, 1-4 =\n'), ['GB 260: O Jesu Christe (Str. 1-4)', true]);
 });
+test('Strophen ohne Komma: „Wolga Gesangbuch 330 1-2“ (02.10.2022)', async () => {
+  const V = S.buch('GB 2: Das Wort des Herrn\nGB 330: Gott, deine Gnad ist unser Leben'), x = await S.liesBild(async (s, art) => art === 'balken' ? s === 'deu' ? 'Wolga Gesangbuch 330 1-2 J\n' : '\\М/о]да Сезапабисп 330 1-2 _\n' : '', V); a.deepEqual([x.titel, x.sicher], ['GB 330: Gott, deine Gnad ist unser Leben (Str. 1-2)', true]);
+});
+test('Orchester: Geräusche nach dem Folienwechsel gehören nicht zum Stück (18.12.2022)', () => {
+  const f = lang => { const t = bau(['rede', 60], ['still', 4], ['rede', lang], ['lied', 120], ['still', 10], ['rede', 30]); return S.lieder(t, [{ von: 0, bis: 58, lied: '' }, { von: 58, bis: 200 + lang, lied: 'Orchester|' }])[0].von; };
+  nah(f(25), 89); nah(f(8), 64); // kurze Stellen, die nach Rede klingen, bleiben dabei
+});
