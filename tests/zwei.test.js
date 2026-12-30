@@ -139,7 +139,7 @@ const f=S+x.pathname.slice(1).replace(/\\//g,'~');if(m==='DELETE'){fs.rmSync(f,{
 });
 test('Zeitgrenze und erfundene Untertitel in Durchlauf 2', () => {
   a.equal(Z.passt(0, 0, 29), true); a.equal(Z.passt(790000, 0, 29), true); a.equal(Z.passt(800000, 0, 29), false); a.equal(Z.passt(700000, 0, 120), false);
-  for (const t of ['Субтитры создавал DimaTorzok', 'Продолжение следует...', 'Untertitel von X', 'Musik']) a.ok(Z.erfunden(t), t); a.ok(!Z.erfunden('Утро в поле свет большой')); a.ok(!Z.erfunden('Lobe den Herren'));
+  for (const t of ['Субтитры создавал DimaTorzok', 'Продолжение следует...', 'Untertitel von X', 'Musik', 'WDR mediagroup GmbH im Auftrag des WDR']) a.ok(Z.erfunden(t), t); a.ok(!Z.erfunden('Утро в поле свет большой')); a.ok(!Z.erfunden('Lobe den Herren'));
 });
 test('Reicht die Zeit nicht: das Wichtigste zuerst, die Reihenfolge der Kapitel bleibt', async () => {
   const l = [{ von: 0, bis: 60, kat: 'Berichte/Beiträge', art: 'X', titel: '', kritisch: true, unsicher: true }, { von: 100, bis: 900, kat: 'Predigt', art: 'Predigt', titel: '', kritisch: true, unsicher: true }, { von: 1000, bis: 1300, kat: 'Predigt', art: 'Predigt', titel: 'Psalm 1, 1-2', kritisch: true, nachsatz: true, tauf: true, unsicher: true }], reihe = [];
@@ -210,4 +210,8 @@ test('Folie „Predigt“ ohne Stelle, danach „Gedicht“ nur im Balken; „Lu
 });
 test('Gesprochen: „1. Timotheusbrief, Kapitel 1, Abvers 12“ (02.10.2022)', () => {
   a.match(R.deuteGehoertes({ von: 0, bis: 900, kat: 'Predigt', art: 'Predigt', titel: '', unsicher: true }, 'Ich möchte einen Text lesen aus dem 1. Timotheusbrief und wir stehen dazu auf. 1. Timotheusbrief, Kapitel 1, 1. Timotheusbrief 1, Abvers 12.').titel, /^1\. Timotheus 1, 12/);
+});
+test('Russische Predigt: Zuerst wird gebetet, die Bibelstelle kommt danach (01.10.2022)', async () => {
+  const t = bau(['rede', 900]), h = async (a, e, sp) => sp === 'ru' ? a < 50 ? [[2, 60, 'Отче, благодарим Тебя от всего сердца. Аминь.']] : [[90, 110, 'Читаем Евангелие от Матфея, 6 глава, с 9 по 13 стих.']] : [[a, a + 5, 'ein Mensch, '.repeat(30)]];
+  a.equal((await R.nachhoeren([{ von: 0, bis: 900, kat: 'Predigt', art: 'Predigt', titel: '', unsicher: true, kritisch: true }], h, t))[0].titel, 'Matthäus 6, 9-13');
 });

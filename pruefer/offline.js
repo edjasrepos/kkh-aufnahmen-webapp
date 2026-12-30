@@ -29,7 +29,7 @@ function teile(stellen, n = TEILE) {
   const g = Array.from({ length: n }, () => ({ sek: 0, l: [] })); for (const s of [...stellen].sort((a, b) => b[1] - b[0] - a[1] + a[0] || a[0] - b[0])) { const t = g.reduce((a, b) => b.sek < a.sek ? b : a); t.l.push(s); t.sek += s[1] - s[0]; } return g.map(t => t.l.sort((a, b) => a[0] - b[0]));
 }
 // Bei Musik und Stille erfindet die Erkennung immer dieselben Sätze
-const erfunden = t => /^\W*(musik|applaus|vielen dank|das war'?s( für heute)?|bis zum nächsten mal|untertitel(ung)?\b.*|amara\.org.*|swr \d+|copyright.*)\W*$/i.test(t);
+const erfunden = t => /^\W*(musik|applaus|vielen dank|das war'?s( für heute)?|bis zum nächsten mal|untertitel(ung)?\b.*|amara\.org.*|swr \d+|copyright.*|.*\bmediagroup\b.*|.*\bim auftrag (?:des|von) (?:wdr|zdf|ndr|swr|mdr|rbb|br|funk)\b.*)\W*$/i.test(t);
 // Stücke ab 12 Sekunden mit Rede im Pegel, aber fast ohne Worte: noch einmal hören
 function luecken(texte, a, b, werte) {
   const l = [], rede = (x, y) => { const w = werte.slice(Math.ceil(x / 2), Math.floor(y / 2)).filter(v => v !== null).sort((p, q) => p - q), m = w[w.length >> 1]; if (!w.length) return false; const s = w.map(v => Math.abs(v - m)).sort((p, q) => p - q)[w.length >> 1]; return m >= 28 && m < 55 && s >= 3; };
