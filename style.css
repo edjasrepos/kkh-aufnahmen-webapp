@@ -156,3 +156,10 @@ body.auto { overflow: hidden; }
 #sBild { position: relative; } #sFunk { position: absolute; top: 0; right: 0; width: 44px; height: 44px; min-height: 0; padding: 0 5px 13px 13px; border: 0; border-radius: 0; background: none; color: #fff; } #sFunk svg { display: block; box-sizing: border-box; width: 26px; height: 26px; padding: 4px; border-radius: 7px; background: #000000a6; fill: none; stroke: currentColor; stroke-width: 2.200; stroke-linecap: round; stroke-linejoin: round; transform: translateY(5px); }
 #sFunk.an svg { background: #f0be5e; color: #1c1300; } #sFunk.sucht svg { opacity: .6; } .klein #sFunk { display: none; }
 .auto #sFunk { width: 72px; height: 72px; padding: 0 10px 14px 14px; } .auto #sFunk svg { width: 48px; height: 48px; padding: 8px; border-radius: 12px; transform: translateY(10px); }
+/* Flacher Player: weniger Luft um Griff, Zeilen und Knöpfe. Die Tippfläche des Griffs ragt dafür über ihn hinaus */
+#sGriff { height: 12px; } #sGriff::before { top: 5px; height: 4px; } #sGriff::after { inset: -12px 0 -4px; } #sSeite { position: relative; }
+#spieler:not(.klein, .auto) { row-gap: 2px; padding-bottom: 2px; } #spieler:not(.klein, .auto) #sInfo { line-height: 18px; } #spieler:not(.klein, .auto) #sZeile { margin-top: 3px; line-height: 20px; } #spieler:not(.klein, .auto) #sTempo { height: 24px; margin: -2px 0; }
+#spieler:not(.klein, .auto) #sSeite { margin-top: -6px; } #spieler:not(.klein, .auto) #sSeite button { height: 44px; min-height: 0; } #spieler:not(.klein, .auto) #sKnoepfe button { height: 44px; min-height: 0; } #spieler:not(.klein, .auto) #sKnoepfe #sPause { width: 46px; height: 46px; }
+nav button { gap: 0; padding: 4px 4px 5px; }
+#spieler:not(.klein, .auto) #sBalken { margin-top: -5px; } /* der Punkt soll das Bild nicht berühren */
+@media (max-width: 380px) { #spieler.ton:not(.klein, .auto) #sBild { width: 63px; } } /* quadratisch, sonst hängt der Lautsprecher-Knopf neben dem Bild */
