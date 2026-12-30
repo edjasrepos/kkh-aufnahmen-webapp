@@ -229,3 +229,7 @@ test('Schlussvers „Amen, Amen, lobet all den Namen“ ist sicher (18.08.2022)'
   const f = t => { const r = R.schlussvers({ von: 6000, bis: 6050, kat: K.GESANG, art: K.GESANG, titel: '', unsicher: true, quelle: 'worte' }, [[6005, 6040, t]]); return [r.titel.slice(0, 7), r.unsicher]; };
   a.deepEqual(f('Amen, Amen, Amen. Lobet all den Namen unseres Herren'), ['GL 282:', false]); a.deepEqual(f('Amen, amen, amen, lobet er den Namen.'), ['GL 282:', false]); a.deepEqual(f('Amen. Amen.'), ['', true]);
 });
+test('Vermeldungen mit Geburtstagsvers sind keine Predigt (31.07.2022)', () => {
+  const f = (bis, t) => { const r = R.deuteGehoertes({ von: 0, bis, kat: 'Predigt', art: 'Predigt', titel: '', unsicher: true }, t); return [r.kat, r.titel]; }, t = 'Bevor wir noch ein Lied singen, wollte ich noch eine kurze Vermeldung machen. Den Vers gebe ich mit auf den Weg aus 1. Johannes Kapitel 4, Vers 9.';
+  a.deepEqual(f(430, t), ['Berichte/Beiträge', 'Grüße und Bekanntmachungen']); a.deepEqual(f(1500, t), ['Predigt', '1. Johannes 4, 9']); a.deepEqual(f(430, 'Wir lesen aus 1. Johannes Kapitel 4, Vers 9.'), ['Predigt', '1. Johannes 4, 9']);
+});

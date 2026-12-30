@@ -180,6 +180,7 @@ function feierlich(t, k) {
 }
 function deuteGehoertes(k, text) {
   const t = text.replace(/\s+/g, ' ').trim(), mit = (kat, art, titel = '', unsicher = false) => ({ ...k, kat, art, titel, unsicher }); if (!t) return k;
+  if (k.kat === 'Predigt' && k.bis - k.von <= 600 && /vermeldung|bekanntmachung|geburtstagskind|zum schlussgebet/i.test(t.slice(0, 400))) return mit(BEITRAG, BEITRAG, 'Grüße und Bekanntmachungen'); // der Vers zum Geburtstag ist kein Predigttext
   if (k.kat === 'Predigt') { const s = bibelstelle([gesprochen(t)]); return s && !(OHNE_ZAHL.test(k.titel) && !s.includes(k.titel.split(' ')[0])) ? { ...k, titel: s } : k; }
   const kopf = t.slice(0, 220), name = /Missionswerk[s]? ((?:[A-ZÄÖÜ][\p{L}-]+ ?){1,3})/u.exec(t), arbeit = /(?:Bericht|Arbeit|Dienst)[^.?!]{0,40}? ((?:im|in der|in|unter|bei) (?:den |dem )?[A-ZÄÖÜ][\p{L}-]{3,})/u.exec(t);
   if (k.kat !== 'Predigt' && (/(?<!\p{L})gedichte?(?!\p{L})/iu.test(t.slice(0, 220)) || gereimt(t))) return mit(GEDICHT, 'Gedichte', /(?<!\p{L})(?:kinder|jungschar|sonntagsschule)/iu.test(t.slice(0, 220)) ? 'Kindergedichte' : k.kat === GEDICHT ? 'Gedichte' : 'Gedicht', true); // auch Erwachsene tragen Gedichte vor

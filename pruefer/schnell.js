@@ -125,7 +125,8 @@ function balkenNummer(deu, rus, verzeichnis) {
   deu = mitKomma(deu); rus = mitKomma(rus);
   const PV = 'Песнь возрождения ', d = nummer(String(deu).replace(/(lieders*c?hat)z?(?=\s)/i, '$1z'), verzeichnis), r = nummer(String(rus).replace(/\//g, '7'), verzeichnis), buch = r && /^П/.test(r.titel) || /BO3|BOo?3|возрожд/i.test(deu + rus) ? PV : d && /^G[LB] /.test(d.titel) ? d.titel.slice(0, 3) : ''; if (!buch || !verzeichnis.size) return null;
   // „14°“ und „1-4 =“: Der Strich ging in einer Lesung verloren
-  const teil = t => (/,\s*([\d+–-]+)/.exec(String(t).split('\n')[0]) || ['', ''])[1], strich = /^\d{2}$/.test(teil(deu)) && /^\d[-–]\d$/.test(teil(rus)) && teil(rus).replace(/\D/, '') === teil(deu);
+  const teil = t => (/,\s*([\d+–-]+)/.exec(String(t).split('\n')[0]) || ['', ''])[1], strich = /^\d{2}$/.test(teil(deu)) && /^\d[-–]\d$/.test(teil(rus)) && teil(rus).replace(/\D/, '') === teil(deu) || /\d{3}/.test(teil(deu)) && /^\d{1,2}(?:[-–+]\d{1,2})+$/.test(teil(rus)); // „145+7“ und „1+5+7“
+ 
   const str = strich ? strophen(', ' + teil(rus)) : /,\s*\d/.test(deu) && d ? (/ \(Str\. .*\)$/.exec(d.titel) || [''])[0] : '', a = lesarten(deu, buch, verzeichnis), b = lesarten(rus, buch, verzeichnis), beide = a.filter(n => b.includes(n)), k = n => ({ kat: K.GESANG, art: K.GESANG, titel: buch + n + ': ' + verzeichnis.get(buch + n) + str });
   // Reste hinter der Nummer („1 Г И“ statt „1119“): Es können verlorene Ziffern sein, das ganze Bild entscheidet
   const unrein = t => /\d[^\p{L}\d]*(?:\s\d+)?\s+\S*\p{L}/u.test(String(t).split('\n')[0].replace(/,.*$/, '')); if (beide.length === 1) return { ...k(beide[0]), sicher: !unrein(deu) && !unrein(rus) && (buch !== 'GL ' || beide[0] >= 100) }; /* auch kurze Nummern: „1“ war 1119 */ const l = beide.length ? beide : [...new Set([...a, ...b])]; if (!l.length) return null; return { ...k(l[0]), sicher: false, ...(l.length > 1 && { auch: l.map(n => k(n).titel) }) };

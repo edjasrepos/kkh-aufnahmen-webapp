@@ -171,3 +171,6 @@ test('Kurzer Titel, genau so gesungen (29.09.2022)', () => {
 test('Verlesenes „Liedersschatz 649°“ zählt wie Liederschatz (18.08.2022)', async () => {
   const x = await S.liesBild(async (s, art) => art === 'balken' ? s === 'deu' ? 'Liedersschatz 649°\n' : 'Недегсспай 649 _\n' : '', S.buch('GL 649: Lob und Dank')); a.deepEqual([x.titel, x.sicher], ['GL 649: Lob und Dank', true]);
 });
+test('Verlesenes Plus bei den Strophen: „814, 145+7“ (31.07.2022)', async () => {
+  const x = await S.liesBild(async (s, art) => art === 'balken' ? s === 'deu' ? 'Wolga Gesangbuch 814, 145+7\n' : 'Сбезапдбисй 814, 1+5+7 =\n' : '', S.buch('GB 814: Wo Jesus ist')); a.deepEqual([x.titel, x.sicher], ['GB 814: Wo Jesus ist (Str. 1, 5, 7)', true]);
+});
