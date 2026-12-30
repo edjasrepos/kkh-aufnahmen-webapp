@@ -112,7 +112,7 @@ async function lauf2() {
   const vorher = r.kapitel.length; r.kapitel = await R.schlussgebete(r.kapitel, hoere, d, d.datum, () => passt(Date.now() - uhr, 0, 29)); console.log('Gebete am Ende einer Predigt: ' + (r.kapitel.length - vorher) + ', nach ' + sekunden(uhr));
   const { app } = await zeichen(id), andere = (await appDaten()).filter(v => v.id !== app && v.id !== id).flatMap(v => v.kapitel); let mehr = 0; // beim Vergleich zählt der Gottesdienst selbst nicht mit
   r.kapitel = r.kapitel.map(k => { const n = reicher(k, andere); if (n !== k) mehr++; return n; }); console.log('Titel aus der App ergänzt: ' + mehr); console.log('Nachgelesen: ' + gelesen + ' Folien, gehört: ' + mal + ' Stellen mit ' + sek + ' s' + (aus + m.aus ? ', aus Zeitgründen nicht: ' + (aus + m.aus) : '') + ', nach ' + sekunden(uhr)); if (app) return vergleich(id, app, { ...d, nachgehoert: gehoertes }, r.kapitel, g); // alles in Durchlauf 2 Gehörte zum Lernen
-  const t = tabelle(id, g, berichtige(r.kapitel, (frei && frei.aendern) || [])), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf2.json', t); await lege(weg(id) + 'eingetragen.json', { eintraege: ist.length });
+  const t = tabelle(id, g, berichtige(r.kapitel, (frei && frei.aendern) || [])), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf2.json', { ...t, gehoert: gehoertes }); /* das Gehörte nur zum Lernen, liegt im geschützten Eingang */ await lege(weg(id) + 'eingetragen.json', { eintraege: ist.length });
   for (const n of ['video/' + id + '.webm', weg(id) + 'ton.flac', 'video/' + id + '.zwei']) await O.ruf('DELETE', n);
   console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length + ', nach ' + sekunden(uhr) + '. Video gelöscht.');
 }
