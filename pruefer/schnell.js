@@ -183,10 +183,12 @@ async function liesBild(lies, verzeichnis) {
 function russischerTitel(t) {
   const z = String(t).split('\n').find(x => x.includes(':')) || '', titel = z.slice(z.indexOf(':') + 1).replace(/^[\s"„“”«»]+|[\s"„“”«».|_—-]+$/g, ''), w = titel.split(/[\s,;!?.–—-]+/).filter(Boolean); return w.filter(x => x.length >= 3).length >= 2 && w.every(x => /^[А-ЯЁ]?[а-яё]*$/.test(x) && (x.length < 3 || /[аеёиоуыэюя]/i.test(x))) ? titel : '';
 }
+// Eine Lesung hat den Titel nur halb: „Jesus“ und „Jesus, höchster Name“ (21.12.2025). Einzelne Buchstaben am Ende sind Bildreste
+const laenger = (lang, kurz) => { const [l, k] = [lang, kurz].map(t => wortliste(t || '')); return !!k.length && l.length > k.length && k.every((w, i) => w === l[i]) && l.slice(k.length).filter(w => w.length >= 4).length >= 2; };
 async function ganzesBild(lies, verzeichnis) {
   const a = await lies('deu', '6'), d = deute(a, verzeichnis), zahl = t => (/\d{1,4}/.exec(t || '') || [''])[0];
   if (d && d.kat !== K.GESANG && !K.MUSIK.includes(d.kat)) return d;
-  if (!d || d.kat !== K.GESANG) { const x = deute(await lies('deu', '3'), verzeichnis); if (x && (!d || x.titel || !d.titel)) return x; if (d) return { ...d, sicher: false }; const r = nummer(await lies('rus', '6'), verzeichnis); return r && /^П/.test(r.titel) ? r : null; }
+  if (!d || d.kat !== K.GESANG) { const x = deute(await lies('deu', '3'), verzeichnis); if (x && d && x.kat === d.kat && laenger(d.titel, x.titel)) return { ...x, titel: d.titel.replace(/(?:[^\p{L}!?]+\p{L}{1,2})?[^\p{L}!?]*$/u, '') }; if (x && (!d || x.titel || !d.titel)) return x; if (d) return { ...d, sicher: false }; const r = nummer(await lies('rus', '6'), verzeichnis); return r && /^П/.test(r.titel) ? r : null; }
   const b = await lies('rus', '6'), r = nummer(b, verzeichnis); if (r && /^П/.test(r.titel)) return r; const n = zahl(d.titel); if (new RegExp('(^|\\D)' + n + '(?!\\d)').test(b)) return d; // beide Lesungen nennen dieselbe Nummer
   const x = deute(await lies('deu', '3'), verzeichnis); return x && x.kat === K.GESANG && zahl(x.titel) === n ? d : { ...d, sicher: false };
 }

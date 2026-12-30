@@ -346,3 +346,14 @@ test('Titel ohne Nummer in den sicheren Titeln der App nachschlagen', () => {
   a.deepEqual(f([[104, 110, 'Am Morgen singen wir ein Lied']].concat([[120, 130, 'und weiter geht es durch das Land mit frohem Schritt']], [[180, 190, 'bunte Vögel ziehen weiter']])), ['', true, 'Gruppenlied']); // mitten im Lied, der Anfang heißt anders
   a.deepEqual(f([[80, 90, 'Leise rauscht der alte Brunnen']], { titel: 'Von der Folie', unsicher: false }), ['Von der Folie', false, 'Gruppenlied']); a.deepEqual(f([[80, 90, 'Leise rauscht der alte Brunnen']], { kat: K.GESANG }), ['', true, K.GESANG]);
 });
+
+test('Aus dem Vergleich der fünf neuesten: Eröffnung, Gruß statt Predigt, halber Titel', async () => {
+  const b = Array.from({ length: 700 * S.JE }, (_, i) => { const s = i / S.JE; return [140, 180].some(x => s >= x - 2 && s < x) ? 90 : 40; }), ton = { b, stet: b.map(() => 0) }, k = { von: 100, bis: 270, kat: 'Gebet/Abschluss', art: 'Gebet', titel: '' };
+  const kurz = l => l.map(x => [x.art, x.titel]);
+  const l = R.eroeffnung(k, [[100, 105, 'Wir hören den Eingangspsalm aus Kapitel 80, ein paar Verse.'], [106, 120, 'Herr Gott, wie lange willst du zürnen?'], [130, 138, 'Lass dein Angesicht leuchten. Amen.'], [140, 150, 'Deine Gnade ist es, dass wir hier sind.'], [170, 178, 'Darum bitten wir dich. Amen.'], [180, 190, 'Wir glauben an Gott, den Vater'], [255, 262, 'Amen.']], ton, '2025-12-07');
+  a.deepEqual(kurz(l), [['Psalm', 'Psalm 80'], ['Gebet', ''], ['Gebet', 'Glaubensbekenntnis']]);
+  const g = (t, bis = 400) => { const x = R.deuteGehoertes({ von: 0, bis, kat: 'Predigt', art: 'Predigt', titel: '' }, t); return [x.kat, x.titel]; };
+  a.deepEqual(g('Das ist ein Gruß aus dem Propheten Jesaja, Kapitel 57, Vers 15.'), ['Berichte/Beiträge', 'Grüße und Bekanntmachungen']); a.equal(g('Das ist ein Gruß aus dem Propheten Jesaja, Kapitel 57, Vers 15.', 1500)[0], 'Predigt');
+  const f = async (sechs, drei) => (await S.liesBild(async (s, x) => s !== 'deu' || x === 'balken' ? '' : x === '6' ? sechs : drei, new Map())).titel;
+  a.equal(await f('Chorlied: Leise, alter Brunnen rauscht a', 'Chorlied: Leise'), 'Leise, alter Brunnen rauscht'); a.equal(await f('Chorlied: Es kommt der Tag Mile', 'Chorlied: Es kommt der Tag'), 'Es kommt der Tag');
+});
