@@ -78,6 +78,9 @@ function vielleichtRussisch(k, text, gehoert) {
   if (!K.istMusik(k) || k.kat === K.GESANG) return false; if (!k.titel) return true; if (!k.unsicher || k.titel !== S.anfangsworte(text, k.von, k.bis)) return false;
   const e = Math.min(k.bis, k.von + 60), schnitt = (a, b) => Math.max(0, Math.min(b, e) - Math.max(a, k.von)), sek = (gehoert || []).reduce((n, [a, b]) => n + schnitt(a, b), 0), worte = text.filter(x => x[0] >= k.von - 1 && x[0] < e).flatMap(x => x[2].match(/\p{L}{2,}/gu) || []).length; return sek >= 20 && worte <= sek / 4;
 }
+// Manchmal macht die deutsche Erkennung aus russischem Gesang auch ganze glatte Sätze („Ich bin froh, dass alles um sich herum gespielt hat“, 02.10.2022). Deshalb wird bei Vortragsliedern, deren Titel nur gehört ist, einmal die Sprache erkannt: Russisches kommt dann in kyrillischer Schrift
+const nurGehoert = (k, text) => K.istMusik(k) && k.kat !== K.GESANG && !!k.unsicher && !!k.titel && !/[а-яё]/i.test(k.titel) && k.titel === S.anfangsworte(text, k.von, k.bis);
+const kyrillisch = x => (x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []).length >= 4;
 // x: auf Russisch gehört. Die Art von der Folie bleibt; der Titel bleibt unsicher
 function russisch(k, x, V) {
   const n = { ...k, unsicher: true }, worte = x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []; if (worte.length < (k.titel ? 8 : 4)) return n; const t = S.ausVerzeichnis(x, k.von, k.bis, V), folie = k.quelle === 'folie';
@@ -86,7 +89,7 @@ function russisch(k, x, V) {
 function reicher(k, alle) {
   if (!K.istMusik(k) || k.kat === K.GESANG || !k.titel) return k; const w = t => S.wortliste(t).join(' '), kurz = w(k.titel); if (kurz.length < 5) return k;
   // Gehört wurde mehr als der Titel, unter dem das Lied schon in der App steht: „Jesus, du bist das Leben, das für uns …“
-  if (k.unsicher) { const x = alle.filter(x => x.kat === k.kat && !x.unsicher && x.titel && w(x.titel).split(' ').length >= 4 && kurz.startsWith(w(x.titel) + ' ')).sort((a, b) => w(b.titel).length - w(a.titel).length)[0]; if (x) return { ...k, titel: x.titel }; }
+  if (k.unsicher) { const x = alle.filter(x => x.kat === k.kat && !x.unsicher && x.titel && w(x.titel).split(' ').length >= 3 && w(x.titel).length >= 14 && kurz.startsWith(w(x.titel) + ' ')).sort((a, b) => w(b.titel).length - w(a.titel).length)[0]; if (x) return { ...k, titel: x.titel }; }
   for (const selbe of [true, false]) {
     const l = alle.filter(x => K.istMusik(x) && x.kat !== K.GESANG && !x.unsicher && x.titel && (x.kat === k.kat) === selbe), lang = new Map(); for (const x of l) if (w(x.titel).startsWith(kurz + ' ')) lang.set(w(x.titel), x.titel); if (!lang.size) continue;
     const s = [...lang.keys()].sort((a, b) => a.length - b.length), voll = s[s.length - 1]; if (!s.every(x => voll === x || voll.startsWith(x + ' '))) return k; // zwei verschiedene Lieder beginnen so
@@ -108,6 +111,7 @@ async function lauf2() {
   if (!d.datum) d.datum = g.datum; const r = await R.gottesdienst(d, hoere, async f => { const bild = path.join(o, 'bilder', String(f.bild).padStart(5, '0') + '.jpg'); if (!fs.existsSync(bild)) return ''; gelesen++; return nachlesen(bild); });
   // Lieder ohne Titel sind oft russisch
   for (let i = 0; i < r.kapitel.length; i++) if (!erstes(r.kapitel[i]) && vielleichtRussisch(r.kapitel[i], d.text, d.gehoert)) { const k = r.kapitel[i]; r.kapitel[i] = russisch(k, await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'), V); }
+  for (let i = 0; i < r.kapitel.length; i++) { const k = r.kapitel[i], a = Math.min(k.von + 15, Math.max(k.von, k.bis - 29)); if (!nurGehoert(k, d.text) || !passt(Date.now() - uhr, 0, 58)) continue; const x = await hoere(a, Math.min(k.bis, a + 29), 'auto'); if (kyrillisch(x)) r.kapitel[i] = russisch({ ...k, titel: '' }, await hoere(k.von, Math.min(k.bis, k.von + 58), 'ru'), V); }
   // Zuletzt, was am wenigsten drängt: Wird am Ende einer Predigt gebetet?
   const letztes = r.kapitel.findLastIndex(k => K.istMusik(k)); if (letztes >= 0) r.kapitel[letztes] = R.schlussvers(r.kapitel[letztes], [...d.text, ...gehoertes.flatMap(x => x.t)]);
   r.kapitel = r.kapitel.map(k => erstes(k) ? { ...k, unsicher: true } : k);
@@ -142,5 +146,5 @@ async function fehler() {
   let id = ''; try { id = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id : stand(await C.liste('kkh-eingang'), 'lauf2').pop(); } catch (x) { /* ohne Datum */ }
   const m = K.nurTon(id || '') && /^ton(\d{4})(\d\d)(\d\d)/.exec(id); await N.meldeFehler(m ? { id, datum: m.slice(1).join('-') } : null);
 }
-module.exports = { vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, russisch, reicher, stand, berichtige, versatz };
+module.exports = { vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, russisch, reicher, stand, berichtige, versatz };
 if (require.main === module) ({ nachsehen, lauf1, lauf2, fehler, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });

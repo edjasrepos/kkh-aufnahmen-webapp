@@ -223,7 +223,7 @@ test('Lied vor der Predigt nur angesagt, danach dieselbe Nummer auf der Folie (2
 test('Gehörter Anfang ist länger als der Titel in der App (18.09.2022)', () => {
   const app = [['Gruppenlied', 'Jesus, du bist das Leben'], ['Gruppenlied', 'Jesus, du'], ['Chorlied', 'Vor deinem Kreuz']].map(([kat, titel]) => ({ kat, titel })), f = (titel, x = {}) => Z.reicher({ kat: 'Gruppenlied', titel, unsicher: true, ...x }, app);
   a.deepEqual([f('Jesus, du bist das Leben, das für uns zur Erde kam').titel, f('Jesus, du bist das Leben, das für uns zur Erde kam').unsicher], ['Jesus, du bist das Leben', true]);
-  a.equal(f('Jesus, du bist mein Licht').titel, 'Jesus, du bist mein Licht'); a.equal(f('Jesus, du bist das Leben der Welt', { unsicher: false }).titel, 'Jesus, du bist das Leben der Welt');
+  a.equal(f('Jesus, du bist mein Licht').titel, 'Jesus, du bist mein Licht'); app.push({ kat: 'Gruppenlied', titel: 'Mach mich still' }); a.equal(f('Mach mich still, Herr, ich will hören auf dein Wort').titel, 'Mach mich still'); a.equal(f('Jesus, du bist das Leben der Welt', { unsicher: false }).titel, 'Jesus, du bist das Leben der Welt');
 });
 test('Schlussvers „Amen, Amen, lobet all den Namen“ ist sicher (18.08.2022)', () => {
   const f = t => { const r = R.schlussvers({ von: 6000, bis: 6050, kat: K.GESANG, art: K.GESANG, titel: '', unsicher: true, quelle: 'worte' }, [[6005, 6040, t]]); return [r.titel.slice(0, 7), r.unsicher]; };
@@ -254,4 +254,10 @@ test('Kurzer Anfang der Predigt mit Pause danach und bloße Liedansage (06.06.20
   a.equal(await f(64, 17), 1);
   const g = async t => (await R.nachhoeren([{ von: 0, bis: 26, kat: 'Berichte/Beiträge', art: 'Berichte/Beiträge', titel: '', unsicher: true, kritisch: true }], async () => [[0, 26, t]])).length;
   a.equal(await g('Zuvor singen wir aus dem Lied unter der Nummer 68 die ersten drei Verse.'), 0); a.equal(await g('Ich habe noch Grüße, danach singen wir Lied 68.'), 1); a.equal(await g('Wir danken euch für die Hilfe.'), 1);
+});
+test('Russisches Lied als glatter deutscher Satz gehört: Die Sprache wird geprüft (02.10.2022)', () => {
+  const text = [[105, 127, 'Ich bin froh, dass alles um sich herum gespielt hat,'], [127, 134, 'und es wird uns viele Menschen geplant.']], k = { von: 104, bis: 300, kat: 'Gruppenlied', art: 'Gruppenlied', titel: S.anfangsworte(text, 104, 300), unsicher: true, quelle: 'folie' };
+  a.equal(Z.nurGehoert(k, text), true); a.equal(Z.nurGehoert({ ...k, titel: 'Von der Folie' }, text), false); a.equal(Z.nurGehoert({ ...k, unsicher: false }, text), false); a.equal(Z.nurGehoert({ ...k, kat: K.GESANG }, text), false);
+  a.equal(Z.kyrillisch([[119, 130, 'Солнце встаёт над полями, люди выходят работать']]), true); a.equal(Z.kyrillisch(text), false);
+  a.equal(Z.russisch({ ...k, titel: '' }, [[119, 130, 'КОНЕЦ']], new Map()).titel, '', 'der falsche deutsche Titel fällt weg');
 });
