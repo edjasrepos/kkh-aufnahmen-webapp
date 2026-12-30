@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.21'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.22'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -886,8 +886,10 @@
     if (alsApp) schreib('installiert', '1'); $('gInstall').hidden = alsApp; $('iAndroid').hidden = ios; $('iIos').hidden = android; zeigeInst();
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); frage = e; schreib('installiert', ''); zeigeInst(); }); // kommt nur, solange nichts installiert ist
     addEventListener('appinstalled', () => { frage = null; schreib('installiert', '1'); zeigeInst(); });
-    $('iLos').onclick = async () => { const f = frage; frage = null; if (f) try { await f.prompt(); } catch (e) { /* dann von Hand */ } zeigeInst(); };
-    $('instZu').onclick = () => { zeigeTab('dEinst'); $('gInstall').open = true; }; $('instWeg').onclick = () => { schreib('instAus', '1'); zeigeInst(); }; }
+    const anleitung = () => { zeigeTab('dEinst'); $('gInstall').open = true; };
+    // Bietet der Browser das Installieren selbst an, geht gleich sein Fenster auf (je Ereignis nur einmal), sonst die Anleitung
+    $('iLos').onclick = $('instZu').onclick = async () => { const f = frage; frage = null; zeigeInst(); if (!f) return anleitung(); try { await f.prompt(); } catch (e) { anleitung(); } };
+    $('gStille').hidden = ios; $('instWeg').onclick = () => { schreib('instAus', '1'); zeigeInst(); }; }
   $('fZugang').onsubmit = async e => { e.preventDefault(); const c = $('wLink').value.trim().replace(/^.*#e=/, ''); if (!K.codeGueltig(c)) { $('wFehler').textContent = 'Der Einladungslink ist unvollständig. Kopiere ihn bitte ganz.'; return; } $('wFehler').textContent = ''; $('wLink').value = ''; schreib('code', c); await lade(); zeigeGewuenscht(); };
 
   // ---------- Sicherung ----------
