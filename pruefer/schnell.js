@@ -255,7 +255,8 @@ function folienzeile(F, je, x, gehoert) {
 function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
   const r = []; l.forEach((x, i) => {
     const vor = r[i - 1], z = F.folien.map(q => ({ q, d: je.get(q.bild), n: Math.min(q.bis, x.bis - 5) - Math.max(q.von, x.von - 20) })).filter(y => y.n > 0 && schluessel(y.d) && !(vor && (x.von - vor.bis < 60 || y.q.bis - x.von < 20 && y.q.bis < x.bis) && y.q.von < vor.von + 20 && y.q.bis < (x.von + x.bis) / 2)).sort((p, q) => q.n - p.n)[0], alt = z && z.q === F.folien[0]; // die erste Folie kann noch vom letzten Mal sein
-    const sag = ansage(text.filter(t => t[1] > Math.max(x.von - 45, vor ? vor.bis - 3 : 0) && t[0] < x.von + 2).map(t => t[2]).join(' '), verzeichnis), k = { von: x.von, bis: x.bis, ton: x.ton, aus: x.aus }, lang = x.bis - x.von;
+    // Bis der Chor steht, dauert es manchmal fast eine Minute (14.11.2021)
+    const davor = n => text.filter(t => t[1] > Math.max(x.von - n, vor ? vor.bis - 3 : 0) && t[0] < x.von + 2).map(t => t[2]).join(' '), spaet = ansage(davor(60), verzeichnis), sag = ansage(davor(45), verzeichnis) || (spaet && spaet.kat !== K.GESANG ? spaet : null), k = { von: x.von, bis: x.bis, ton: x.ton, aus: x.aus }, lang = x.bis - x.von;
     let y; if (z && !(alt && sag && sag.titel !== z.d.titel)) y = { ...k, kat: z.d.kat, art: z.d.art, titel: z.d.titel, quelle: 'folie', ...((alt || !z.d.sicher) && { unsicher: true }), ...(z.d.auch && { auch: z.d.auch }) };
     else if (sag) y = { ...k, kat: sag.kat, art: sag.art, titel: sag.titel, quelle: 'ansage', unsicher: true };
     // Ohne Folie und Ansage: Die Übertragung beginnt meist mitten im gemeinsamen Gesang; kurze Verse zum Schluss oder gleich nach einem Gemeindelied singt auch die Gemeinde

@@ -330,3 +330,7 @@ test('„Vers 3 und 4“, „von Meldung“ mit Geburtstagskindern und GB 21 hal
 test('„Dass wir getauft sind“ in der Predigt ist keine Taufe (05.12.2021)', async () => {
   const f = async t => (await R.nachhoeren([{ von: 685, bis: 1363, kat: 'Berichte/Beiträge', art: 'Berichte/Beiträge', titel: '', unsicher: true }], async (x, y) => [[x, y, t]], {}))[0].art; a.notEqual(await f('Das allein macht uns noch nicht zu wahren Jüngern Christi, dass wir getauft sind, dass wir die Predigt hören.'), 'Taufe');
 });
+test('„2.Kö 13, 21 - 22“ und die frühe Ansage „wir hören ein Chorlied“ (14.11.2021)', () => {
+  const b = t => R.bibelstelle([t]); a.equal(b('| 6,\n2 2.Kö 13, 21 - 22\n'), '2. Könige 13, 21-22'); a.equal(b('1 Kor 13, 1-3'), '1. Korinther 13, 1-3'); a.equal(b('1 Uhr 13, 5-6'), ''); a.equal(b('2 Personen 3, 4-5'), '');
+  const k = (vor, t) => S.kapitel([{ von: 585, bis: 849 }], { folien: [] }, new Map(), [[585 - vor, 585 - vor + 3, t]], new Map(), [])[0].kat; a.equal(k(51, 'Setzet euch, wir hören ein Chorlied.'), 'Chorlied'); a.equal(k(80, 'Wir hören ein Chorlied.'), 'Weitere Lieder');
+});
