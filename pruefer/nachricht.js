@@ -38,7 +38,7 @@ const gutesGeraet = g => { try { const u = new URL(g.sub.endpoint); return u.pro
 async function sende(g, nachricht) {
   try {
     const r = await netz(g.sub.endpoint, { method: 'POST', redirect: 'error', headers: { Authorization: ausweis(g.sub.endpoint, PUSH_SCHLUESSEL), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high' }, body: verschluessle(JSON.stringify(nachricht), g.sub.keys) });
-    return !r ? 'nein' : r.ok ? 'ja' : r.status === 404 || r.status === 410 ? 'weg' : 'nein';
+    if (!r || !r.ok) console.log('Benachrichtigungsdienst: ' + (r ? 'Antwort ' + r.status : 'keine Verbindung')); return !r ? 'nein' : r.ok ? 'ja' : r.status === 404 || r.status === 410 ? 'weg' : 'nein';
   } catch (e) { return 'nein'; }
 }
 const jeZehn = async (l, tu) => { const erg = []; for (let i = 0; i < l.length; i += 10) erg.push(...await Promise.all(l.slice(i, i + 10).map(tu))); return erg; };
