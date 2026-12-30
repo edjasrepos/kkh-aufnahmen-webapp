@@ -65,7 +65,7 @@ test('Gebet am Ende der Predigt, obwohl die Bibelfolie noch steht', async () => 
 });
 test('Folie „Gedicht“: Danach beginnt etwas Neues', async () => {
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['lied', 100], ['still', 10], ['rede', 100], ['still', 5], ['rede', 70], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), d = { ...t, gelesen: { ...texte, 5: { deu3: 'Gedicht\n\n' } }, folien: folien(t.b.length / S.JE, [105, 1012, 2], [1128, 1233, 5]), ist: [lied(0, 100), lied(1020, 1120), lied(1315, 1415)] };
-  const r = (await R.gottesdienst(d, sagt([[1236, 1240, 'Ich habe noch Grüße von Geschwistern.']]))).kapitel; a.deepEqual(kurz(r).slice(3, 5), [['Gedicht', 1130, 1230, true], ['Grüße und Bekanntmachungen', 1235, 1305, false]]);
+  const r = (await R.gottesdienst(d, sagt([[1236, 1240, 'Ich habe noch Grüße von Geschwistern.']]))).kapitel; a.deepEqual(kurz(r).slice(3, 5), [['Gedicht', 1130, 1230, false], ['Grüße und Bekanntmachungen', 1235, 1305, false]]);
 });
 test('Russisches Vortragslied ohne Titel auf der Folie: auf Russisch nachhören, die Art bleibt', () => {
   const k = { von: 100, bis: 260, kat: 'Gruppenlied', art: 'Gruppenlied', titel: 'Er kommt in die Welt', unsicher: true, quelle: 'folie' }, wenig = [[110, 120, 'Er kommt in die Welt.']], g = [[99, 128]], V = S.buch('Песнь возрождения 5: Утро светлое настало снова');
@@ -190,7 +190,7 @@ test('Folie „Kinder“ mit Leserest davor, Folie „Gedicht“ gleich nach der
   a.equal(S.deute('u Kinder |').kinder, true); a.equal(S.deute('Liebe Kinder'), null);
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 10], ['rede', 130], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), d = { ...t, gelesen: { ...texte, 5: { deu3: 'Gedicht\n\n' } } };
   d.folien = [{ von: 0, bis: 110, bild: 1 }, { von: 110, bis: 1012, bild: 3 }, { von: 1018, bis: 1155, bild: 5 }, { von: 1155, bis: 1480, bild: 1 }]; d.gelesen[3] = { deu6: 'Johannes 1, 19-21\n19Und dies ist das Zeugnis\n20Und er bekannte\n21Und sie fragten ihn' }; d.ist = [[0, 100], [1160, 1260]].map(([von, bis]) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel: 'GL 1: X', quelle: 'folie' }));
-  const r = (await R.gottesdienst(d, sagt([[1021, 1149, 'Lieber Herr Jesus, wir danken dir. Amen.']]))).kapitel; a.deepEqual(r.filter(k => k.von > 1000 && k.von < 1100).map(k => [k.art, k.unsicher]), [['Gedichte', true]]);
+  const r = (await R.gottesdienst(d, sagt([[1021, 1149, 'Lieber Herr Jesus, wir danken dir. Amen.']]))).kapitel; a.deepEqual(r.filter(k => k.von > 1000 && k.von < 1100).map(k => [k.art, !!k.unsicher]), [['Gedichte', false]]);
 });
 test('Ganzer Psalm auf der Folie, Versnummern mit Abstand (10.11.2022)', () => {
   a.deepEqual(R.bibelfolie({ deu3: 'Psalm 124\n\n1 Von David, ein Wallfahrtslied. Wäre der HERR nicht bei\nuns, 2 wäre der HERR nicht bei uns, 3 so verschlängen sie\n4 so ersäufte uns Wasser\n' }, null), { titel: 'Psalm 124' });
@@ -248,4 +248,10 @@ test('Liedansage mit Mitteilung ist kein Gedicht (16.06.2022)', () => {
   const f = t => { const r = R.deuteGehoertes({ von: 0, bis: 73, kat: 'Gedichte/Anspiele', art: 'Gedichte', titel: 'Gedichte', unsicher: true }, t); return [r.kat, r.titel, !!r.unsicher]; }, t = 'Wir singen zur Ehre unseres Herrn aus dem Liederschatz das Lied Nummer 904, die ersten zwei Strophen.';
   a.deepEqual(f(t + ' Solange ihr singt, möchte ich allen einfach mitteilen, wann die Beerdigung ist.'), ['Berichte/Beiträge', 'Grüße und Bekanntmachungen', false]); a.deepEqual(f(t), ['Berichte/Beiträge', '', true]);
   a.equal(f('Wir hören jetzt ein Gedicht.')[0], 'Gedichte/Anspiele');
+});
+test('Kurzer Anfang der Predigt mit Pause danach und bloße Liedansage (06.06.2022)', async () => {
+  const f = async (erste, pause) => { const t = bau(['lied', 100], ['still', 10], ['rede', erste], ['still', pause], ['rede', 900], ['still', 10], ['lied', 100], ['still', 10], ['rede', 200], ['still', 10]), e = 110 + erste + pause + 900, d = { ...t, gelesen: texte, folien: folien(t.b.length / S.JE, [105, e, 2]), ist: [lied(0, 100), lied(e + 10, e + 110)] }; return (await R.gottesdienst(d, sagt([]))).kapitel.filter(k => k.kat === 'Predigt').length; };
+  a.equal(await f(64, 17), 1);
+  const g = async t => (await R.nachhoeren([{ von: 0, bis: 26, kat: 'Berichte/Beiträge', art: 'Berichte/Beiträge', titel: '', unsicher: true, kritisch: true }], async () => [[0, 26, t]])).length;
+  a.equal(await g('Zuvor singen wir aus dem Lied unter der Nummer 68 die ersten drei Verse.'), 0); a.equal(await g('Ich habe noch Grüße, danach singen wir Lied 68.'), 1); a.equal(await g('Wir danken euch für die Hilfe.'), 1);
 });

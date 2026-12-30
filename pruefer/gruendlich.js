@@ -81,7 +81,7 @@ function ablauf(lieder, ton, folien, dauer) {
     const n = t.bis - t.von, neu = (kat, art, titel = '', kritisch = false) => r.push({ von: t.von, bis: t.bis, kat, art, titel, unsicher: kritisch, kritisch });
     if (g.laenge < ZWISCHEN && !t.predigt) { if (i === erste - 1 || i > schluss && i > letzte) r.push({ von: t.von, bis: t.bis, kat: i < erste ? ANFANG : BEITRAG, art: i < erste ? 'Begrüßung' : BEITRAG, titel: '', kritisch: true, nurWenn: true }); return; } // nur, wenn wirklich begrüßt oder gegrüßt wird
     if (n < 20 && !t.predigt && g.teile.length > 1 && i < schluss) return; // Reste neben anderem
-    if (t.gedicht) return r.push({ von: t.von, bis: t.bis, kat: GEDICHT, art: 'Gedichte', titel: 'Gedicht', unsicher: true }); // auch ein Gedicht spricht zu Gott; gehört würde daraus ein Gebet
+    if (t.gedicht) return r.push({ von: t.von, bis: t.bis, kat: GEDICHT, art: 'Gedichte', titel: 'Gedicht' }); // so steht es auf der Folie; auch ein Gedicht spricht zu Gott; gehört würde daraus ein Gebet
     if (!t.predigt && S.unterKinder(folien, t.von, t.bis)) return r.push({ von: t.von, bis: t.bis, kat: GEDICHT, art: 'Gedichte', titel: 'Kindergedichte', unsicher: true }); // die Folie sagt genug, kein Hören
     if (!t.predigt && !t.lang && i < schluss && i > 0 && !g.teile.slice(j + 1).some(x => x.predigt) && S.wechselnd({ b: ton.b, grenze: w.grenze }, t.von, t.bis)) return neu(GEDICHT, 'Gedichte', 'Gedichte', true);
     if (!t.predigt && (nachPredigt || i > 0 && zuletzt === i - 1) && i <= letzte && n >= 240) { neu(BEITRAG, BEITRAG, '', true); r[r.length - 1].feier = true; return; } // so lange nach der Predigt: oft Taufe
@@ -222,6 +222,7 @@ async function nachhoeren(l, hoere, ton = null, datum = '') {
     }
     const [[a, e]] = stellen([k]), g = sagt(await hoere(a, e)); let y = deuteGehoertes(x, g); if (gebetFraglich) y = !g || y !== x ? { ...y } : BETET.test(g) || ANREDE.test(g) ? { ...x, unsicher: false } : { ...x, kat: BEITRAG, art: BEITRAG, titel: '', unsicher: true };
     if (k.bis - k.von < 15 && (nurWenn || k.kat === BEITRAG) && !/Grüße/.test(y.titel)) continue; // „Wir gehen zum Schlussgebet“ ist kein Kapitel
+    if (k.bis - k.von < 40 && y.kat === BEITRAG && !y.titel && /(?:singen|hören) wir|wir (?:singen|hören)/i.test(g) && /(?<!\p{L})(?:lied|nummer|strophen?|vers)/iu.test(g)) continue; // nur die Ansage zum nächsten Lied
     if (!nurWenn || y !== x && y.kat === k.kat) r.push(y);
   }
   const r = l.flatMap(k => je.get(k)); r.forEach((k, i) => { const n = r[i + 1]; if (k.dann && n && n.kat === 'Predigt') n.von = k.dann; }); const da = new Set(); return r.map(({ kritisch, dann, ...k }) => { if (k.kat !== 'Predigt' || !k.titel) return k; const s = da.has(k.titel); da.add(k.titel); return s ? { ...k, titel: k.titel + ' (Fortsetzung)' } : k; });
@@ -265,7 +266,7 @@ async function gottesdienst(d, hoere, nachlesen = async () => '') {
   // Steht „Evangelisation“ auf der neutralen Folie, sind die langen Ansprachen ohne Bibelfolie Predigten
   if (folien.some(f => ['deu6', 'deu3'].some(n => /(?:^|\n)\W*Evangelisation\W*(?:\n|$)/.test((d.gelesen[f.bild] || {})[n] || '')))) { let n = 0; for (const [i, k] of fertig.entries()) if (k.kat === BEITRAG && !k.titel && k.bis - k.von >= 600) fertig[i] = { ...k, kat: 'Predigt', art: 'Predigt', titel: 'Evangelisation' + (n++ ? ' (Fortsetzung)' : ''), unsicher: false }; }
   // Ein kurzer Rest derselben Predigt nach einer Pause („Wir singen zum Schluss …“) ist kein eigenes Kapitel
-  const ganz = []; for (const k of [...ist, ...fertig].sort((a, b) => a.von - b.von)) { const v = ganz[ganz.length - 1]; if (v && k.kat === 'Predigt' && v.kat === 'Predigt' && k.titel === v.titel.replace(/ \(Fortsetzung\)$/, '') + ' (Fortsetzung)' && k.bis - k.von < 60 && k.von - v.bis <= 30) ganz[ganz.length - 1] = { ...v, bis: k.bis }; else ganz.push(k); }
+  const ganz = []; for (const k of [...ist, ...fertig].sort((a, b) => a.von - b.von)) { const v = ganz[ganz.length - 1]; if (v && k.kat === 'Predigt' && v.kat === 'Predigt' && k.titel === v.titel.replace(/ \(Fortsetzung\)$/, '') + ' (Fortsetzung)' && (k.bis - k.von < 60 || v.bis - v.von < 120) && k.von - v.bis <= 30) ganz[ganz.length - 1] = { ...v, bis: k.bis }; else ganz.push(k); }
   return { kapitel: runde(ganz, dauer), gehoert: zahl.reduce((n, x) => n + x, 0), stellen: zahl.length };
 }
 

@@ -231,7 +231,7 @@ const nurGemeinde = (datum, F, je) => /^\d{4}-/.test(datum || '') && new Date(da
 const neuGezeigt = (F, je, ab, q) => q.von > ab && F.folien.reduce((n, f) => n + (schluessel(je.get(f.bild)) !== schluessel(je.get(q.bild)) ? Math.max(0, Math.min(f.bis, q.von) - Math.max(f.von, ab)) : 0), 0) >= 300;
 // Im Balken steht nur ein Liedtitel ohne Art („Neu gemacht“): Beide Lesungen nennen ihn, und die Folie steht fast das ganze Lied lang da
 function balkentitel(F, je, x) {
-  for (const q of F.folien) { const g = (je.gelesen || {})[q.bild]; if (!g || Math.min(q.bis, x.bis) - Math.max(q.von, x.von) < (x.bis - x.von) * .8) continue;
+  for (const q of F.folien) { const g = (je.gelesen || {})[q.bild]; if (!g || Math.min(q.bis, x.bis) - Math.max(q.von, x.von) < (x.bis - x.von) * .7) continue;
     const rein = t => t.replace(/^[^\p{L}]+|[^\p{L}!?]+$/gu, ''), l = String(g.deubalken || '').split('\n').map(rein).filter(Boolean), t = l.length === 1 ? l[0] : '', w = t.split(/[\s,]+/);
     if (w.length < 2 || w.filter(y => y.length >= 3).length < 2 || !/^\p{Lu}/u.test(t) || /\d|begrüßung|gebet|predigt|lesung|psalm|gottesdienst|evangeli|gedicht|kinder|jungschar|gesang|schatz|lied|chor|orchester|bericht|zeugnis|taufe|abendmahl|segen|willkommen/i.test(t) || w.some(y => !/^\p{L}\p{Ll}*[!?]?$/u.test(y))) continue;
     if (String(g.deu6 || '').split('\n').some(r => wortliste(rein(r)).join(' ') === wortliste(t).join(' '))) return t; } return '';
