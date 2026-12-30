@@ -220,3 +220,8 @@ test('Lied vor der Predigt nur angesagt, danach dieselbe Nummer auf der Folie (2
   let k = await f('GB 42: Wenn ich, o Schöpfer (Str. 4, 6)', 'Wir singen aus dem Lied 42, die Strophen 1 bis 3.'); a.deepEqual([k.titel, !!k.unsicher], ['GB 42: Wenn ich, o Schöpfer (Str. 1-3)', false]);
   k = await f('GB 43: Etwas anderes', 'Wir singen aus dem Lied 42, die Strophen 1 bis 3.'); a.deepEqual([k.titel, !!k.unsicher], ['', true]);
 });
+test('Gehörter Anfang ist länger als der Titel in der App (18.09.2022)', () => {
+  const app = [['Gruppenlied', 'Jesus, du bist das Leben'], ['Gruppenlied', 'Jesus, du'], ['Chorlied', 'Vor deinem Kreuz']].map(([kat, titel]) => ({ kat, titel })), f = (titel, x = {}) => Z.reicher({ kat: 'Gruppenlied', titel, unsicher: true, ...x }, app);
+  a.deepEqual([f('Jesus, du bist das Leben, das für uns zur Erde kam').titel, f('Jesus, du bist das Leben, das für uns zur Erde kam').unsicher], ['Jesus, du bist das Leben', true]);
+  a.equal(f('Jesus, du bist mein Licht').titel, 'Jesus, du bist mein Licht'); a.equal(f('Jesus, du bist das Leben der Welt', { unsicher: false }).titel, 'Jesus, du bist das Leben der Welt');
+});

@@ -85,6 +85,8 @@ function russisch(k, x, V) {
 }
 function reicher(k, alle) {
   if (!K.istMusik(k) || k.kat === K.GESANG || !k.titel) return k; const w = t => S.wortliste(t).join(' '), kurz = w(k.titel); if (kurz.length < 5) return k;
+  // Gehört wurde mehr als der Titel, unter dem das Lied schon in der App steht: „Jesus, du bist das Leben, das für uns …“
+  if (k.unsicher) { const x = alle.filter(x => x.kat === k.kat && !x.unsicher && x.titel && w(x.titel).split(' ').length >= 4 && kurz.startsWith(w(x.titel) + ' ')).sort((a, b) => w(b.titel).length - w(a.titel).length)[0]; if (x) return { ...k, titel: x.titel }; }
   for (const selbe of [true, false]) {
     const l = alle.filter(x => K.istMusik(x) && x.kat !== K.GESANG && !x.unsicher && x.titel && (x.kat === k.kat) === selbe), lang = new Map(); for (const x of l) if (w(x.titel).startsWith(kurz + ' ')) lang.set(w(x.titel), x.titel); if (!lang.size) continue;
     const s = [...lang.keys()].sort((a, b) => a.length - b.length), voll = s[s.length - 1]; if (!s.every(x => voll === x || voll.startsWith(x + ' '))) return k; // zwei verschiedene Lieder beginnen so
