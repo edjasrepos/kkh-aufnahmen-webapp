@@ -261,3 +261,8 @@ test('Russisches Lied als glatter deutscher Satz gehört: Die Sprache wird gepr�
   a.equal(Z.kyrillisch([[119, 130, 'Солнце встаёт над полями, люди выходят работать']]), true); a.equal(Z.kyrillisch(text), false);
   a.equal(Z.russisch({ ...k, titel: '' }, [[119, 130, 'КОНЕЦ']], new Map()).titel, '', 'der falsche deutsche Titel fällt weg');
 });
+test('Fehlt der Anfang des Gesangs, wird er am Stück nachgehört (02.10.2022)', () => {
+  const alt = [[127, 134, 'Du gibst uns einen frohen Sinn.']], k = { von: 100, bis: 220, kat: 'Kinderchor', art: 'Kinderlied', titel: 'Du gibst uns einen frohen Sinn', unsicher: true };
+  a.equal(Z.anfangFehlt(k, alt), true); a.equal(Z.anfangFehlt(k, [[108, 115, 'Ich danke dir heute'], ...alt]), false); a.equal(Z.anfangFehlt(k, []), false);
+  a.equal(Z.besser(k, [[101, 120, 'Ich danke dir, Vater im Himmel.'], ...alt], alt).titel, 'Ich danke dir, Vater im Himmel'); a.equal(Z.besser(k, alt, alt).titel, k.titel); a.equal(Z.besser(k, [], alt).titel, k.titel);
+});

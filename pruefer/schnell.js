@@ -107,9 +107,9 @@ function buch(text) { // Zeilen „GL 291: Titel“
 }
 // Nummer in der Ansage oder auf der Folie: „Liederschatz 141“ (GL), „Wolga Gesangbuch 10, 1-5“ (GB). Die Texterkennung verstümmelt „Gesangbuch“ gern
 const strophen = t => { // „, 1-3+8“ wird „ (Str. 1-3, 8)“, „, 4+5“ wird „ (Str. 4-5)“
-  const m = /^\s*,\s*(\d{1,2}(?:\s*[-+–]\s*\d{1,2})*)(?!\d)/.exec(t); if (!m) return ''; const l = m[1].split('+').map(x => x.split(/[-–]/).map(Number)).reduce((r, x) => { const v = r[r.length - 1]; if (v && x[0] === v[v.length - 1] + 1) r[r.length - 1] = [v[0], x[x.length - 1]]; else r.push(x); return r; }, []); return ' (Str. ' + l.map(x => x.length > 1 ? x[0] + '-' + x[x.length - 1] : x[0]).join(', ') + ')';
+  const m = /^\s*,\s*(\d{1,2}(?:\s*[-+–,]\s*\d{1,2})*)(?!\d)/.exec(t); if (!m) return ''; const l = m[1].split(/[+,]/).map(x => x.split(/[-–]/).map(Number)).reduce((r, x) => { const v = r[r.length - 1]; if (v && x[0] === v[v.length - 1] + 1) r[r.length - 1] = [v[0], x[x.length - 1]]; else r.push(x); return r; }, []); return ' (Str. ' + l.map(x => x.length > 1 ? x[0] + '-' + x[x.length - 1] : x[0]).join(', ') + ')';
 };
-const mitKomma = t => String(t).replace(/(\d) (?=\d{1,2}[-–+]\d)/g, '$1, '); // „330 1-2“: Vor den Strophen fehlt das Komma
+const mitKomma = t => { const s = String(t).replace(/(\d) (?=\d{1,2}[-–+,]\d)/g, '$1, '); return /schatz|хспа|зспа|сспа|гспа|Песнь/i.test(s) ? s : s.replace(/(\d{3}) (?=\d{1,2}(?![\d,+–-]))/g, '$1, '); }; // auch „216 1,3“ und „216 1“; // „330 1-2“: Vor den Strophen fehlt das Komma
 function nummer(text, verzeichnis = new Map()) {
   const t = mitKomma(String(text).replace(/\s+/g, ' ')); let m, b; if ((m = /Песнь\s+возрождения\D{0,5}(\d{1,4})/i.exec(t))) b = 'Песнь возрождения '; else if ((m = /lieders*c?hatz\D{0,12}(\d(?: ?\d){0,3})(?!\d)/i.exec(t))) b = 'GL '; else if ((m = /(?:wolga|gesan(?!g(?!\p{L}))\p{L}+|gbuch)[^\d]{0,25}(\d{1,4})(?!\d)/iu.exec(t))) b = 'GB ';
   else if ((m = /(?:^|[^\p{L}\d])[G6]\s?([BL8])\.?\s*(?:Nr\.?\s*)?(\d{1,4})(?!\d)/u.exec(t))) { b = m[1] === 'L' ? 'GL ' : 'GB '; m[1] = m[2]; } if (!m) return null;
@@ -260,7 +260,9 @@ function kapitel(l, F, je, text = [], verzeichnis = new Map(), gehoert = []) {
       if (mal >= 2 && (y.titel.startsWith('GL') ? /schatz/i : /gesangbuch/i).test(davor) || g.length >= 24 && da.some((t, i) => glatt(t[2] + ' ' + ((da[i + 1] || [])[2] || '')).startsWith(g))) delete y.unsicher; }
     if (!y.titel && y.kat !== K.GESANG && (y.quelle === 'keine' || y.quelle === 'ansage')) { const t = balkentitel(F, je, x); if (t) { y.titel = t; if (y.kat === 'Orchester') y.kat = y.art = 'Weitere Lieder'; delete y.unsicher; } }
     if (!y.titel && y.kat !== K.GESANG && y.kat !== 'Orchester') { y.titel = anfangsworte(text, x.von, x.bis); y.unsicher = true; const t = y.titel && folienzeile(F, je, x, y.titel); if (t) { y.titel = t; delete y.unsicher; } } r.push(y);
-  }); return r;
+  });
+  // Die Folie nennt mitten im Lied andere Strophen derselben Nummer („216 1,3“, dann „216 1-3“): ein Lied, die spätere Angabe gilt
+  const nr = y => y.quelle === 'folie' && y.kat === K.GESANG && !y.doppelt ? y.titel.split(':')[0] : '', aus = []; for (const y of r) { const v = aus[aus.length - 1]; if (v && nr(v) && nr(v) === nr(y) && v.titel !== y.titel && y.von - v.bis <= 2) aus[aus.length - 1] = { ...y, von: v.von }; else aus.push(y); } return aus;
 }
 
 // Grobe Kapitel für alles zwischen den Liedern, immer unsicher. Durchlauf 2 macht es sauber

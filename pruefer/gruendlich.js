@@ -222,7 +222,7 @@ async function nachhoeren(l, hoere, ton = null, datum = '') {
     }
     const [[a, e]] = stellen([k]), g = sagt(await hoere(a, e)); let y = deuteGehoertes(x, g); if (gebetFraglich) y = !g || y !== x ? { ...y } : BETET.test(g) || ANREDE.test(g) ? { ...x, unsicher: false } : { ...x, kat: BEITRAG, art: BEITRAG, titel: '', unsicher: true };
     if (k.bis - k.von < 15 && (nurWenn || k.kat === BEITRAG) && !/Grüße/.test(y.titel)) continue; // „Wir gehen zum Schlussgebet“ ist kein Kapitel
-    if (k.bis - k.von < 40 && y.kat === BEITRAG && !y.titel && /(?:singen|hören) wir|wir (?:singen|hören)/i.test(g) && /(?<!\p{L})(?:lied|nummer|strophen?|vers)/iu.test(g)) continue; // nur die Ansage zum nächsten Lied
+    if (k.bis - k.von < 50 && y.kat === BEITRAG && !y.titel && /(?<!\p{L})(?:singen|hören)(?!\p{L})/iu.test(g) && /(?<!\p{L})(?:lied|nummer|strophen?|vers)/iu.test(g)) continue; // nur die Ansage zum nächsten Lied
     if (!nurWenn || y !== x && y.kat === k.kat) r.push(y);
   }
   const r = l.flatMap(k => je.get(k)); r.forEach((k, i) => { const n = r[i + 1]; if (k.dann && n && n.kat === 'Predigt') n.von = k.dann; }); const da = new Set(); return r.map(({ kritisch, dann, ...k }) => { if (k.kat !== 'Predigt' || !k.titel) return k; const s = da.has(k.titel); da.add(k.titel); return s ? { ...k, titel: k.titel + ' (Fortsetzung)' } : k; });

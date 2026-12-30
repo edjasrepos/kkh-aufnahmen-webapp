@@ -80,6 +80,9 @@ function vielleichtRussisch(k, text, gehoert) {
 }
 // Manchmal macht die deutsche Erkennung aus russischem Gesang auch ganze glatte Sätze („Ich bin froh, dass alles um sich herum gespielt hat“, 02.10.2022). Deshalb wird bei Vortragsliedern, deren Titel nur gehört ist, einmal die Sprache erkannt: Russisches kommt dann in kyrillischer Schrift
 const nurGehoert = (k, text) => K.istMusik(k) && k.kat !== K.GESANG && !!k.unsicher && !!k.titel && !/[а-яё]/i.test(k.titel) && k.titel === S.anfangsworte(text, k.von, k.bis);
+const ersteWorte = (k, text) => text.find(x => x[0] >= k.von - 3 && x[0] < k.bis && S.wortliste(x[2]).length >= 3);
+const anfangFehlt = (k, text) => { const x = ersteWorte(k, text); return !!x && x[0] >= k.von + 20; };
+const besser = (k, neu, alt) => { const x = ersteWorte(k, neu), v = ersteWorte(k, alt), t = x && (!v || x[0] < v[0] - 3) ? S.anfangsworte(neu, k.von, k.bis) : ''; return t ? { ...k, titel: t } : k; };
 const kyrillisch = x => (x.map(y => y[2]).join(' ').match(/[а-яё]{3,}/gi) || []).length >= 4;
 // x: auf Russisch gehört. Die Art von der Folie bleibt; der Titel bleibt unsicher
 function russisch(k, x, V) {
@@ -111,7 +114,9 @@ async function lauf2() {
   if (!d.datum) d.datum = g.datum; const r = await R.gottesdienst(d, hoere, async f => { const bild = path.join(o, 'bilder', String(f.bild).padStart(5, '0') + '.jpg'); if (!fs.existsSync(bild)) return ''; gelesen++; return nachlesen(bild); });
   // Lieder ohne Titel sind oft russisch
   for (let i = 0; i < r.kapitel.length; i++) if (!erstes(r.kapitel[i]) && vielleichtRussisch(r.kapitel[i], d.text, d.gehoert)) { const k = r.kapitel[i]; r.kapitel[i] = russisch(k, await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'), V); }
-  for (let i = 0; i < r.kapitel.length; i++) { const k = r.kapitel[i], a = Math.min(k.von + 15, Math.max(k.von, k.bis - 29)); if (!nurGehoert(k, d.text) || !passt(Date.now() - uhr, 0, 58)) continue; const x = await hoere(a, Math.min(k.bis, a + 29), 'auto'); if (kyrillisch(x)) r.kapitel[i] = russisch({ ...k, titel: '' }, await hoere(k.von, Math.min(k.bis, k.von + 58), 'ru'), V); }
+  for (let i = 0; i < r.kapitel.length; i++) { const k = r.kapitel[i], a = Math.min(k.von + 15, Math.max(k.von, k.bis - 29)); if (!nurGehoert(k, d.text) || !passt(Date.now() - uhr, 0, 58)) continue; const x = await hoere(a, Math.min(k.bis, a + 29), 'auto'); if (kyrillisch(x)) r.kapitel[i] = russisch({ ...k, titel: '' }, await hoere(k.von, Math.min(k.bis, k.von + 58), 'ru'), V);
+    // Erst spät Worte verstanden: Der Anfang fehlt wohl. Am Stück gehört versteht die Erkennung ihn meist („Ich danke dir, Vater im Himmel“ statt „Schöne Sangelecht …“)
+    else if (anfangFehlt(k, d.text)) { const y = await hoere(k.von, Math.min(k.bis, k.von + 59.5), 'de'); r.kapitel[i] = besser(k, y, d.text); } }
   // Zuletzt, was am wenigsten drängt: Wird am Ende einer Predigt gebetet?
   const letztes = r.kapitel.findLastIndex(k => K.istMusik(k)); if (letztes >= 0) r.kapitel[letztes] = R.schlussvers(r.kapitel[letztes], [...d.text, ...gehoertes.flatMap(x => x.t)]);
   r.kapitel = r.kapitel.map(k => erstes(k) ? { ...k, unsicher: true } : k);
@@ -146,5 +151,5 @@ async function fehler() {
   let id = ''; try { id = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id : stand(await C.liste('kkh-eingang'), 'lauf2').pop(); } catch (x) { /* ohne Datum */ }
   const m = K.nurTon(id || '') && /^ton(\d{4})(\d\d)(\d\d)/.exec(id); await N.meldeFehler(m ? { id, datum: m.slice(1).join('-') } : null);
 }
-module.exports = { vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, russisch, reicher, stand, berichtige, versatz };
+module.exports = { vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, anfangFehlt, besser, russisch, reicher, stand, berichtige, versatz };
 if (require.main === module) ({ nachsehen, lauf1, lauf2, fehler, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });

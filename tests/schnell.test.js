@@ -193,3 +193,9 @@ test('Zweimal angesagte Nummer mit Buch oder ganzer gesungener Titel sind sicher
   a.deepEqual(f([[-20, -12, 'Wir singen gemeinsam das Lied 396.'], [-11, -5, 'Liederschatz 396.']]), ['GL 396', false]); a.deepEqual(f([[-11, -5, 'Liederschatz 396.']]), ['GL 396', true]);
   a.deepEqual(f([[5, 12, 'Willst du, Herr, dein Lamm nicht leiten,']]), ['GL 472', false]); a.deepEqual(f([[5, 12, 'Willst du, Herr, dein Lamm nicht leiten,']], 40), ['GL 472', true], 'das erste Lied bleibt unsicher');
 });
+test('„216 1,3“ ist GB 216, und ein Wechsel der Strophen mitten im Lied trennt nicht (15.05.2022)', async () => {
+  const V = S.buch('GB 1: Ich, der Herr\nGB 216: Komm, o komm\nGL 1104: X'), f = async (deu, rus = deu.replace('Wolga Gesangbuch', 'Сезапарбисй')) => { const x = await S.liesBild(async (s, art) => art === 'balken' ? (s === 'deu' ? deu : rus) + '\n' : '', V); return [x.titel, x.sicher]; };
+  a.deepEqual(await f('Wolga Gesangbuch 216 1,3'), ['GB 216: Komm, o komm (Str. 1, 3)', true]); a.equal((await f('Wolga Gesangbuch 216 1'))[0].slice(0, 7), 'GB 216:'); a.equal((await f('Wolga Gesangbuch 1 1-3'))[0].slice(0, 5), 'GB 1:'); a.equal((await f('Liederschatz 110 4', 'Недегхспах 110 4'))[0], 'GL 1104: X');
+  const lied = s => ({ kat: 'Gemeinsamer Gesang', art: 'Gemeinsamer Gesang', titel: 'GB 216: Komm (Str. ' + s + ')', sicher: true }), k = l => S.kapitel(l, { folien: [{ von: 0, bis: 95, bild: 0 }, { von: 95, bis: 165, bild: 1 }, { von: 165, bis: 260, bild: 2 }] }, new Map([[0, null], [1, lied('1, 3')], [2, lied('1-3')]])).map(y => [y.von, y.bis, y.titel]);
+  a.deepEqual(k([{ von: 100, bis: 163 }, { von: 164, bis: 250 }]), [[100, 250, 'GB 216: Komm (Str. 1-3)']]); a.equal(k([{ von: 100, bis: 155 }, { von: 170, bis: 250 }]).length, 2);
+});
