@@ -200,3 +200,7 @@ test('Taufe nach der Predigt: Danach singt die Gemeinde „Ich bin getauft auf d
   const t = bau(['lied', 100], ['still', 10], ['rede', 900], ['still', 40], ['rede', 60], ['still', 17], ['rede', 390], ['still', 5], ['lied', 100], ['still', 10], ['rede', 600]), f = titel => R.gottesdienst({ ...t, gelesen: texte, folien: folien(t.b.length / S.JE, [105, 1640, 2]), ist: [lied(0, 100), lied(1522, 1622, titel)] }, sagt([[1430, 1450, 'Der Herr segne dich und behüte dich.']]));
   const art = r => r.kapitel.filter(k => k.von > 1000 && k.von < 1500).map(k => [k.art, Math.round(k.von / 10)]); a.deepEqual(art(await f('GB 235: Ich bin getauft auf deinen Namen')), [['Taufe', 105]]); a.ok(art(await f('GB 9: X')).every(k => k[0] === 'Predigt'));
 });
+test('Die kurze Ansage „Wir gehen zum Schlussgebet“ ist kein Kapitel', async () => {
+  const t = bau(['rede', 60]), k = (bis, x = {}) => ({ von: 10, bis, kat: 'Berichte/Beiträge', art: 'Berichte/Beiträge', titel: '', kritisch: true, unsicher: true, ...x }), f = async (l, s) => (await R.nachhoeren([l], sagt([[10, 60, s]]), t)).length;
+  a.equal(await f(k(20), 'Wir gehen zum Schlussgebet.'), 0); a.equal(await f(k(20, { nurWenn: true }), 'Ich habe noch Grüße von Geschwistern.'), 1); a.equal(await f(k(50), 'Ich habe noch Grüße von Geschwistern.'), 1);
+});
