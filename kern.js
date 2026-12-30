@@ -333,7 +333,8 @@
 
   // ---------- Suche ----------
   const falte = s => String(s).toLowerCase().replace(/ß/g, 'ss').replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const woerter = s => falte(s).split(/[^a-z0-9]+/).filter(Boolean);
+  const woerter = s => falte(s).split(/[^a-z0-9\u0400-\u04ff]+/).filter(Boolean); // auch kyrillisch; ё zählt wie е, й wie и
+  const russisch = k => /[\u0400-\u04ff]/.test(k.titel + ' ' + (k.notiz || '')) ? 'russisch' : ''; // „russisch“ findet alles mit kyrillischem Titel oder Notiz
   const KURZ = { mt: 'matthaus', mk: 'markus', lk: 'lukas', joh: 'johannes', apg: 'apostelgeschichte', rom: 'romer', kor: 'korinther', gal: 'galater', eph: 'epheser', phil: 'philipper', kol: 'kolosser', thess: 'thessalonicher', tim: 'timotheus', hebr: 'hebraer', jak: 'jakobus', petr: 'petrus', offb: 'offenbarung', ps: 'psalm', jes: 'jesaja', jer: 'jeremia', mo: 'mose' };
   function abstand(a, b, max) { // Tippfehler; bricht über max ab
     if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -358,13 +359,13 @@
   function passt(anfrage, video, k) {
     const q = woerter(anfrage); if (!q.length) return true;
     let w = gemerkt.get(k);
-    if (!w) gemerkt.set(k, w = [...new Set(woerter([k.art, k.titel, k.notiz, k.kat, video.titel, deutsch(video.datum), festworte(feiertag(video.datum))].join(' ')))]);
+    if (!w) gemerkt.set(k, w = [...new Set(woerter([k.art, k.titel, k.notiz, k.kat, video.titel, deutsch(video.datum), festworte(feiertag(video.datum)), russisch(k)].join(' ')))]);
     return q.every(q => w.some(x => wortPasst(q, x)));
   }
 
   // Ähnliche Treffer: Titel mit falsch erkannten Wörtern. Anteil der Suchwörter, die passen (0 bis 1); kleine Wörter zählen wenig,
   // Zahlen müssen stimmen, mindestens ein wichtiges Wort muss im Titel stehen, zusammen oder getrennt geschrieben ist egal
-  const FUELL = new Set('der die das den dem des ein eine einen einem einer und ist in im am an auf zu zum zur von vom mit o so wie ich du er sie es wir ihr mir dir mich dich uns euch bin was wer wo wann fur nicht kein keine als hat habe hast haben bei beim bist sind war wird aus nach um dass da doch nur noch auch sich sein seine seinem seinen ihn ihm ja ach oh nun denn'.split(' ')), AEHNLICH = 0.6;
+  const FUELL = new Set('der die das den dem des ein eine einen einem einer und ist in im am an auf zu zum zur von vom mit o so wie ich du er sie es wir ihr mir dir mich dich uns euch bin was wer wo wann fur nicht kein keine als hat habe hast haben bei beim bist sind war wird aus nach um dass da doch nur noch auch sich sein seine seinem seinen ihn ihm ja ach oh nun denn и в во на с со к ко о об у а но не ни по за из от до для же бы что как где кто я ты он она мы вы они мне меня мои моя мое тебе тебя твои твоя твое нас нам наш вас вам его ее их это все есть'.split(' ')), AEHNLICH = 0.6;
   const buch = new Map(); // Suchwort -> Wort -> passt; dieselben Wörter kommen in vielen Einträgen vor
   const passtSchnell = (q, w) => { let m = buch.get(q); if (!m) { if (buch.size > 40) buch.clear(); buch.set(q, m = new Map()); } let x = m.get(w); if (x === undefined) m.set(w, x = wortPasst(q, w)); return x; };
   const paare = (l, i) => [i > 0 && !/^\d/.test(l[i - 1]) && l[i - 1] + l[i], i < l.length - 1 && !/^\d/.test(l[i + 1]) && l[i] + l[i + 1]].filter(p => p && p.length > 4);

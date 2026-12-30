@@ -41,6 +41,12 @@ test('Suche', () => {
   for (const q of ['', 'matthäus', 'Matthaeus 11', 'mathäus', 'mt 11', 'predigt matth', '13.12.2026']) a.ok(K.passt(q, v, k), q);
   for (const q of ['markus', 'mt 3', 'chor', '14.12.2026']) a.ok(!K.passt(q, v, k), q);
 });
+test('Suche auf Russisch', () => {
+  const v = { titel: 'Gottesdienst', datum: '2026-12-13' }, k = { art: 'Gemeinsamer Gesang', titel: 'Песнь возрождения 12: Твёрдо я верю, мой Иисус', notiz: '', kat: 'Gemeinsamer Gesang' }, d = { ...k, titel: 'GL 12: Wir singen' };
+  for (const q of ['Песнь возрождения', 'песнь 12', 'ПЕСНЬ', 'возр', 'возраждения', 'твердо', 'твёрдо', 'мой иисус', 'russisch', 'russisch gesang', 'верю 13.12.2026']) { a.ok(K.passt(q, v, k), q); a.ok(!K.passt(q, v, d), q); }
+  for (const q of ['Песнь 99', 'рождество', 'chor']) a.ok(!K.passt(q, v, k), q);
+  a.ok(K.aehnlich('Крепко я верю мой Иисус', v, k) >= 0.6); a.equal(K.aehnlich('Рождество я и мой', v, k), 0); a.deepEqual(K.abweichend('Крепко я верю', 'Твёрдо я верю').filter(x => x[1]).map(x => x[0]), ['Твёрдо']);
+});
 test('Verschlüsselung', async () => { const c = K.neuerCode(); a.ok(K.codeGueltig(c)); const t = await K.verschluessle({ x: 'ä' }, c); a.deepEqual(await K.entschluessle(t, c), { x: 'ä' }); await a.rejects(K.entschluessle(t, K.neuerCode())); });
 test('Fremde Daten', () => { a.deepEqual(K.sauberVorschlaege([{ video: 'zu kurz', kapitel: {} }, null, { video: 'AAAAAAAAAAA', kapitel: { id: 'k1', t: -1 } }]), []); a.throws(() => K.sauberDaten({})); });
 const video = (beschreibung, id = 'AAAAAAAAAAA') => K.ausYoutube({ id, snippet: { title: 'Hennef 20.12.2026', description: beschreibung }, contentDetails: { duration: 'PT2H' } });
