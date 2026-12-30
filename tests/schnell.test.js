@@ -199,3 +199,8 @@ test('„216 1,3“ ist GB 216, und ein Wechsel der Strophen mitten im Lied tren
   const lied = s => ({ kat: 'Gemeinsamer Gesang', art: 'Gemeinsamer Gesang', titel: 'GB 216: Komm (Str. ' + s + ')', sicher: true }), k = l => S.kapitel(l, { folien: [{ von: 0, bis: 95, bild: 0 }, { von: 95, bis: 165, bild: 1 }, { von: 165, bis: 260, bild: 2 }] }, new Map([[0, null], [1, lied('1, 3')], [2, lied('1-3')]])).map(y => [y.von, y.bis, y.titel]);
   a.deepEqual(k([{ von: 100, bis: 163 }, { von: 164, bis: 250 }]), [[100, 250, 'GB 216: Komm (Str. 1-3)']]); a.equal(k([{ von: 100, bis: 155 }, { von: 170, bis: 250 }]).length, 2);
 });
+test('Vortragslieder haben Folien, Gemeindelieder nicht: ohne Folie singt die Gemeinde (23.10.2022)', () => {
+  const je = new Map([[1, null], [2, { kat: 'Gruppenlied', art: 'Gruppenlied', titel: '', sicher: false }]]), F = { folien: [{ von: 0, bis: 300, bild: 1 }, { von: 300, bis: 609, bild: 2 }, { von: 609, bis: 900, bild: 1 }, { von: 900, bis: 1200, bild: 2 }] }, l = [{ von: 320, bis: 530 }, { von: 600, bis: 751 }, { von: 910, bis: 1120 }];
+  a.equal(S.nurGemeinde('2022-10-23', F, je), true); a.equal(S.nurGemeinde('2022-10-23', { folien: F.folien.slice(0, 2) }, je), false);
+  F.gemeinde = true; a.deepEqual(S.kapitel(l, F, je).map(k => k.kat), ['Gruppenlied', K.GESANG, 'Gruppenlied']); // die alte Folie steht nur noch die ersten Sekunden
+});

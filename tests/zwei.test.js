@@ -270,3 +270,10 @@ test('Lange Rede ohne Folie zwischen demselben Gemeindelied ist die Predigt (28.
   const f = async nach => { const t = bau(['lied', 200], ['still', 8], ['rede', 1400], ['still', 8], ['lied', 180], ['still', 8], ['rede', 200], ['still', 8]), g = (von, bis, titel) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel, quelle: 'folie' }); return (await R.gottesdienst({ ...t, gelesen: { 1: { deu3: 'Gottesdienst\n' } }, folien: [{ von: 0, bis: 2000, bild: 1 }], ist: [g(0, 200, 'GB 344: Mein Jesu (Str. 1-3)'), g(1616, 1796, nach)] }, sagt([]))).kapitel.filter(k => k.bis - k.von > 1000).map(k => k.kat); };
   a.deepEqual(await f('GB 344: Mein Jesu'), ['Predigt']); a.deepEqual(await f('GB 34: Anderes'), ['Berichte/Beiträge']);
 });
+test('Ohne Bibelfolie: Gebet, Glaubensbekenntnis und Predigt getrennt (28.04.2022)', async () => {
+  const t = bau(['lied', 200], ['still', 8], ['rede', 60], ['still', 4], ['rede', 72], ['still', 4], ['rede', 1300], ['still', 8], ['lied', 180], ['still', 8], ['rede', 200], ['still', 8]), g = (von, bis) => ({ von, bis, kat: K.GESANG, art: K.GESANG, titel: 'GB 344: Mein Jesu', quelle: 'folie' });
+  const z = [[208, 214, 'Lasst uns beten. Lieber Herr Jesus, wir danken dir.'], [262, 268, 'Segne dein Wort. Amen.'], [272, 279, 'Wir glauben an Gott, den Vater, den allmächtigen Schöpfer.'], [334, 344, 'und ein ewiges Leben. Amen.'], [350, 356, 'Der Bibeltext befindet sich in 1. Korinther 10, Vers 16.'], [357, 363, 'Der gesegnete Kelch. Amen.']];
+  const l = (await R.gottesdienst({ ...t, gelesen: { 1: { deu3: 'Gottesdienst\n' } }, folien: [{ von: 0, bis: 2000, bild: 1 }], ist: [g(0, 200), g(1656, 1836)] }, sagt(z))).kapitel.filter(k => k.von > 200 && k.von < 1600).map(k => [k.art, k.titel]);
+  a.deepEqual(l, [['Gebet', ''], ['Gebet', 'Glaubensbekenntnis'], ['Predigt', '1. Korinther 10, 16']]);
+});
+test('„Gruppenlied (Kinder)“ nennt, wer singt, keinen Titel (15.04.2022)', () => { a.equal(S.deute('Gruppenlied (Kinder)').titel, ''); a.equal(S.deute('Gruppenlied (Kinder)').sicher, false); });
