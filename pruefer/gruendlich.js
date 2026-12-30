@@ -155,6 +155,21 @@ function beichtablauf(lieder, text) {
   }
   return l;
 }
+// Vier Verse beschließen vier von fünf Gottesdiensten; hier auch an späteren Zeilen erkannt
+const SCHLUSSVERS = [['GB 9: Laß mich dein sein und bleiben', [/dein(?:e)? sein? und bleiben/i, /treuer gott und herr/i, /lass mich nichts treiben/i, /halt mich bei reine/i, /lass mich niemals/i]], ['GB 21: Höchster Gott, wir danken dir (letzter Vers: Gib uns, eh wir gehn nach Haus)', [/väterlichen segen/i, /breite deine händ/i, /leite uns auf deinen wegen/i, /gesegnet auferstehen/i, /eh wir gehn nach haus/i]],
+  ['GB 20: Nun Gott Lob, es ist vollbracht (letzter Vers: Unsern Ausgang segne Gott)', [/ausgang segne gott/i, /eingang gleichermaßen/i, /segne unser täglich/i, /segne unser tun und lassen/i]], ['GB 149: O Lamm Gottes, unschuldig (Str. 1)', [/lamm gottes,? unschuldig/i, /all'? sünde? hast du getragen/i, /müssten wir verzagen/i, /stamm des kreuzes/i, /allzeit erfunden geduldig/i]]];
+function schlussvers(k, text) {
+  if (!k || k.kat !== K.GESANG || k.bis - k.von > 95 || k.quelle === 'folie' && k.titel) return k; const t = text.filter(x => x[1] > k.von && x[0] < k.bis).map(x => x[2]).join(' '), l = SCHLUSSVERS.map(([titel, m]) => [titel, m.filter(x => x.test(t)).length]).sort((a, b) => b[1] - a[1]);
+  return l[0][1] >= 1 && l[0][1] > l[1][1] ? { ...k, titel: l[0][0], unsicher: l[0][1] < 2 } : k;
+}
+// Russische Predigt: Auf Deutsch gehört kommen kyrillische Wörter oder dieselben Wörter immer wieder heraus
+const unverstanden = t => { const w = S.wortliste(t); return /[а-яё]{3}/i.test(t) || w.length >= 40 && new Set(w).size < w.length * .45; };
+const RUSSISCH = [['Matthäus', 'матфе'], ['Markus', 'марк'], ['Lukas', 'лук[иае]'], ['Apostelgeschichte', 'деяни'], ['Römer', 'римлян'], ['Korinther', 'коринф'], ['Galater', 'галат'], ['Epheser', 'ефес'], ['Philipper', 'филиппи'], ['Kolosser', 'колосс'], ['Thessalonicher', 'фессалони'], ['Timotheus', 'тимоф'], ['Titus', 'титу'], ['Hebräer', 'евре'], ['Jakobus', 'иаков|яков'], ['Petrus', 'петр'], ['Offenbarung', 'откровени'], ['Psalm', 'псал'], ['Jesaja', 'исаи'], ['Jeremia', 'иереми'], ['Johannes', 'иоанн|ивана']];
+// „Евангелие от Луки, 2 глава, с 25 по 35 стих“: liefert Buch, Kapitel und Verse; bei Briefen mit Zahl nur, wenn sie dabeisteht
+function russischeStelle(t) {
+  let best = null; for (const [buch, re] of RUSSISCH) { const m = new RegExp('(?:(\\d|перв|втор|трет)[^\\d\\s]*\\s+(?:послани\\S*\\s+)?(?:к\\s+|апостола\\s+)?)?(?<![а-яё])(?:' + re + ')[а-яё]*[^\\d]{0,40}(\\d{1,3})(?:[^\\d]{0,14}глав\\S*)?[^\\d]{0,25}(?:(\\d{1,3})(?:[^\\d]{1,12}(\\d{1,3}))?[^\\d]{0,10}стих)?', 'iu').exec(t); if (m && (/глав|псал/i.test(m[0])) && (!best || m.index < best.m.index)) best = { buch, m }; }
+  if (!best) return ''; const { buch, m } = best, nr = { перв: '1', втор: '2', трет: '3' }[(m[1] || '').toLowerCase()] || (/\d/.test(m[1] || '') ? m[1] : ''); return (/Korinther|Thessalonicher|Timotheus|Petrus/.test(buch) && nr ? nr + '. ' : '') + buch + ' ' + m[2] + (m[3] ? ', ' + m[3] + (m[4] && +m[4] > +m[3] ? '-' + m[4] : '') : '');
+}
 const EINSETZUNG = /in der nacht,? (?:da|als|in der) er verraten|nahm er das brot|das ist mein leib|kelch.{0,40}neue testament/i;
 function feierlich(t, k) {
   if (EINSETZUNG.test(t)) return ['Abendmahl', 'Abendmahl: Einsetzungsworte']; if (istBeichte(t) && k.bis - k.von >= 90 && k.bis - k.von <= 200) return ['Beichte', 'Beichte und Absolution'];
@@ -195,6 +210,7 @@ async function nachhoeren(l, hoere, ton = null, datum = '') {
     if (auf && ton) { const g = await hoere(Math.max(0, Math.floor(k.von) - 2), Math.ceil(k.bis)), t = ohneFolien && !/glauben? an gott|(?<!\p{L})psalm/iu.test(sagt(g)) ? null : eroeffnung(x, g, ton, datum); /* ganz ohne Folien, etwa Weihnachtsmarkt: den üblichen Ablauf nur, wenn man ihn hört */ if (t && t.length) { r.push(...t.map(y => psalm && y.kat === 'Psalm/Lesung' && (!/\d/.test(y.titel) || y.unsicher) ? { ...y, titel: psalm } : y)); continue; } r.push(deuteGehoertes(x, sagt(g))); continue; }
     if (k.kat === 'Predigt' && ton) { // ohne Bibelfolie: zuerst 85 Sekunden, nur ohne Bibelstelle noch einmal so viel. Vor der zweiten und dritten Predigt wird fast immer gebetet
       const a = Math.max(0, Math.floor(k.von) - 2), m = Math.min(Math.ceil(k.bis), a + 85), e = Math.min(Math.ceil(k.bis), a + 170), g = await hoere(a, m); let y = deuteGehoertes(x, sagt(g)); if (!y.titel && e - m > 20) { g.push(...await hoere(m, e)); y = deuteGehoertes(x, sagt(g)); }
+      if (!y.titel && unverstanden(sagt(g))) { const st = russischeStelle(sagt(await hoere(a, m, 'ru'))); if (st) { r.push({ ...x, titel: st, unsicher: true }); continue; } }
       const amen = ANREDE.test(sagt(g).slice(0, 260)) ? g.find(z => z[1] > k.von + 20 && /(?<!\p{L})amen/iu.test(z[2])) : null, q = amen ? schnitt(ton, amen[1], 2, 8) : !g.length && gebetDavor ? pause(ton.b, S.deutlich(ton).grenze, k.von + UEBLICH.vorPredigt, 40, 40) : null;
       if (q && q[0] - k.von >= 20 && k.bis - q[1] > 60) { r.push({ von: k.von, bis: q[0], kat: GEBET, art: 'Gebet', titel: '', unsicher: !amen }); y = { ...y, von: q[1] }; } const f = !y.titel && k.bis - k.von <= 700 && feierlich(sagt(g), k); if (OHNE_ZAHL.test(y.titel)) { r.push({ ...y, unsicher: true }); continue; } r.push(f ? { ...x, kat: FEIER, art: f[0], titel: f[1], unsicher: false } : y.titel ? { ...y, unsicher: false } : y); continue;
     }
@@ -236,7 +252,7 @@ async function gottesdienst(d, hoere, nachlesen = async () => '') {
   for (const f of folien) if (f.bibel && !f.bibel.titel) f.bibel.titel = await nachlesen(f);
   // Kurz vor dem Schlussvers klingt das gemeinsam gesprochene Amen manchmal wie ein Lied
   const n = d.ist.length, vorletztes = d.ist[n - 2], keins = vorletztes && vorletztes.quelle && vorletztes.quelle !== 'folie' && vorletztes.bis - vorletztes.von <= 45 && d.ist[n - 1].bis - d.ist[n - 1].von <= 95 && d.ist[n - 1].von - vorletztes.bis <= 30 ? vorletztes : null, ist = beichtablauf(d.ist.filter(k => k !== keins), d.text || []);
-  const dauer = Math.floor(d.b.length / JE), l = ablauf(ist, d, folien, dauer).map(k => k.nachsatz && tauf ? { ...k, tauf } : k), mit = async (a, e) => { const t = await hoere(a, e); zahl.push(e - a); return t; }, zahl = [], fertig = await nachhoeren(l, mit, d, d.datum);
+  const dauer = Math.floor(d.b.length / JE), l = ablauf(ist, d, folien, dauer).map(k => k.nachsatz && tauf ? { ...k, tauf } : k), mit = async (a, e, sprache) => { const t = await hoere(a, e, sprache); zahl.push(e - a); return t; }, zahl = [], fertig = await nachhoeren(l, mit, d, d.datum);
   return { kapitel: runde([...ist, ...fertig].sort((a, b) => a.von - b.von), dauer), gehoert: zahl.reduce((n, x) => n + x, 0), stellen: zahl.length };
 }
 
@@ -260,5 +276,5 @@ async function nachrechnen(datei) {
     const r = await gottesdienst({ ...g, ist }, async (a, e) => g.text.filter(t => t[1] > a && t[0] < e)), v = vergleiche(r.kapitel, g.soll, g); console.log('=== ' + i + ', gehört: ' + r.stellen + ' Stellen, ' + r.gehoert + ' s'); for (const z of v.zeilen) console.log('  ' + z); for (const [n, w] of Object.entries({ ...v.zahl, 'gehörte Sekunden': r.gehoert })) summe[n] = (summe[n] || 0) + w;
   } console.log(summe);
 }
-module.exports = { beichtablauf, istBeichte, bibelstelle, bibelfolie, hoerbar, pause, ablauf, reime, deuteGehoertes, eroeffnung, nachhoeren, schlussgebete, gottesdienst, vergleiche };
+module.exports = { schlussvers, unverstanden, russischeStelle, beichtablauf, istBeichte, bibelstelle, bibelfolie, hoerbar, pause, ablauf, reime, deuteGehoertes, eroeffnung, nachhoeren, schlussgebete, gottesdienst, vergleiche };
 if (require.main === module) nachrechnen(process.argv[3]).catch(x => { console.log('FEHLER: ' + x.stack); process.exitCode = 1; });

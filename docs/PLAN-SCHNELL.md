@@ -112,3 +112,11 @@ Nicht nötig: Folien grau machen, dort sieht Claude das Bild selbst. Ohne Claude
    Creator bekommen nur eine Nachricht nach Durchlauf 1 und bei einem Fehler (`zwei.js fehler`, letzter Schritt im Ablauf), nicht nach Durchlauf 2 oder bei Änderungen von Hand.
 
 Das erste Gemeindelied (Beginn in der ersten Minute) bleibt immer „unsicher“, weil die Übertragung oft mitten im Lied beginnt. Es kommt nicht auf die Prüfliste und wird in Durchlauf 2 nicht nachgehört.
+
+## Altbestand einspielen (seit 30.12.2026)
+
+- `node laptop/block.js "ORDNER" alle` lädt alles hoch, was in der App fehlt, von neu nach alt. Es liegen höchstens zwei Videos bei Cloudflare; das nächste folgt, wenn eins fertig ist. `node laptop/block.js stopp` hält an, ein neuer Start macht weiter.
+- Durchlauf 2 folgt ohne Freigabe auf Durchlauf 1, beide tragen in die App ein.
+- Dauert einer länger als 70 Minuten, wird er einmal neu angestoßen, danach übersprungen. Nach zwei solchen hintereinander hört das Programm auf.
+- Vier Vergleiche mit unbekannten Gottesdiensten (Abendmahl, Taufe, Donnerstag, Sonntag): 54 von 54 Liedern gefunden, 53 mit richtiger Art, „Nur Lieder“ 8 von 8; nach Durchlauf 1 sofort sicher 40, alle richtig; andere Kapitel 31 von 35; 22 von 93 unsicher; im Schnitt 14:50 Minuten.
+- Danach ergänzt: Beichte, Einsetzungsworte, Schlussverse an späteren Zeilen, russische Predigt.

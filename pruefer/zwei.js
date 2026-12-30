@@ -1,8 +1,8 @@
-// Zwei Durchläufe ohne Claude, bei GitHub im Daten-Repo („Zwei Durchläufe“). Durchlauf 1 (schnell.js) trägt schnell die Lieder ein; nur Lieder mit klar gelesener Folie sind schon sicher, der Rest ist „unsicher“. Durchlauf 2 (gruendlich.js) beginnt erst nach Edjas Freigabe und benutzt, was Durchlauf 1 gemessen, gelesen und gehört hat.
+// Zwei Durchläufe ohne Claude, bei GitHub im Daten-Repo („Zwei Durchläufe“). Durchlauf 1 (schnell.js) trägt schnell die Lieder ein; nur Lieder mit klar gelesener Folie sind schon sicher, der Rest ist „unsicher“. Durchlauf 2 (gruendlich.js) folgt gleich danach und benutzt, was Durchlauf 1 gemessen, gelesen und gehört hat.
 // node zwei.js nachsehen   sucht das älteste Video mit dem Zeichen .zwei, das Durchlauf 1 noch nicht hatte
 // node zwei.js lauf1       nach „offline.js messen“ auf demselben Rechner
-// node zwei.js freigeben   AUFTRAG { id?, aendern? }: merkt sich die Freigabe und Edjas Berichtigungen [{ von, bis, kat, art?, titel } oder { von, bis, weg: true }]. Ohne id nur, wenn genau einer wartet
-// node zwei.js lauf2       der freigegebene Gottesdienst; bei einem Fehler einfach noch einmal
+// node zwei.js freigeben   nur noch von Hand, etwa nach einem Fehler in Durchlauf 2. AUFTRAG { id?, aendern? }: merkt sich Edjas Berichtigungen [{ von, bis, kat, art?, titel } oder { von, bis, weg: true }]. Ohne id nur, wenn genau einer wartet
+// node zwei.js lauf2       der zuletzt hochgeladene nach Durchlauf 1, mit AUFTRAG { id } genau dieser; bei einem Fehler einfach noch einmal
 // node zwei.js zeigen      AUFTRAG { id, offenAn }: verschlossene Adresse zu den Einzelheiten, zum Lernen
 // Nennt das Zeichen .zwei einen YouTube-Gottesdienst der App ({ app }), wird nur verglichen: Beide Durchläufe folgen gleich aufeinander, in die App kommt nichts, die Unterschiede liegen in arbeit/ID/vergleich.json
 // Das Protokoll ist öffentlich: nur Zahlen. Der Stand liegt im Eingang: arbeit/ID/lauf1.json, frei.json, eingetragen.json, gültig nur, wenn jünger als video/ID.zwei
@@ -28,7 +28,8 @@ async function nachsehen() {
   if (e.AUFTRAG) { const { neu } = U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || ''); if (!K.nurTon(neu || '') || !(await zeichen(neu)).app) throw panne('Nur ein Vergleich lässt sich neu beginnen.'); for (const n of ['lauf1.json', 'frei.json', ...[1, 2, 3].map(n => 'versuch1-' + n)]) await O.ruf('DELETE', weg(neu) + n); console.log('Vergleich beginnt von vorn.'); }
   const l = await C.liste('kkh-eingang'), da = stand(l, 'lauf1'), id = da[0] || '', ab = id && l.find(x => x.name === 'video/' + id + '.zwei').zeit; console.log('Offen für Durchlauf 1: ' + da.length + ', warten auf die Freigabe: ' + stand(l, 'warten').length);
   if (id) await O.ruf('PUT', weg(id) + 'versuch1-' + (1 + l.filter(x => x.name.startsWith(weg(id) + 'versuch1-') && x.zeit > ab).length), '');
-  if (e.GITHUB_OUTPUT) fs.appendFileSync(e.GITHUB_OUTPUT, 'auftrag=' + (id ? U.verschliesse({ id }, U.adresse(e.ZUGANGSCODE)) : '') + '\nvergleich=' + (id && (await zeichen(id)).app ? 'ja' : '') + '\n');
+  // „vergleich=ja“ lässt im Ablauf gleich Durchlauf 2 folgen. Seit dem 30.12.2026 gilt das für alle, nicht nur für Vergleiche
+  if (e.GITHUB_OUTPUT) fs.appendFileSync(e.GITHUB_OUTPUT, 'auftrag=' + (id ? U.verschliesse({ id }, U.adresse(e.ZUGANGSCODE)) : '') + '\nvergleich=' + (id ? 'ja' : '') + '\n');
 }
 const zeichen = async id => (await gib('video/' + id + '.zwei')) || {};
 const tabelle = (id, g, l) => C.tabelleAus({ kkhTabelle: 1, gottesdienste: [{ id, datum: g.datum, kapitel: S.zeilen(l) }] }, g), sekunden = ab => Math.round((Date.now() - ab) / 1000) + ' s';
@@ -57,7 +58,8 @@ async function lauf1() {
   console.log('Lieder: ' + l.length + ', davon „Nur Lieder“: ' + musik.filter(k => k.kat !== K.GESANG).length + ', kurz gehört: ' + mal + (aus ? ', aus Zeitgründen nicht: ' + aus : '') + ' (Beginn nach ' + vorher + '), andere Kapitel: ' + (alles.length - l.length) + ', nach ' + sekunden(uhr));
   await lege(weg(id) + 'einzelheiten.json', { id, ist: musik, folien: F.folien, gelesen: je.gelesen, text, gehoert, b: ton.b, stet: ton.stet });
   if ((await zeichen(id)).app) { await lege(weg(id) + 'lauf1.json', tabelle(id, g, alles)); await lege(weg(id) + 'frei.json', { aendern: [] }); return console.log('Durchlauf 1 fertig nach ' + sekunden(uhr) + '. Nur Vergleich, nichts eingetragen.'); }
-  const t = tabelle(id, g, alles), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf1.json', t); console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length + ', nach ' + sekunden(uhr) + '. Durchlauf 2 wartet auf die Freigabe.');
+  const t = tabelle(id, g, alles), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf1.json', t); console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length + ', nach ' + sekunden(uhr) + '. Durchlauf 2 folgt.');
+  await lege(weg(id) + 'frei.json', { aendern: [] }); // keine Freigabe mehr nötig
   await N.meldeAlt({ id, datum: g.datum, kapitel: ist }); // Creator können prüfen; für Gottesdienste vom selben Tag hat tabelle.js schon alle benachrichtigt
 }
 
@@ -94,7 +96,7 @@ const appDaten = async () => {
   return K.sauberDaten(await K.entschluessle(await r.text(), e.ZUGANGSCODE)).videos;
 };
 async function lauf2() {
-  const da = stand(await C.liste('kkh-eingang'), 'lauf2'); if (!da.length) throw panne('Kein Gottesdienst ist freigegeben.'); const id = da[0], uhr = Date.now(), d = await gib(weg(id) + 'einzelheiten.json'), frei = await gib(weg(id) + 'frei.json'); if (!d) throw panne('Die Einzelheiten von Durchlauf 1 fehlen.');
+  const da = stand(await C.liste('kkh-eingang'), 'lauf2'); if (!da.length) throw panne('Kein Gottesdienst ist freigegeben.'); const gewollt = e.AUFTRAG && U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id, id = gewollt ? da.find(x => x === gewollt) : da[da.length - 1], uhr = Date.now(); if (!id) throw panne('Dieser Gottesdienst wartet nicht auf Durchlauf 2.'); const d = await gib(weg(id) + 'einzelheiten.json'), frei = await gib(weg(id) + 'frei.json'); if (!d) throw panne('Die Einzelheiten von Durchlauf 1 fehlen.');
   const o = path.join(TMP, 'lauf2'); fs.mkdirSync(o, { recursive: true }); await O.hole(weg(id) + 'mess.tgz', path.join(o, 'mess.tgz')); O.prog('tar', ['-xzf', path.join(o, 'mess.tgz'), '-C', o]); const g = O.lies(path.join(o, 'gottesdienst.json')); let ton = '', sek = 0, gelesen = 0, mal = 0, aus = 0; const gehoertes = [];
   const hoere = async (a, b, sprache = 'de') => { if (sprache === 'de' && b - a >= 60 && (d.gehoert || []).some(x => x[0] <= a + 3 && x[1] >= b - 3)) return d.text.filter(x => x[1] > a && x[0] < b); if (!passt(Date.now() - uhr, a, b)) { aus++; return []; } mal++; // Eröffnung schon in Durchlauf 1 gehört
     if (!ton) { ton = path.join(o, 'ton.flac'); await O.hole(weg(id) + 'ton.flac', ton); } sek += b - a; const t = (await OFF.erkenne(ton, a, b, sprache, 'gut', o)).filter(x => !erfunden(x[2])); gehoertes.push({ a, b, sprache, t }); return t; };
@@ -105,6 +107,7 @@ async function lauf2() {
   // Lieder ohne Titel sind oft russisch
   for (let i = 0; i < r.kapitel.length; i++) if (!erstes(r.kapitel[i]) && vielleichtRussisch(r.kapitel[i], d.text, d.gehoert)) { const k = r.kapitel[i]; r.kapitel[i] = russisch(k, await hoere(k.von, Math.min(k.bis, k.von + 75), 'ru'), V); }
   // Zuletzt, was am wenigsten drängt: Wird am Ende einer Predigt gebetet?
+  const letztes = r.kapitel.findLastIndex(k => K.istMusik(k)); if (letztes >= 0) r.kapitel[letztes] = R.schlussvers(r.kapitel[letztes], [...d.text, ...gehoertes.flatMap(x => x.t)]);
   r.kapitel = r.kapitel.map(k => erstes(k) ? { ...k, unsicher: true } : k);
   const vorher = r.kapitel.length; r.kapitel = await R.schlussgebete(r.kapitel, hoere, d, d.datum, () => passt(Date.now() - uhr, 0, 29)); console.log('Gebete am Ende einer Predigt: ' + (r.kapitel.length - vorher) + ', nach ' + sekunden(uhr));
   const { app } = await zeichen(id), andere = (await appDaten()).filter(v => v.id !== app && v.id !== id).flatMap(v => v.kapitel); let mehr = 0; // beim Vergleich zählt der Gottesdienst selbst nicht mit
@@ -127,14 +130,14 @@ async function vergleich(id, app, d, lauf2, g) {
   for (const n of ['video/' + id + '.webm', weg(id) + 'ton.flac', 'ton/' + id + '.m4a', 'video/' + id + '.zwei']) await O.ruf('DELETE', n); console.log('Verglichen. In die App wurde nichts eingetragen. Video gelöscht.');
 }
 async function mitAuftrag(was) {
-  const a = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '') : {}, da = stand(await C.liste('kkh-eingang'), 'warten');
+  const a = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '') : {}, l0 = await C.liste('kkh-eingang'), da = [...stand(l0, 'warten'), ...stand(l0, 'lauf2')];
   if (was === 'zeigen') { const v = (await C.liste('kkh-eingang')).filter(x => /^arbeit\/[^/]+\/(?:vergleich|einzelheiten)\.json$/.test(x.name)).sort((x, y) => y.zeit - x.zeit)[0], id = a.id || (v ? v.name.split('/')[1] : da[0]); if (!K.nurTon(id || '')) throw panne('Der Auftrag nennt keinen Gottesdienst.'); return console.log('VERSCHLOSSEN ' + U.verschliesse({ id, url: await O.adresse(weg(id) + 'einzelheiten.json', 'GET', 21600), mess: await O.adresse(weg(id) + 'mess.tgz', 'GET', 21600), lauf1: await O.adresse(weg(id) + 'lauf1.json', 'GET', 21600), lauf2: await O.adresse(weg(id) + 'lauf2.json', 'GET', 21600), vergleich: await O.adresse(weg(id) + 'vergleich.json', 'GET', 21600) }, a.offenAn || '')); }
   if (a.id ? !da.includes(a.id) : da.length !== 1) throw panne(a.id ? 'Dieser Gottesdienst wartet nicht auf eine Freigabe.' : 'Es warten ' + da.length + ' Gottesdienste auf die Freigabe.'); const l = Array.isArray(a.aendern) ? a.aendern : []; berichtige([], l); for (const x of l) if (!x.weg && !K.KATEGORIEN.includes(x.kat)) throw panne('Eine Berichtigung nennt eine unbekannte Art.');
   await lege(weg(a.id || da[0]) + 'frei.json', { aendern: l }); console.log('Durchlauf 2 ist freigegeben, Berichtigungen: ' + l.length);
 }
 // Letzter Schritt im Ablauf, nur nach einem Fehler oder Abbruch: Creator benachrichtigen. Welcher Gottesdienst es war, darf offen bleiben
 async function fehler() {
-  let id = ''; try { id = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id : stand(await C.liste('kkh-eingang'), 'lauf2')[0]; } catch (x) { /* ohne Datum */ }
+  let id = ''; try { id = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id : stand(await C.liste('kkh-eingang'), 'lauf2').pop(); } catch (x) { /* ohne Datum */ }
   const m = K.nurTon(id || '') && /^ton(\d{4})(\d\d)(\d\d)/.exec(id); await N.meldeFehler(m ? { id, datum: m.slice(1).join('-') } : null);
 }
 module.exports = { vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, russisch, reicher, stand, berichtige, versatz };

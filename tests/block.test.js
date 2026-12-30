@@ -12,6 +12,23 @@ test('Vergleich: Datei und YouTube-Gottesdienst vom selben Tag, eindeutig, mit P
   const w = B.tage(d, l, new Set(['ton20240107']), ['14.01.2024', '07.01.2024', '01.01.1999']); a.deepEqual([w.fehlt, w.fertig, w.naechste.map(x => x.app)], [['01.01.1999'], ['07.01.2024'], ['bbbbbbbbbbb']]); // feste Tage
   a.deepEqual(B.paare(d, l, new Set(['ton20240211']), 3).map(x => [x.app, x.g.id]), [['bbbbbbbbbbb', 'ton20240114'], ['aaaaaaaaaaa', 'ton20240107']]);
 });
+test('Alles: Was in der App fehlt, auch neuere Tage ohne YouTube-Gottesdienst', () => {
+  const f = d => N + d + ' Gottesdienst.webm', l = ['12.03.2023', '01.10.2023', '08.10.2023', '02.10.2022'].map(f), d = B.schonDa(l, [{ id: 'aaaaaaaaaaa', datum: '2023-10-01', kapitel: [1] }, { id: 'ton20221002', datum: '2022-10-02', kapitel: [1] }, { id: 'ton20230312', datum: '2023-03-12', kapitel: [] }]);
+  a.deepEqual(B.auswahl(l, d, Infinity, '9999').naechste.map(x => x.g.id), ['ton20231008', 'ton20230312']);
+});
+test('Kette: höchstens zwei unterwegs, Stopp, einmal neu anstoßen, dann weiter', async () => {
+  const l = n => Array.from({ length: n }, (_, i) => ({ g: { id: 't' + i, datum: '2022-10-0' + (9 - i) } })), lauf = async (n, dauert, stoppAb = Infinity) => {
+    let uhr = 0, frei = 0, meist = 0; const da = new Map(), reihe = [], text = []; let stoesse = 0;
+    const r = await B.kette(l(n), { liegtDa: x => da.get(x) > uhr, hoch: async x => { reihe.push(x.g.id); uhr += 4; frei = Math.max(frei, uhr) + dauert(x); da.set(x, frei); meist = Math.max(meist, [...da.values()].filter(z => z > uhr).length); }, anstoss: async () => { stoesse++; }, stopp: () => uhr >= stoppAb, warte: async () => { uhr++; }, jetzt: () => uhr * 60000, sage: t => text.push(t) }); return { ...r, reihe, meist, stoesse, text };
+  };
+  let r = await lauf(5, () => 18); a.deepEqual([r.ende, r.fertig, r.meist, r.stoesse, r.reihe], ['fertig', 5, 2, 0, ['t0', 't1', 't2', 't3', 't4']]); a.match(r.text[0], /Fertig: 09\.10\.2022 \(1 von 5\)/);
+  r = await lauf(5, () => 18, 30); a.equal(r.ende, 'stopp'); a.ok(r.reihe.length < 5 && r.unterwegs.length <= 2);
+  r = await lauf(9, () => 1e6); a.deepEqual([r.ende, r.fertig, r.hing.length], ['haengt', 0, 2]); a.ok(r.stoesse === 2 && r.reihe.length <= 3);
+  r = await lauf(0, () => 1); a.equal(r.ende, 'fertig');
+});
+test('Stopp setzt nur ein Zeichen im Daten-Ordner', () => {
+  const w = fs.mkdtempSync(path.join(os.tmpdir(), 'kkh-bl-')); fs.mkdirSync(path.join(w, '.git')); const r = spawnSync(process.execPath, [path.join(__dirname, '../laptop/block.js'), 'stopp'], { encoding: 'utf8', env: { ...process.env, KKH_DATEN: w } }); a.equal(r.status, 0, r.stderr); a.match(r.stdout, /Stopp ist gesetzt/); a.ok(fs.existsSync(path.join(w, '.git/kkh-stopp'))); fs.rmSync(w, { recursive: true });
+});
 test('Anstoß: ein Commit auf main, Arbeitsordner und andere Dateien bleiben', async () => {
   const w = fs.mkdtempSync(path.join(os.tmpdir(), 'kkh-bl-')); try {
     const { g, fern, nah } = repo(w); fs.writeFileSync(path.join(nah, 'daten.txt'), 'in Arbeit'); const kopf = g(nah, 'rev-parse', 'HEAD'), alt = process.env.KKH_DATEN; process.env.KKH_DATEN = nah;

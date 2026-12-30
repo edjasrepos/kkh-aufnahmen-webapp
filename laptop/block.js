@@ -4,6 +4,8 @@
 // Von neu nach alt, nur vor dem 05.01.2023 und nur, was in der App noch keine Kapitel hat. Die Videos werden nur gelesen, nie geändert, verschoben oder gelöscht.
 // node block.js "ORDNER" 1 vergleich   lädt Gottesdienste hoch, die mit Kapiteln von YouTube schon in der App sind: GitHub wertet sie aus und vergleicht nur, eingetragen wird nichts
 // node block.js "ORDNER" 4 vergleich TT.MM.JJJJ TT.MM.JJJJ …   genau diese Tage in dieser Reihenfolge; fehlt einer, wird nichts hochgeladen
+// node block.js "ORDNER" alle   alles, was in der App noch fehlt, von neu nach alt. Es liegen nie mehr als zwei Videos bei Cloudflare; beide Durchläufe tragen von selbst ein
+// node block.js stopp   hält „alle“ an: Es wird nichts mehr hochgeladen, was schon bei Cloudflare liegt, wird noch fertig
 // Nach einer Unterbrechung einfach noch einmal starten. Bei einem Fehler bleibt der Block stehen.
 'use strict';
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawnSync, execFileSync } = require('node:child_process'), { lies } = require('./gottesdienst.js'), K = require('../kern.js');
@@ -41,14 +43,44 @@ async function einer(x, ordner) {
     const bytes = fs.statSync(datei).size, zeichen = path.join(os.tmpdir(), id + '-' + process.pid + '.fertig'); sage('Wird hochgeladen (' + Math.round(bytes / 1e6) + ' MB): ' + titel); fs.writeFileSync(zeichen, JSON.stringify({ name: titel, bytes, ...(x.app && { app: x.app }) }));
     try { speicher('-Datei', datei, '-Als', id, '-Zeichen', zeichen); } finally { fs.rmSync(zeichen, { force: true }); } sage('Hochgeladen nach ' + min() + '. ');
   }
-  await stosseAn(); sage(x.app ? 'GitHub wertet aus und vergleicht mit der App. Eingetragen wird nichts. Das Ergebnis kommt im Claude-Chat.' : 'Durchlauf 1 ist angestoßen. Die Lieder stehen in einigen Minuten in der App. Durchlauf 2 beginnt nach der Freigabe im Claude-Chat.');
+  await stosseAn(); sage(x.app ? 'GitHub wertet aus und vergleicht mit der App. Eingetragen wird nichts. Das Ergebnis kommt im Claude-Chat.' : 'Durchlauf 1 ist angestoßen. Die Lieder stehen in einigen Minuten in der App, Durchlauf 2 folgt von selbst.');
 }
 // Genau die gewünschten Tage. fertig: schon verglichen, nach einer Unterbrechung geht es mit dem Rest weiter
 function tage(namen, videos, schon, wunsch) {
   const l = paare(namen, videos, new Set(), Infinity), d = wunsch.map(t => { const m = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(t); return m ? m[3] + '-' + m[2] + '-' + m[1] : t; }), da = d.map(t => l.find(x => x.g.datum === t));
   return { fehlt: wunsch.filter((t, i) => !da[i]), fertig: wunsch.filter((t, i) => da[i] && schon.has(da[i].g.id)), naechste: da.filter(x => x && !schon.has(x.g.id)) };
 }
+// Was in der App fehlt: vor dem ersten YouTube-Gottesdienst zählt die Kennung, sonst reicht der Tag. Liefert die Kennungen, die fertig sind
+function schonDa(namen, videos) {
+  const da = new Set(videos.filter(v => v.kapitel.length).map(v => v.id)), tage = new Set(videos.filter(v => !K.nurTon(v.id)).map(v => v.datum)); for (const n of namen) { const g = lies(n); if (g && tage.has(g.datum)) da.add(g.id); } return da;
+}
+// Einen nach dem anderen, höchstens PLATZ unterwegs. d: { liegtDa(x), hoch(x), anstoss(), stopp(), warte(), jetzt(), sage(t) }. Kommt einer nach GEDULD nicht weiter, wird einmal neu angestoßen; danach bleibt er liegen
+const PLATZ = 2, GEDULD = 70 * 60000;
+async function kette(l, d) {
+  const weg = [], hing = []; let erster = null, seit = 0, neu = false, fertig = 0, folge = 0; const tag = x => x.g.datum.split('-').reverse().join('.');
+  const raeume = async () => { // von vorn: der älteste Auftrag wird zuerst bearbeitet
+    for (const x of [...weg]) if (!d.liegtDa(x)) { weg.splice(weg.indexOf(x), 1); fertig++; folge = 0; d.sage('Fertig: ' + tag(x) + ' (' + fertig + ' von ' + l.length + ')'); }
+    if (weg[0] !== erster) { erster = weg[0] || null; seit = d.jetzt(); neu = false; } else if (erster && d.jetzt() - seit > GEDULD) { if (!neu) { neu = true; seit = d.jetzt(); d.sage('Dauert zu lange, wird noch einmal angestoßen: ' + tag(erster)); await d.anstoss(); } else { d.sage('HÄNGT: ' + tag(erster)); hing.push(erster); weg.shift(); erster = null; folge++; } }
+  };
+  for (const x of l) {
+    await raeume(); while (weg.length >= PLATZ && !d.stopp() && folge < 2) { await d.warte(); await raeume(); }
+    if (d.stopp() || folge >= 2) break; await d.hoch(x); weg.push(x);
+  }
+  const ende = d.stopp() ? 'stopp' : folge >= 2 ? 'haengt' : 'fertig'; if (ende === 'fertig') while (weg.length && !d.stopp() && folge < 2) { await d.warte(); await raeume(); }
+  return { ende: d.stopp() ? 'stopp' : folge >= 2 ? 'haengt' : 'fertig', fertig, unterwegs: weg.map(tag), hing: hing.map(tag) };
+}
+const STOPP = () => path.join(DATEN, '.git/kkh-stopp');
+async function alles(ordner, videos) {
+  fs.rmSync(STOPP(), { force: true }); const alle = fs.readdirSync(ordner), klein = alle.filter(n => fs.statSync(path.join(ordner, n)).size < 2.9e9), w = auswahl(klein, schonDa(alle, videos), Infinity, '9999'); if (klein.length < alle.length) sage('Übersprungen, weil sie über 2,9 GB groß sind: ' + (alle.length - klein.length));
+  if (w.doppelt.length) sage('Übersprungen, weil es zwei Videos vom selben Tag gibt: ' + w.doppelt.join(', ')); sage('In der App fehlen: ' + w.naechste.length + (w.naechste.length ? ', von ' + w.naechste[0].g.datum + ' bis ' + w.naechste[w.naechste.length - 1].g.datum : ''));
+  // Eine kurze Störung beim Hochladen oder Nachsehen soll nicht alles anhalten
+  const mehrmals = async f => { for (let n = 1; ; n++) try { return await f(); } catch (e) { if (n > 4 || fs.existsSync(STOPP())) throw e; sage('Störung, neuer Versuch: ' + (e.eigen ? e.message : 'unerwartet')); await warte(TAKT * 2 * n); } };
+  const r = await kette(w.naechste, { liegtDa: x => { try { return speicher('-Als', x.g.id, '-Nachsehen') === 'DA'; } catch (e) { return true; } }, hoch: x => mehrmals(() => einer(x, ordner)), anstoss: () => mehrmals(stosseAn), stopp: () => fs.existsSync(STOPP()), warte: () => warte(TAKT), jetzt: Date.now, sage });
+  if (r.hing.length) sage('Nicht fertig geworden: ' + r.hing.join(', ')); if (r.unterwegs.length) sage('Wird bei GitHub noch fertig: ' + r.unterwegs.join(', ')); if (r.ende === 'haengt') throw panne('Zwei hintereinander wurden nicht fertig. Bitte im Claude-Chat Bescheid geben.'); sage((r.ende === 'stopp' ? 'GESTOPPT' : 'ALLES FERTIG') + '. Fertig in diesem Durchgang: ' + r.fertig + ' von ' + w.naechste.length + '. Der Laptop wird nicht mehr gebraucht.');
+}
 async function los([ordner, zahl = '1', was, ...wunsch]) {
+  if (ordner === 'stopp') { fs.writeFileSync(STOPP(), ''); return sage('Stopp ist gesetzt. Ein laufendes Hochladen wird noch beendet, danach kommt keins mehr.'); }
+  if (ordner && zahl === 'alle') { if (!fs.existsSync(ordner)) throw panne('Der Ordner fehlt. Ist die externe Festplatte angeschlossen? ' + ordner); sage('Die App wird gefragt …'); return alles(ordner, (await require('./gesamt.js').hole()).videos); }
   if (!ordner || !/^[1-9]\d?$/.test(zahl)) throw panne('Aufruf: node block.js "Ordner mit den Videos" [Anzahl]'); if (!fs.existsSync(ordner)) throw panne('Der Ordner fehlt. Ist die externe Festplatte angeschlossen? ' + ordner);
   sage('Die App wird gefragt …'); const { videos } = await require('./gesamt.js').hole();
   if (was === 'vergleich') { const MERK = path.join(DATEN, '.git/kkh-vergleich'), schon = new Set(fs.existsSync(MERK) ? fs.readFileSync(MERK, 'utf8').split('\n') : []), namen = fs.readdirSync(ordner).filter(n => fs.statSync(path.join(ordner, n)).size < 2.9e9), t = wunsch.length ? tage(namen, videos, schon, wunsch) : null; if (t && t.fehlt.length) throw panne('Nicht geeignet oder nicht da: ' + t.fehlt.join(', ') + '. Es wurde nichts hochgeladen.'); if (t && t.fertig.length) sage('Schon verglichen: ' + t.fertig.join(', '));
@@ -57,5 +89,5 @@ async function los([ordner, zahl = '1', was, ...wunsch]) {
   if (w.doppelt.length) sage('Übersprungen, weil es zwei Videos vom selben Tag gibt: ' + w.doppelt.join(', ')); sage('Noch offen: ' + w.offen + ' von ' + w.alle + '. In diesem Block: ' + w.naechste.length); for (const x of w.naechste) await einer(x, ordner);
   sage('BLOCK FERTIG. Noch offen: ' + (w.offen - w.naechste.length));
 }
-module.exports = { auswahl, paare, tage, stosseAn };
+module.exports = { schonDa, kette, auswahl, paare, tage, stosseAn };
 if (require.main === module) los(process.argv.slice(2)).catch(e => { sage('ANGEHALTEN: ' + (e.eigen ? e.message : String(e.stderr || e.message).trim().split('\n').pop())); process.exitCode = 1; });
