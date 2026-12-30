@@ -76,7 +76,7 @@ async function melde(d, nachfragen, jetzt = Math.floor(Date.now() / 1000), alt =
     const s = await api(GITHUB_TOKEN, REPO, 'tabellen/gemeldet.txt'); let schon = []; if (s.status === 200) try { schon = await K.entschluessle(s.text, ZUGANGSCODE); } catch (x) { /* anderer Zugangscode: neu beginnen */ }
     if (!n) l.push(...await vorbei(offen.filter(v => !schon.includes(v.id)))); neue = l.filter(v => !schon.includes(v.id)); if (!neue.length) return;
     if (!da) da = (await geraete(e.token)).filter(g => !alt || g.creator === true || !e.frei); // im Testbetrieb sind nur Geräte von Creatorn angemeldet
-     if (!da.length) return console.log('Benachrichtigung: noch kein Gerät angemeldet.');
+    if (!da.length) return console.log('Benachrichtigung: noch kein Gerät angemeldet.');
     if ((await api(GITHUB_TOKEN, REPO, 'tabellen/gemeldet.txt', 'PUT', { content: b64(await K.verschluessle([...schon, ...neue.map(v => v.id)].slice(-200), ZUGANGSCODE)), ...(s.sha && { sha: s.sha }) })).status === 200) break; await warte(PAUSE * (n + 1));
   }
   for (const v of neue) { const an = da.filter(g => K.pushTag(g.wahl, v.datum)); console.log('Benachrichtigung: ' + await anAlle(e.token, an, alt ? K.pushPruefen(v) : K.pushText(v)) + ' von ' + an.length + ' Geräten erreicht.'); }
@@ -93,5 +93,12 @@ async function probe() {
   await api(GITHUB_TOKEN, REPO, 'tabellen/probe.txt', 'DELETE', { sha: s.sha }); console.log('Testnachricht verschickt.'); // daran erkennt die App, dass es geklappt hat
 }
 const meldeAlt = v => meldeSicher(null, false, undefined, v);
-module.exports = { melde, meldeSicher, meldeAlt, verschluessle, ausweis, paar, gutesGeraet };
+// Ein Lauf ist gescheitert: an alle Creator, auch donnerstags. v: { id, datum } oder null, wenn unklar ist, welcher Gottesdienst es war
+async function meldeFehler(v) {
+  try {
+    if (!PUSH_SCHLUESSEL) return; const e = await einstellung(); if (!e) return; const an = (await geraete(e.token)).filter(g => g.creator === true || !e.frei); if (!an.length) return console.log('Benachrichtigung: noch kein Gerät angemeldet.');
+    console.log('Benachrichtigung: ' + await anAlle(e.token, an, K.pushFehler(v)) + ' von ' + an.length + ' Geräten erreicht.');
+  } catch (x) { console.log('::warning::Benachrichtigung: ' + (x.eigen ? x.message : 'Unerwarteter Fehler.')); }
+}
+module.exports = { melde, meldeSicher, meldeAlt, meldeFehler, verschluessle, ausweis, paar, gutesGeraet };
 if (require.main === module) probe().catch(e => { console.log('::error::' + (e.eigen ? e.message : 'Unerwarteter Fehler.')); process.exit(1); });

@@ -327,6 +327,7 @@
   const pushText = v => { const n = v.kapitel ? v.kapitel.length : 0; return { titel: 'Gottesdienst ist fertig', text: (feiertag(v.datum) || new Date(v.datum + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'UTC' })) + ', ' + v.datum.split('-').reverse().join('.') + (n ? ' · ' + n + (n === 1 ? ' Eintrag' : ' Kapitel') : ''), id: v.id }; };
   // Für Creator: ein älterer Gottesdienst steht nach Durchlauf 1 in der App
   const pushPruefen = v => { const n = v.kapitel.filter(k => k.unsicher).length; return { ...pushText(v), titel: 'Neuer Gottesdienst zum Prüfen', text: pushText(v).text + (n ? ', ' + n + ' unsicher' : '') }; };
+  const pushFehler = v => ({ titel: 'Auswertung gescheitert', text: (v ? pushText({ id: v.id, datum: v.datum }).text + '. ' : '') + 'Sag bitte Claude Bescheid.', id: 'fehler' + (v ? v.id : '') });
   // Nur vom selben Tag; bis 6 Uhr zählt noch der Vortag, falls ein Gottesdienst erst nach Mitternacht fertig wird (Silvester). Die Dauer steht erst nach dem Ende fest
   const frisch = (v, jetzt) => v.datum === tagHier(jetzt) || v.datum === tagHier(jetzt - 6 * 3600);
   const pushFertig = (d, jetzt) => d.videos.filter(v => v.dauer && v.kapitel.length && frisch(v, jetzt));
@@ -462,6 +463,6 @@
     return erg.sort((x, y) => x.von - y.von);
   }
 
-  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushPruefen, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushPruefen, pushFehler, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);
