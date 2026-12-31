@@ -1,0 +1,16 @@
+# Einmalige Probe: Spielt YouTube in Chrome auf einem GitHub-Rechner? Nur fremde öffentliche Videos, keine Schlüssel, nichts wird gespeichert.
+name: Browser-Probe
+on:
+  push:
+    branches: [claude/wonderful-mayer-4rh99v]
+    paths: [probe/browser.js]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: cd "$RUNNER_TEMP" && npm init -y >/dev/null && npm i --silent playwright-core && NODE_PATH="$RUNNER_TEMP/node_modules" node "$GITHUB_WORKSPACE/probe/browser.js"
