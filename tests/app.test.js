@@ -274,6 +274,11 @@ const bilder = process.env.BILDER;
     for (const [id, soll, zeilen, gekuerzt] of [['NAMENAME001', '08.03.2026, Rainer Wagner', 1, false], ['NAMENAME002', '24.04.2026, Jugendgottesdienst', 0, false], ['NAMENAME003', '15.03.2026, Sonntag', 1, false], ['NAMENAME004', '22.03.2026, ' + lang, 2, true]]) {
       await e.click('.kapitel .spielknopf[data-video="' + id + '"]'); await e.waitForSelector('#sPause.an'); const z = await zeile(); a.deepEqual([z[0], z[2]], [soll, gekuerzt]); if (zeilen) a.equal(z[1], zeilen, soll); if (bilder) await e.screenshot({ path: bilder + '/wann' + id.at(-1) + '.png' }); }
     await e.click('#sAuto'); await e.waitForSelector('#spieler.auto'); a.ok((await zeile())[1] <= 2); if (bilder) await e.screenshot({ path: bilder + '/wannauto.png' }); await e.close(); datei = merk; }
+  // Player: bei „Nur Lieder“ der Inhalt wie im Filter und in den Playlists, sonst die Bezeichnung; ohne Titel steht sie schon oben
+  { const e = await geraet({ ...devices['Pixel 7'] }); await e.goto(url + '#e=' + code); await e.waitForSelector('.kapitel');
+    for (const [art, kat, soll] of [['Jungscharchor', 'Kinderchor', 'Kinderchor, 1'], ['Solo', 'Weitere Lieder', 'Weitere Lieder, 1'], ['Gemeinsamer Gesang + Gebet', 'Gemeinsamer Gesang', 'Gemeinsamer Gesang + Gebet, 1'], ['Predigt 1', 'Predigt', 'Predigt 1, 1'], ['', 'Chorlied', '1']])
+      a.equal((await e.evaluate(([art, kat]) => { Spieler.spiele([{ video: 'AAAAAAAAAAA', kid: 'x' + art, t: 0, ende: 1e6, titel: 'Titel', art, kat, info: '' }], 0); return document.querySelector('#sInfo').textContent; }, [art, kat])), soll + ' von 1');
+    await e.close(); }
   // „Gebet/Abschluss“ heißt überall nur „Gebet“, auch als Bezeichnung im Eintrag; in den Daten bleibt es
   { const K = require('../kern.js'), d = await K.entschluessle(datei, code), merk = datei, G = 'Gebet/Abschluss', kap = (t, titel) => ({ id: 'k' + t, t, art: G, titel, kat: G, notiz: '' });
     datei = await K.verschluessle(K.sauberDaten({ ...d, ohne: [], videos: [{ id: 'GEBETGEBET1', titel: 'Gottesdienst', datum: '2026-03-08', dauer: 900, kapitel: [kap(10, 'Glaubensbekenntnis'), kap(300, '')] }] }), code);

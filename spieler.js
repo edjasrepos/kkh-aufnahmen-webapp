@@ -42,10 +42,12 @@ const Spieler = (() => {
     if (dunkel() && navigator.onLine && ++pannen < 3) { const n = suche(nr + 1); if (n < liste.length) return starte(vorbei(n)); } // gesperrt sieht niemand die Meldung: weiter mit dem nächsten Ton
     tonVideo = ''; tonNeu = false; dran = false; spielt = laeuft = false; rahmen = null; halt = ab; melde('Der Ton von „' + liste[nr].titel + '“ lässt sich gerade nicht laden. Bitte Internetverbindung prüfen und noch einmal auf Weiter tippen.'); zeige(); sperrbild();
   }
+  // Angabe vor „3 von 12“: bei allem aus „Nur Lieder“ der Inhalt, wie im Filter und in den Playlists; sonst die genauere Bezeichnung
+  const artVon = s => s.art && K.istMusik(s) && s.kat !== K.GESANG ? s.kat : s.art;
   // Sperrbildschirm, Kopfhörer und Auto: Titel, Tasten und Stelle im Eintrag
   function sperrbild() {
     const m = navigator.mediaSession; if (!m) return; const an = rahmen && rahmen === ton, s = liste[nr], tu = (was, f) => { try { m.setActionHandler(was, an && f ? f : null); } catch (e) { /* kennt der Browser nicht */ } };
-    gemerkt = null; m.metadata = an && window.MediaMetadata ? new MediaMetadata({ title: s.titel, artist: [s.art, s.info].filter(Boolean).join(', '), album: 'Klosterkirche Hennef', artwork: motiv(s) === WEISS ? [192, 512].map(g => ({ src: new URL('kirche-' + g + '.png', location.href).href, sizes: g + 'x' + g, type: 'image/png' })) : [{ src: new URL(motiv(s), location.href).href, sizes: '512x512', type: 'image/jpeg' }] }) : null; if (!an) m.playbackState = 'none';
+    gemerkt = null; m.metadata = an && window.MediaMetadata ? new MediaMetadata({ title: s.titel, artist: [artVon(s), s.info].filter(Boolean).join(', '), album: 'Klosterkirche Hennef', artwork: motiv(s) === WEISS ? [192, 512].map(g => ({ src: new URL('kirche-' + g + '.png', location.href).href, sizes: g + 'x' + g, type: 'image/png' })) : [{ src: new URL(motiv(s), location.href).href, sizes: '512x512', type: 'image/jpeg' }] }) : null; if (!an) m.playbackState = 'none';
     tu('play', () => { if (!laeuft) umschalten(); }); tu('pause', () => { if (laeuft) umschalten(); }); tu('seekto', e => geheZu(s.t + e.seekTime));
     const mehrere = liste.length > 1; tu('previoustrack', mehrere && (() => gehe(nr - 1))); tu('nexttrack', mehrere && (() => gehe(nr + 1))); tu('seekbackward', !mehrere && (() => springe(-10))); tu('seekforward', !mehrere && (() => springe(10))); if (an) stelle();
   }
@@ -104,7 +106,7 @@ const Spieler = (() => {
   }
   function zeige() {
     if (!breit) { breit = new ResizeObserver(() => laufe()); breit.observe($('sTitel')); breit.observe($('spieler')); } document.dispatchEvent(new Event('spieler')); // Knöpfe in der Liste nachziehen
-    const s = liste[nr]; if ($('sTitel').textContent !== s.titel || !$('sTitel').firstElementChild) { const lauf = document.createElement('span'); lauf.textContent = s.titel; $('sTitel').replaceChildren(lauf); } laufe(); const wann = document.createElement('span'); wann.textContent = s.info ? s.info.replace(/(\. )(?=[A-Z])/, '.\u00a0') : ''; $('sInfo').replaceChildren((s.art ? s.art + ', ' : '') + (nr + 1) + ' von ' + liste.length + (s.info ? '\n' : ''), wann); // zwei Zeilen: Gruppenlied, 19 von 272 / 06.12.2026, 2. Advent
+    const s = liste[nr]; if ($('sTitel').textContent !== s.titel || !$('sTitel').firstElementChild) { const lauf = document.createElement('span'); lauf.textContent = s.titel; $('sTitel').replaceChildren(lauf); } laufe(); const wann = document.createElement('span'); wann.textContent = s.info ? s.info.replace(/(\. )(?=[A-Z])/, '.\u00a0') : ''; $('sInfo').replaceChildren((s.art ? artVon(s) + ', ' : '') + (nr + 1) + ' von ' + liste.length + (s.info ? '\n' : ''), wann); // zwei Zeilen: Gruppenlied, 19 von 272 / 06.12.2026, 2. Advent
     $('sPause').lastElementChild.textContent = $('sPause').title = laeuft ? 'Pause' : 'Weiter'; $('sPause').classList.toggle('an', laeuft); $('sVor').disabled = nr === 0; $('sMinus').disabled = $('sPlus').disabled = !rahmen || fertig; $('sNach').disabled = nr >= liste.length - 1 && !zurueck; zeigeMotiv(); zeigeFunk(); zeigeHinweis(); wachbleiben();
   }
   // halt: gemerkte Stelle nach dem Neuladen, solange YouTube noch nicht läuft; beginn: Stelle, ab der geladen wurde
