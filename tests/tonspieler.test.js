@@ -33,6 +33,19 @@ for (const teil of ['Tonplayer', 'Tonplayer mit YouTube']) test(teil, async alle
   }
   const sek = async p => { const m = (await p.textContent('#sZeit')).split(' / ')[0].split(':').map(Number); return m.reduce((x, y) => x * 60 + y, 0); }, start = (p, titel) => p.locator('#videos .kapitel', { hasText: titel }).locator('.eintrag').click(), an = p => p.waitForSelector('#sPause.an'), bis = (p, x) => p.waitForFunction(x => document.querySelector('#sTitel').textContent === x, x);
 
+  await t.test('Beim Start eines anderen Liedes flackert der Knopf nicht', async () => {
+    const { p, s } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']);
+    // Wie YouTube beim Laden: lädt, nicht gestartet, lädt, spielt. GESPERRT111 startet nie
+    s.player = `<script>let ok=0,h=0,u=[];const m=o=>parent.postMessage(JSON.stringify(o),'*'),z=x=>m({event:'onStateChange',info:x}),lade=v=>{u.forEach(clearTimeout);h=v==='GESPERRT111';u=[3,-1,3,-1,h?-1:1].map((x,i)=>setTimeout(z,60*i+20,x))};
+      addEventListener('message',x=>{const d=JSON.parse(x.data);if(d.event==='listening'&&!ok){ok=1;m({event:'onReady'});lade(location.pathname.slice(7))}if(d.func==='loadVideoById'){z(2);lade(d.args[0].videoId)}if(d.func==='pauseVideo')z(2);if(d.func==='playVideo')z(1)})</script>`;
+    await p.evaluate(() => { const k = document.querySelector('#sPause'); window.folge = []; new MutationObserver(() => { const x = k.classList.contains('an'); if (folge.at(-1) !== x) folge.push(x); }).observe(k, { attributes: true, attributeFilter: ['class'] }); });
+    const spiele = async (video, t = 10) => { await p.evaluate(([video, t]) => { window.folge = [document.querySelector('#sPause').classList.contains('an')]; Spieler.spiele([{ video, kid: 'x' + t, t, ende: t + 50, titel: video }], 0); }, [video, t]); await p.waitForTimeout(900); return p.evaluate(() => folge); };
+    a.deepEqual(await spiele('AAAAAAAAAAA'), [false, true], 'erster Start'); a.deepEqual(await spiele('BBBBBBBBBBB'), [true], 'anderes Lied');
+    await p.click('#sPause'); await p.waitForSelector('#sPause:not(.an)', { timeout: 1000 }); a.deepEqual(await spiele('AAAAAAAAAAA'), [false, true], 'nach einer Pause');
+    a.deepEqual(await spiele(TON, 60), [true], 'YouTube zu Ton'); a.deepEqual(await spiele(TON, 200), [true], 'Ton, dieselbe Aufnahme'); a.deepEqual(await spiele('ton20230316', 60), [true], 'Ton, andere Aufnahme'); await p.click('#sPause'); await p.waitForSelector('#sPause:not(.an)', { timeout: 1000 }); a.deepEqual(await spiele(TON, 60), [false, true], 'Ton nach einer Pause');
+    a.deepEqual(await spiele('BBBBBBBBBBB'), [true], 'Ton zu YouTube'); await spiele('GESPERRT111'); await p.waitForSelector('#sPause:not(.an)'); a.deepEqual(await p.evaluate(() => folge), [true, false], 'startet YouTube gar nicht, zeigt der Knopf es doch');
+    a.deepEqual(s.fehler, []); await p.context().close();
+  });
   await t.test('Geschwindigkeit verdeckt Datum und Anlass nicht', async () => {
     const { p } = await geraet(); await p.waitForFunction(() => localStorage['kkh:ton']); await start(p, 'Johannes 3, 16'); await an(p); await p.click('#sTempo'); await p.locator('#teListe button', { hasText: '2x' }).first().click(); await p.waitForSelector('#sTempo.an');
     for (const width of [412, 360, 320]) { await p.setViewportSize({ width, height: 839 }); await p.waitForTimeout(100); const m = await p.evaluate(() => { const q = x => document.querySelector(x).getBoundingClientRect(), t = q('#sTempo'); return { info: q('#sInfo span').bottom, zeit: q('#sZeit').top, oben: t.top, unten: t.bottom, balken: q('#sBalken').top, text: document.querySelector('#sInfo').textContent }; });

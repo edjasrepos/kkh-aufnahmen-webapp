@@ -9,7 +9,7 @@ const Spieler = (() => {
   // ---------- Ton ----------
   // Immer dasselbe Element: Nur so darf das iPhone im Hintergrund von selbst weiterspielen. rahmen === ton heißt: Ton ist dran.
   let ton = null, tonVideo = '', tonNeu = false, quelle = { adresse: () => '', neu: async () => false };
-  const spieleTon = () => { const p = ton.play(); if (p) p.catch(e => { if (e.name === 'NotAllowedError' && rahmen === ton) stand(2); }); }; // Browser verlangt ein Tippen: Knopf zeigt „Weiter“
+  const spieleTon = () => { const p = ton.play(); if (p) p.catch(e => { if (e.name === 'NotAllowedError' && rahmen === ton) { anlaufEnde(); stand(2); } }); }; // Browser verlangt ein Tippen: Knopf zeigt „Weiter“
   const TONBEFEHL = { playVideo: () => spieleTon(), pauseVideo: () => ton.pause(), seekTo: x => { ton.currentTime = x; }, setPlaybackRate: x => { ton.playbackRate = x; } };
   const tonLaenge = () => { if (Number.isFinite(ton.duration) && ton.duration > 0) gesamt = ton.duration; };
   function baueTon() {
@@ -111,7 +111,12 @@ const Spieler = (() => {
   }
   // halt: gemerkte Stelle nach dem Neuladen, solange YouTube noch nicht läuft; beginn: Stelle, ab der geladen wurde
   let halt = null, beginn = 0, seit = 0, geholt = 0;
+  // Beim Laden meldet YouTube durcheinander „lädt“, „nicht gestartet“ und „spielt“. Damit der Knopf dabei nicht flackert, gilt „läuft nicht“ erst, wenn es nach vier Sekunden noch stimmt.
+  let anlauf = 0, gestartet = false, haelt = false;
+  function laufeAn() { clearTimeout(anlauf); gestartet = haelt = false; anlauf = setTimeout(() => { anlauf = 0; if (haelt && laeuft && rahmen) { laeuft = false; zeige(); } haelt = false; }, 4000); }
+  function anlaufEnde() { clearTimeout(anlauf); anlauf = 0; haelt = false; } // ab jetzt gilt jede Meldung sofort
   function starte(n, ab, nochmal) {
+    laufeAn();
     angehalten = false; uebergangen.delete(liste[n]); if (!nochmal) tonNeu = false; const mitTon = K.nurTon(liste[n].video); $('spieler').classList.toggle('ton', mitTon);
     if (rahmen && mitTon !== (rahmen === ton)) { if (rahmen === ton) ton.pause(); else rahmen.remove(); clearInterval(uhr); rahmen = null; }
     seit = Date.now(); geholt = 0; halt = null; beginn = Math.floor(ab === undefined ? liste[n].t : ab); nr = n; dran = false; fertig = false; sprung = 0; spielt = false; gesamt = 0; zieht = false; $('sZeit').textContent = ''; balken(0); const s = liste[nr];
@@ -154,12 +159,14 @@ const Spieler = (() => {
     // Eine laufende Übertragung öffnet YouTube oft am aktuellen Punkt statt am gewünschten Beginn: dann dorthin springen
     if (neu !== undefined && s.live && !sprung && geholt < 3 && Date.now() - seit < 15000 && neu - beginn > 30) { if (Date.now() - seit > 1200 * (geholt + 1)) { geholt++; befehl('seekTo', beginn, true); } return; }
     if (neu !== undefined) {
-      if (zeit !== undefined && neu > zeit && neu - zeit < 5 && !(rahmen === ton && ton.paused)) l = true; // Zeit läuft weiter, also läuft das Lied
+      if (zeit !== undefined && neu > zeit && neu - zeit < 5 && !(rahmen === ton && ton.paused)) { l = true; haelt = false; } // Zeit läuft weiter, also läuft das Lied
       zeit = neu; gemeldet = Date.now();
       if (!dran && zeit >= s.t - 10 && (!s.ende || zeit < s.ende - 1)) { dran = true; pannen = 0; tempoSeit = Date.now(); if (tempo !== 1) sendeTempo(); } // Nachzügler des vorigen Liedes ignorieren
       uhrzeit();
     }
     if (zustand !== undefined) { l = zustand === 1 || zustand === 3; spielt = zustand === 1; }
+    if (zustand === 1) gestartet = true;
+    if (zustand !== undefined) { haelt = !l && laeuft && !!anlauf && (zustand === -1 || zustand === 5 || !gestartet); if (haelt) l = true; } // nach „spielt“ zählt eine Pause sofort
     if (l !== laeuft) { laeuft = l; zeige(); }
     if (dran && amStueck() && nr < liste.length - 1) {
       if (zustand === 0) nr = liste.length - 1; // Video ist aus, bevor alle Kapitel dran waren
@@ -200,7 +207,7 @@ const Spieler = (() => {
     if (d.event === 'onStateChange') return stand(typeof d.info === 'number' ? d.info : undefined);
     if (d.info && typeof d.info === 'object') { if (dran && d.info.duration > 0) gesamt = d.info.duration; if (typeof d.info.playbackRate === 'number') pruefeTempo(d.info.playbackRate); stand(typeof d.info.playerState === 'number' ? d.info.playerState : undefined, typeof d.info.currentTime === 'number' ? d.info.currentTime : undefined); }
   });
-  const umschalten = () => !rahmen && halt !== null ? starte(nr, halt) : !rahmen ? spiele(basis, basis.indexOf(liste[nr]), melde) : fertig ? starte(nr) : befehl(laeuft ? 'pauseVideo' : 'playVideo'); // nach dem Ende: Lied von vorn
+  const umschalten = () => !rahmen && halt !== null ? starte(nr, halt) : !rahmen ? spiele(basis, basis.indexOf(liste[nr]), melde) : fertig ? starte(nr) : (anlaufEnde(), befehl(laeuft ? 'pauseVideo' : 'playVideo')); // nach dem Ende: Lied von vorn
   const aktuell = () => rahmen || halt !== null ? { video: liste[nr].video, kid: liste[nr].kid, laeuft, fertig, liste: basis, ganz: !!liste[nr].ganz, reihe: reihe && liste === basis, geladen: !!rahmen } : null; // reihe: ganzer Gottesdienst oder Gruppe
   // Noch nichts gestartet: Lied nur anzeigen, YouTube wird erst beim Abspielen geladen
   function zeigeBereit(n) {
