@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.30'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.31'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -320,7 +320,7 @@
     let li = (p.find(x => x.dataset.video === s.video && x.dataset.kid === s.kid) || {}).parentElement; li = li && li.parentElement;
     if (li && li.hidden) { let g = li; while (g && !g.classList.contains('gruppenzeile')) g = g.previousElementSibling; if (g) g.querySelector('.eintrag').click(); }
     b.scrollIntoView({ block: 'start' }); if (!li) return;
-    const oben = $('qFeld').getBoundingClientRect().bottom, unten = $('unten').getBoundingClientRect().top, r = li.getBoundingClientRect(); if (r.bottom > unten) scrollBy(0, (r.top + r.bottom) / 2 - (oben + unten) / 2);
+    const oben = leisteUnten(), unten = $('unten').getBoundingClientRect().top, r = li.getBoundingClientRect(); if (r.bottom > unten) scrollBy(0, (r.top + r.bottom) / 2 - (oben + unten) / 2);
     li.classList.add('hier'); setTimeout(() => li.classList.remove('hier'), 4000);
   }
   function plus(name, tun) { const b = el('button', null, 'plus'); b.type = 'button'; b.title = 'Zur Playlist'; b.setAttribute('aria-label', 'Zur Playlist: ' + name); b.append(symbol('M12 5v14M5 12h14')); b.onclick = tun; return b; }
@@ -386,7 +386,7 @@
       if (g && li.hidden && letzteGruppe !== id) { g.klappe(true); vonSelbst = id; } letzteGruppe = id;
     }
     if (!li || li.hidden) { folgtKapitel = ''; return los(); }
-    if (neu || sprungZu >= 0) { kopf.classList.add('oben'); scrollBy(0, li.getBoundingClientRect().top - $('qFeld').offsetHeight - kopf.getBoundingClientRect().height); sprungZu = scrollY; } folgtKapitel = was;
+    if (neu || sprungZu >= 0) { kopf.classList.add('oben'); scrollBy(0, li.getBoundingClientRect().top - leisteHoch() - kopf.getBoundingClientRect().height); sprungZu = scrollY; } folgtKapitel = was;
   }
   // Geschwindigkeit wählen, Stufen wie bei YouTube, 1x in der Mitte
   for (const b of document.querySelectorAll('.tempo')) b.onclick = () => {
@@ -421,7 +421,11 @@
   const WENIGE = 30, frisch = () => ({ alle: null, einzeln: new Map() }); let aktuelle = [], gefiltert = false, wenige = false, suchKlappe = frisch(), filterKlappe = frisch(); const listenKlappe = frisch(), neueSuche = () => { suchKlappe = frisch(); }, neuerFilter = () => { filterKlappe = frisch(); };
   const sucht = () => !!($('q').value.trim() || $('fehlt').checked || (!$('lUnsicher').hidden && $('unsicher').checked)), klappe = () => sucht() ? suchKlappe : gefiltert ? filterKlappe : listenKlappe;
   const alleZu = () => klappe().alle ?? !(sucht() || (gefiltert && wenige)), istZu = id => { const k = klappe(); return k.einzeln.has(id) ? k.einzeln.get(id) : alleZu() && !(k.alle === null && aktuelle.includes(id)); };
-  new ResizeObserver(() => document.documentElement.style.setProperty('--unter', $('qFeld').offsetHeight + 'px')).observe($('qFeld')); // darunter bleibt der Kopf des offenen Gottesdienstes stehen
+  // Ist etwas gefiltert, bleibt die Filterleiste (.steht) beim Scrollen unter der Suche stehen, damit man es nicht übersieht. Ein offenes Filterfenster hält sie fest, bis es zu ist.
+  // --suche: Höhe der Suche; --unter: alles, was oben stehen bleibt, darunter kommt der Kopf des offenen Gottesdienstes
+  const steht = () => $('filterZeile').classList.contains('steht'), leisteHoch = () => $('qFeld').offsetHeight + (steht() ? $('filterZeile').offsetHeight : 0), leisteUnten = () => $(steht() ? 'filterZeile' : 'qFeld').getBoundingClientRect().bottom;
+  const passeLeiste = () => { const z = $('filterZeile'), s = document.documentElement.style; z.classList.toggle('steht', z.classList.contains('filtert') || (steht() && !!z.querySelector('.klapp[open]'))); s.setProperty('--suche', $('qFeld').offsetHeight + 'px'); s.setProperty('--unter', leisteHoch() + 'px'); };
+  { const w = new ResizeObserver(passeLeiste); w.observe($('qFeld')); w.observe($('filterZeile')); }
   function zeigeKlappen() {
     for (const b of document.querySelectorAll('#videos .video')) {
       const zu = istZu(b.dataset.gottesdienst), k = b.querySelector('.vpfeil'); if (!zu && b.fuelle) { b.fuelle(); b.fuelle = null; } b.classList.toggle('zu', zu); b.querySelector('ul').hidden = zu; k.setAttribute('aria-expanded', !zu);
@@ -475,7 +479,7 @@
     const da = INHALTE.filter(x => zahl[x]), an = da.filter(x => !aus.includes(x)); // leere Gruppen nicht zeigen
     beschrifte('fText', 'Inhalte', an.length < da.length ? auswahl(an.map(anzeige), da.length) : '');
     const sonst = [$('fehlt').checked && 'Titel fehlt', nurUnsicher() && 'Unsicher'].filter(Boolean); beschrifte('oText', 'Sonstige', sonst.length ? auswahl(sonst, 2) : '');
-    const irgendein = !!(ab || bis || an.length < da.length || sonst.length); $('filterWeg').hidden = !irgendein; $('filterZeile').classList.toggle('filtert', irgendein);
+    const irgendein = !!(ab || bis || an.length < da.length || sonst.length); $('filterWeg').hidden = !irgendein; $('filterZeile').classList.toggle('filtert', irgendein); passeLeiste();
     let n = 0, treffer = 0; const enger = !!(ab || bis || an.length < da.length); const filtert = !!($('q').value.trim() || $('fehlt').checked || nurUnsicher());
     const imZeitraum = v => (!ab && !bis) || (v.datum && v.datum >= ab && (!bis || v.datum <= bis));
     const baue = (v, alle, l, suche) => () => {
@@ -484,7 +488,7 @@
       const pfeil = el('button', null, 'vpfeil'); pfeil.type = 'button'; pfeil.append(symbol('M6 9l6 6 6-6')); pfeil.setAttribute('aria-label', 'Inhalte: ' + tag(v.datum));
       pfeil.onclick = t.onclick = unter.onclick = () => {
         klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); folge();
-        const hoch = b.getBoundingClientRect().top - $('qFeld').getBoundingClientRect().bottom; if (istZu(v.id) && hoch < 0) scrollBy(0, hoch); // mitten drin zugeklappt: bei diesem Gottesdienst bleiben
+        const hoch = b.getBoundingClientRect().top - leisteUnten(); if (istZu(v.id) && hoch < 0) scrollBy(0, hoch); // mitten drin zugeklappt: bei diesem Gottesdienst bleiben
       }; const pk = ganzKnopf(v, l); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && !K.nurTon(v.id) && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && !K.nurTon(v.id) && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
@@ -984,7 +988,7 @@
     document.addEventListener('spieler', () => setTimeout(titel)); }
   // Filterfenster endet immer über dem Player und scrollt in sich
   const passeFilter = () => { for (const f of document.querySelectorAll('.klapp[open] .klappfeld')) f.style.maxHeight = Math.max(120, $('unten').getBoundingClientRect().top - f.getBoundingClientRect().top - 8) + 'px'; };
-  document.querySelectorAll('.klapp').forEach(d => d.addEventListener('toggle', passeFilter)); addEventListener('scroll', passeFilter, { passive: true }); addEventListener('resize', passeFilter);
+  document.querySelectorAll('.klapp').forEach(d => d.addEventListener('toggle', () => { passeLeiste(); passeFilter(); })); addEventListener('scroll', passeFilter, { passive: true }); addEventListener('resize', passeFilter);
   new ResizeObserver(() => { document.body.style.setProperty('--unten', $('unten').offsetHeight + 'px'); passeFilter(); }).observe($('unten'));
   addEventListener('hashchange', async () => { if (!location.hash) return; const neu = await anker(); if (neu || gewuenscht) await lade(); zeigeGewuenscht(); zeigeEingang(); });
   document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
@@ -992,7 +996,7 @@
   // Ganz nach oben und unten: nur beim Scrollen und nur der in Scrollrichtung, kurz danach ausgeblendet; nicht dort, wo man schon ist
   { let uhr, zuletzt = scrollY, ab = true; const hoch = $('ganzHoch'), runter = $('ganzRunter'), weg = () => { hoch.classList.remove('da'); runter.classList.remove('da'); }, bleib = () => { clearTimeout(uhr); uhr = setTimeout(weg, 1500); };
     const pruefe = nachSprung = () => {
-      const platz = $('unten').getBoundingClientRect().top - $('qFeld').getBoundingClientRect().bottom, seite = document.documentElement;
+      const platz = $('unten').getBoundingClientRect().top - leisteUnten(), seite = document.documentElement;
       if (Math.abs(scrollY - zuletzt) > 3) { ab = scrollY > zuletzt; zuletzt = scrollY; } // kleines Zittern des Fingers zählt nicht
       hoch.classList.toggle('da', !ab && scrollY > 300 && platz > 60); runter.classList.toggle('da', ab && seite.scrollHeight - innerHeight - scrollY > 300 && platz > 60); bleib();
     }; addEventListener('scroll', pruefe, { passive: true });
