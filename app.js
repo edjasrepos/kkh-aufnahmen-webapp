@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.26'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.27'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -354,8 +354,8 @@
   // Plus in der Auto-Ansicht: merkt das laufende Lied. Ohne eigenes Kapitel (ganze Übertragung) gibt es nichts zu merken
   const gezeigtes = () => { const s = Spieler.gezeigt(), v = s && daten.videos.find(x => x.id === s.video), k = v && sicht(v).find(x => x.id === s.kid); return k ? [v, k] : null; };
   { const b = plus('laufendes Lied', () => { const x = gezeigtes(); if (x) oeffneMerken(...x); }); b.id = 'sMerken'; b.className = ''; $('sSeite').prepend(b); }
-  function spielknoepfe() { const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : passt(s, b.dataset.kid)), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
-  document.addEventListener('spieler', () => { const s = Spieler.gezeigt(); $('sTeilen').hidden = !s; $('sMerken').hidden = !gezeigtes(); spielknoepfe(); folge(); });
+  function spielknoepfe() { $('sMerken').hidden = !gezeigtes(); /* auch nach dem Laden: Der Player steht schon vor den Aufnahmen da */ const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : passt(s, b.dataset.kid)), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
+  document.addEventListener('spieler', () => { const s = Spieler.gezeigt(); $('sTeilen').hidden = !s; spielknoepfe(); folge(); });
   // Playlist der Reihe nach: Kommt ein anderer Titel dran oder geht die Playlist neu auf, springt die Liste zu ihm; darüber steht der Kopf der Playlist (.oben).
   // Scrollt man selbst, läuft alles normal mit, bis der nächste Titel kommt. Wird gerade gescrollt, wartet der Sprung, bis eine Sekunde Ruhe ist
   let selbst = 0, sprungZu = -1, warteUhr = 0; // selbst: wann zuletzt von Hand gescrollt wurde; sprungZu: Stelle des letzten eigenen Sprungs
