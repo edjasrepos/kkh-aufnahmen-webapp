@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.36'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.37'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -230,7 +230,7 @@
   const tag = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Ohne Datum';
   // Eintrag für den Player; Ende = Beginn des nächsten Kapitels. Die Liste zeigt dieselben Zeiten
   // Ist das Ende bekannt, spielt der Player etwas Ruhe mit: VOR und NACH in Sekunden, aber nie in den Nachbareintrag hinein. Ein gehörter Liedanfang (von) bleibt genau.
-  const VOR = 2, NACH = 2;
+  const VOR = 2, NACH = 3;
   // Läuft die Übertragung noch? Der Laptop trägt die Dauer erst nach dem Ende ein.
   const istLive = v => !!v.chat && !v.dauer && !!v.seit && jetzt() - v.seit < 4 * 3600 && v.datum === K.tagHier(jetzt());
   function stueck(v, k, alle) { const i = alle.findIndex(x => x.id === k.id), n = alle[i + 1], p = alle[i - 1], e = n && n.t > k.t ? n.t : v.dauer > k.t ? v.dauer : 0, t = k.von && (!e || k.von < e) ? k.von : k.t, genau = k.bis > t && (!e || k.bis < e), bis = genau ? k.bis : e;

@@ -7,7 +7,7 @@ Bei YouTube wird nichts geändert. Videolinks, Titel und Tabellen gehören nie i
 - **Neue Gottesdienste** teilt der Laptop während der Übertragung ein. Anleitung: `laptop/README.md` und `laptop/kkh-kapitel/SKILL.md`.
 
 ## Ruhe vor und nach jedem Eintrag
-- Gilt für alle erkannten Einträge: **2 Sekunden davor und 2 Sekunden danach**, nie in den Nachbareintrag hinein.
+- Gilt für alle erkannten Einträge: **2 Sekunden davor und 3 Sekunden danach**, nie in den Nachbareintrag hinein.
 - Die App rechnet das selbst (`VOR` und `NACH` in `app.js`), die Liste zeigt die gespielten Zeiten.
 - In den Tabellen stehen immer die genauen gemessenen Zeiten **ohne** diese Ruhe, sonst käme sie doppelt.
 
