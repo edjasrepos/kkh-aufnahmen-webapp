@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.33'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.34'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -11,7 +11,7 @@
   const fehler = (text, art) => Object.assign(new Error(text), { art });
   // „25.12.2026“ -> „25.12.2026, 1. Weihnachtstag“; alles andere bleibt
   const wann = v => [v.datum.split('-').reverse().join('.'), K.anlass(v)].filter(Boolean).join(', ');
-  const mitFest = t => { const m = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(t), f = m && K.feiertag(m[3] + '-' + m[2] + '-' + m[1]); return f ? t + ', ' + f : t; };
+  const mitAnlass = t => { const m = /^(\d\d)\.(\d\d)\.(\d{4})(?:, (.*))?$/.exec(t); return m ? wann({ datum: m[3] + '-' + m[2] + '-' + m[1], titel: m[4] || '' }) : t; };
   const LEER = () => ({ v: 1, videos: [], ohne: [] });
   const verwaltet = () => !!lies('pat');
   const SEITE = 25; // so viele ausgeklappte Gottesdienste auf einmal zeichnen; eingeklappt alle, denn teuer sind nur die Inhalte
@@ -884,7 +884,7 @@
     ladePlayer = (pl, stelle) => { try {
       const p = JSON.parse(pl), [nr, zeit, weg] = JSON.parse(stelle), zahl = x => Number.isInteger(x) && x >= 0;
       const gut = p.b.length && p.b.every(s => K.ID.test(s.video) && typeof s.kid === 'string' && zahl(s.t) && zahl(s.ende) && typeof s.titel === 'string') && p.o.length === p.b.length && new Set(p.o).size === p.b.length && p.o.every(i => p.b[i]) && p.b[p.o[nr]] && zahl(zeit);
-      if (gut) p.b.forEach(s => { s.info = mitFest(s.info); }); // früher ohne Feiertag gemerkt
+      if (gut) p.b.forEach(s => { s.info = mitAnlass(s.info); }); // früher ohne Wochentag oder Feiertag gemerkt
       if (gut) Spieler.stelleHer({ basis: p.b, liste: p.o.some((x, i) => x !== i) ? p.o.map(i => p.b[i]) : p.b, nr, zeit, reihe: !!p.r, weg: Array.isArray(weg) ? weg.map(i => p.b[i]).filter(Boolean) : [] });
     } catch (e) { /* nichts gemerkt */ } };
     if (lies('code') || verwaltet()) ladePlayer(lies('playerliste'), lies('player'));

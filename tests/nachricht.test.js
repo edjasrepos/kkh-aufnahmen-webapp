@@ -21,7 +21,7 @@ test('Nur bekannte Push-Dienste', () => {
   for (const u of ['http://fcm.googleapis.com/x', 'https://evil.de/x', 'https://fcm.googleapis.com.evil.de/x', 'https://evilgoogle.com/x', 'https://fcm.googleapis.com:99/x', 'x']) a.ok(!g(u), u);
 });
 test('Donnerstagsregel und Text', () => {
-  for (const [d, ja] of [['2026-12-27', 1], ['2026-12-23', 1], ['2026-12-17', 0], ['2026-12-24', 1], ['2026-12-31', 1], ['2027-03-25', 1], ['2027-05-06', 1], ['2027-05-27', 1], ['2027-05-20', 0], ['2029-11-01', 1]]) { a.equal(K.pushTag('tage', d), !!ja, d); a.ok(K.pushTag('alle', d)); }
+  for (const [d, ja] of [['2026-12-27', 1], ['2026-12-23', 1], ['2026-12-17', 0], ['2026-12-24', 1], ['2026-12-31', 1], ['2027-03-25', 1], ['2027-05-06', 1], ['2027-05-27', 1], ['2027-05-20', 0], ['2027-01-14', 1], ['2027-01-21', 0], ['2029-11-01', 1]]) { a.equal(K.pushTag('tage', d), !!ja, d); a.ok(K.pushTag('alle', d)); }
   a.deepEqual(K.pushText({ id: 'AAAAAAAAAAA', datum: '2027-03-26', kapitel: [1, 2] }), { titel: 'Gottesdienst ist fertig', text: 'Karfreitag, 26.03.2027 · 2 Kapitel', id: 'AAAAAAAAAAA' }); a.equal(K.pushText({ id: 'x', datum: '2026-12-23' }).text, 'Mittwoch, 23.12.2026');
   const d = { ohne: [{ id: 'o', datum: heute }, { id: 'c', datum: heute, chat: true, seit: jetzt - 60 }], videos: [{ id: 'f', datum: heute, dauer: 9, kapitel: [1] }, { id: 'l', datum: heute, dauer: 0, kapitel: [1], chat: true, seit: jetzt - 5 * 3600 }, { id: 'alt', datum: vor(3), dauer: 9, kapitel: [1] }] };
   a.deepEqual(K.pushOffen(d, jetzt).map(v => v.id), ['o', 'l']);

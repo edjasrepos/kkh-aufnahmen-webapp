@@ -35,6 +35,9 @@ test('Feiertage', () => {
   for (const [d, n] of Object.entries(erw)) a.equal(K.feiertag(d), n, d);
   const s = (q, datum) => K.passt(q, { titel: 'x', datum }, { art: 'Chor', titel: 'y', notiz: '', kat: 'Chorlied' }); a.ok(s('ostern', '2026-04-06')); a.ok(s('weihnachten', '2026-12-24')); a.ok(!s('ostern', '2026-12-17'));
 });
+test('Gebetswoche: 1. Sonntag nach Epiphanias bis zum Sonntag danach', () => {
+  for (const [j, von] of [[2023, 8], [2024, 7], [2025, 12], [2026, 11], [2027, 10], [2028, 9], [2029, 7], [2030, 13]]) for (let t = 7; t < 24; t++) a.equal(K.feiertag(j + '-01-' + String(t).padStart(2, '0')), t >= von && t <= von + 7 ? 'Gebetswoche' : '', j + ' ' + t);
+});
 test('Datum', () => { a.equal(K.datumAus('Hennef 20.12.2026 Gottesdienst'), '2026-12-20'); a.equal(K.datumAus('31.02.2026'), ''); });
 test('Suche', () => {
   const v = { titel: 'Gottesdienst', datum: '2026-12-13' }, k = { art: 'Predigt 1', titel: 'Matthäus 11, 2-10', notiz: '', kat: 'Predigt' };
@@ -249,12 +252,16 @@ test('Ähnliche Treffer: falsch erkannte Wörter, Zahlen genau, kleine Wörter z
   a.deepEqual(K.abweichend('Still das Morgenrot glüht', 'GB 5: Schlaf das Morgenrot glüht überall').filter(x => x[1]).map(x => x[0]), ['Schlaf']); a.equal(K.abweichend('a b', 'Ö, x (1)').map(x => x[0]).join(''), 'Ö, x (1)');
 });
 
-test('Angabe hinter dem Datum: Feiertag, Rest des Videotitels oder Wochentag', () => {
+test('Angabe hinter dem Datum: Wochentag, Feiertag, Rest des Videotitels, Taufe und Missionsbericht', () => {
   const x = (datum, titel) => K.anlass({ datum, titel });
-  a.equal(x('2026-05-14', 'Klosterkirche Hennef 14.05.2026 Gottesdienst | Rainer Wagner'), 'Christi Himmelfahrt');
-  for (const [t, soll] of [['Klosterkirche Hennef 08.03.2026 Gottesdienst | Rainer Wagner', 'Rainer Wagner'], ['Klosterkirche Hennef 08.03.2026 Jugendgottesdienst', 'Jugendgottesdienst'], ['Klosterkirche Hennef 08.03.2026 Gottesdienst', 'Sonntag'], ['', 'Sonntag'],
-    ['Gottesdienst vom 08.03.2026', 'Sonntag'], ['Livestream Gottesdienst 8.3.26', 'Sonntag'], ['Sonntag, 8. März 2026, 10:00 Uhr', 'Sonntag'], ['Gottesdienst mit Abendmahl 08.03.2026', 'Gottesdienst mit Abendmahl'], ['Klosterkirche Hennef 08.03.2026 Gottesdienst | Taufe | Rainer Wagner', 'Taufe, Rainer Wagner'],
-    ['Klosterkirche Hennef 08.03.2026 Gottesdienst - Karl-Heinz Muster', 'Karl-Heinz Muster'], ['Gottesdienst in der Klosterkirche Hennef am 08.03.2026', 'Sonntag'], ['Klosterkirche Hennef 08.03.2026: Jugendgottesdienst', 'Jugendgottesdienst']]) a.equal(x('2026-03-08', t), soll, t);
+  a.equal(x('2026-05-14', 'Klosterkirche Hennef 14.05.2026 Gottesdienst | Rainer Wagner'), 'Do., Christi Himmelfahrt, Rainer Wagner');
+  for (const [t, soll] of [['Klosterkirche Hennef 08.03.2026 Gottesdienst | Rainer Wagner', 'So., Rainer Wagner'], ['Klosterkirche Hennef 08.03.2026 Jugendgottesdienst', 'So., Jugendgottesdienst'], ['Klosterkirche Hennef 08.03.2026 Gottesdienst', 'So.'], ['', 'So.'],
+    ['Gottesdienst vom 08.03.2026', 'So.'], ['Livestream Gottesdienst 8.3.26', 'So.'], ['Sonntag, 8. März 2026, 10:00 Uhr', 'So.'], ['Gottesdienst mit Abendmahl 08.03.2026', 'So., Abendmahl'], ['Klosterkirche Hennef 08.03.2026 Gottesdienst | Taufe | Rainer Wagner', 'So., Taufe, Rainer Wagner'],
+    ['Klosterkirche Hennef 08.03.2026 Gottesdienst - Karl-Heinz Muster', 'So., Karl-Heinz Muster'], ['Gottesdienst in der Klosterkirche Hennef am 08.03.2026', 'So.'], ['Klosterkirche Hennef 08.03.2026: Jugendgottesdienst', 'So., Jugendgottesdienst']]) a.equal(x('2026-03-08', t), soll, t);
+  for (const [d, t, soll] of [['2026-10-04', 'Erntedankfest', 'So., Erntedank'], ['2026-12-25', 'Weihnachten', 'Fr., 1. Weihnachtstag'], ['2026-12-26', 'Weihnachtskonzert', 'Sa., 2. Weihnachtstag, Weihnachtskonzert'], ['2026-12-06', '2. Advent | Rainer Wagner', 'So., 2. Advent, Rainer Wagner'], ['2026-05-10', 'Gottesdienst (2)', 'So., Muttertag (2)'], ['2027-01-13', 'Gottesdienst', 'Mi., Gebetswoche'], ['2027-01-13', 'Allianzgebetswoche', 'Mi., Gebetswoche'], ['2027-01-07', 'Gottesdienst', 'Do.']]) {
+    a.equal(x(d, 'Klosterkirche Hennef ' + d.split('-').reverse().join('.') + ' ' + t), soll, t); a.equal(x(d, soll), soll, 'bleibt beim zweiten Mal gleich'); }
+  const mit = (kat, art, titel, t = 'Gottesdienst') => K.anlass({ datum: '2026-03-08', titel: t, kapitel: [{ kat, art, titel }, { kat, art, titel }] }), A = 'Abendmahl/Taufe/Segnung', B = 'Berichte/Beiträge';
+  a.equal(mit(A, 'Taufe', ''), 'So., Taufe'); a.equal(mit(A, 'Taufe', '', 'Taufe'), 'So., Taufe'); a.equal(mit(A, A, 'Einsetzungsworte'), 'So.'); a.equal(mit(B, 'Bericht', 'Missionsreise'), 'So., Missionsbericht'); a.equal(mit(B, 'Bericht', 'Missionsreise', 'Missionsberichte'), 'So., Missionsberichte'); a.equal(mit(B, B, 'Grüße'), 'So.'); a.equal(mit('Chorlied', 'Chorlied', 'Taufe'), 'So.');
   a.equal(x('', 'Gottesdienst'), '');
 });
 test('Zeile unter dem Datum: Feiertag nie doppelt', () => {
