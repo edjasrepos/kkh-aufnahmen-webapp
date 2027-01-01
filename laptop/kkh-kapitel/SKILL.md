@@ -105,7 +105,7 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
   - Mehrere Zeilen möglich, oder das Gehörte widerspricht: nicht raten, es gilt die Regel ohne Ablauf.
   - Nennt die Zeile keinen Titel, hilft nur die Art. Zeilen wie „Kinder, Jungschar“ können mehrere Einträge sein. „1. Predigt“ ist kein Titel, dort gilt die Bibelstelle.
   In der Schlussmeldung kurz nennen, welche Zeilen des Ablaufs nicht vorkamen.
-- Schlussvers als eigener Eintrag: „GB 20: Nun Gott Lob, es ist vollbracht (letzter Vers: Unsern Ausgang segne Gott)“ oder „GB 21: Höchster Gott, wir danken dir (letzter Vers: Gib uns, eh wir gehn nach Haus)“, `unsicher`, außer die Nummer wurde angesagt. „GB 9: Lass mich dein sein und bleiben“ ist sicher.
+- Schlussvers als eigener Eintrag: „GB 20: Nun Gott Lob, es ist vollbracht (letzter Vers: Unsern Ausgang segne Gott)“ oder „GB 21: Höchster Gott, wir danken dir (letzter Vers: Gib uns, eh wir gehn nach Haus)“. Nicht `unsicher`, wenn die Nummer angesagt oder eingeblendet wurde oder der Vers am Wortlaut klar zu erkennen ist, sonst `unsicher`. „GB 9: Lass mich dein sein und bleiben“ ist sicher.
 
 **Predigt**
 - Beginnt mit der Lesung des Predigttextes. Das Gebet davor ist ein eigener Eintrag (Gebet/Abschluss).
@@ -113,7 +113,7 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 - Wird sie durch eine Strophe oder ein Gebet unterbrochen, heißt der nächste Teil „Bibelstelle (Fortsetzung)“.
 
 **Übriges**
-- Gebete: Die Kategorie (`kat`) bleibt genau „Gebet/Abschluss“. Nicht in „Gebet“ ändern, sonst verwirft die App den Eintrag. Dazu als Bezeichnung (`art`) immer „Gebet“ eintragen, nie „Gebet/Abschluss“ und nie leer. Beispiel: `{"von":"15:52","bis":"16:52","kat":"Gebet/Abschluss","art":"Gebet","titel":""}`
+- Gebete: Die Kategorie (`kat`) bleibt genau „Gebet/Abschluss“. Nicht in „Gebet“ ändern, sonst verwirft die App den Eintrag. Dazu als Bezeichnung (`art`) immer „Gebet“ eintragen, nie „Gebet/Abschluss“ und nie leer. Beispiel: `{"von":"15:52","bis":"16:52","kat":"Gebet/Abschluss","art":"Gebet","titel":""}`. Der leere Titel ist hier richtig und kein Grund für `unsicher`; nur wenn unklar ist, ob es überhaupt ein Gebet ist.
 - Glaubensbekenntnis: Gebet/Abschluss, Titel „Glaubensbekenntnis“. Nicht `unsicher`, wenn es angesagt, eingeblendet oder am Wortlaut klar zu erkennen ist, sonst `unsicher`.
 - Am Schluss: Gebet/Abschluss „Schlussgebet, Vaterunser und Segen“, ein einziger Eintrag, ab dem hörbaren Beginn des Gebets.
   - Der gesungene Dank „Tausend, tausendmal sei dir“ nach dem Segen und das folgende „In Jesu Namen, Amen“ gehören dazu. Dafür nie einen eigenen Eintrag anlegen, auch nicht als Gemeinsamer Gesang.
