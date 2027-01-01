@@ -449,19 +449,22 @@
   const NEUIGKEIT = /gruß|grüße|bekanntmach|vermeldung|ansage|hinweis|bericht|einladung/i; // steckt auch unter „Gebet/Abschluss“ oder „Begrüßung“
   const liedName = k => { const m = /^(GB|GL)\s?(\d+)/.exec(k.titel); return m ? m[1] + m[2] : k.titel.replace(/\s*\(.*/, '').toLowerCase(); };
   const ohneNummer = s => String(s || '').replace(/^(?:\d+\. Predigt|Predigt \d+)\s*:\s*/, ''); // die Nummer steht im Titel, hier zählt nur die Bibelstelle
-  function gruppen(l) {
+  // Ab diesem Tag gehören Lied und Gebet direkt vor der ersten Predigt zur Predigt, davor noch zur Einleitung. Plan für die älteren: docs/PLAN-GRUPPEN.md
+  const VORLAUF_AB = '2027-01-01';
+  function gruppen(l, datum = '') {
     const worte = k => k.art + ' | ' + k.titel, s = l.map(k => k.kat !== GESANG && k.kat !== 'Predigt' && NEUIGKEIT.test(worte(k)) ? 'x' : KURZ_ART[k.kat] || 'x').join(''), n = l.length, belegt = Array(n).fill(false), erg = [];
     const frei = (i, arten) => i >= 0 && i < n && !belegt[i] && arten.includes(s[i]);
     const setze = (art, von, bis, mehr) => { if (bis <= von) return; for (let i = von; i <= bis; i++) belegt[i] = true; erg.push({ art, von, bis, ...mehr }); };
     const erste = s.indexOf('P'), letzte = s.lastIndexOf('P');
     // Abschluss: Schlussgebet nach der letzten Predigt, ein gemeinsames Lied davor, alles danach
     for (let i = n - 1; i > letzte; i--) if (s[i] === 'a' && /schlussgebet|vaterunser.*segen/i.test(worte(l[i]))) { let a = i, b = i; if (frei(a - 1, 'g')) a--; while (frei(b + 1, 'ga')) b++; setze('Abschluss', a, b); break; }
-    // Einleitung: ab Psalm oder Gebet bis vor die erste Predigt oder das erste Vortragslied
-    { const i = s.search(/[pa]/); if (i >= 0 && i < erste) { let a = i, b = i; while (frei(a - 1, 'b')) a--; while (frei(b + 1, 'pabg')) b++; if (/[pa].*[pa]/.test(s.slice(a, b + 1))) setze('Einleitung', a, b); } }
+    // Lied und Gebet direkt vor einer Predigt. Ohne Lied zählt nur das Gebet.
+    const vorlauf = (i, ab) => { let a = i; while (a - 1 > ab && frei(a - 1, 'a')) a--; if (a < i && a - 1 > ab && frei(a - 1, 'g')) a--; return a; };
+    // Einleitung: ab Psalm oder Gebet bis vor die erste Predigt (samt Lied und Gebet davor) oder das erste Vortragslied
+    { const i = s.search(/[pa]/); if (i >= 0 && i < erste) { let a = i, b = i; while (frei(a - 1, 'b')) a--; while (frei(b + 1, 'pabg')) b++; if (/[pa].*[pa]/.test(s.slice(a, b + 1))) { const v = vorlauf(erste, a); if (datum >= VORLAUF_AB && b === erste - 1 && s[v] === 'g' && !l.slice(v, erste).some(k => /glaubensbekenntnis/i.test(worte(k)))) b = v - 1; setze('Einleitung', a, b); } } }
     // Predigt: mit Fortsetzungen, Lied und Gebet davor und danach; stehen zwei Predigten ohne Vortrag nebeneinander, gehört das letzte „Lied, Gebet“ zur nächsten
     const bloecke = [];
     for (let i = 0; i < n; i++) if (s[i] === 'P') { let e = i; for (;;) { let j = e + 1; while (frei(j, 'ga')) j++; if (j > e + 1 && s[j] === 'P' && /Fortsetzung/i.test(l[j].titel)) e = j; else break; } bloecke.push([i, e]); i = e; }
-    const vorlauf = (i, ab) => { let a = i; while (a - 1 > ab && frei(a - 1, 'a')) a--; if (a < i && a - 1 > ab && frei(a - 1, 'g')) a--; return a; };
     bloecke.forEach(([i, e], nr) => {
       const a = vorlauf(i, -1); let r = e + 1, b = e, lieder = 0; while (frei(r, 'ga')) r++; if (s[r] === 'P') r = vorlauf(r, e);
       for (let j = e + 1; j < r; j++) if (s[j] === 'g') lieder++; else if (lieder <= 2) b = j;

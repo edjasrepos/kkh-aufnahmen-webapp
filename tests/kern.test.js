@@ -245,6 +245,11 @@ test('Einklappen: Einleitung, Predigten, Abschluss; Vortragslieder und Neuigkeit
   for (let n = 1; n < so.length; n++) for (const g of K.gruppen(so.slice(0, n))) a.ok(g.art !== 'Abschluss' && !so.slice(g.von, g.bis + 1).some(x => ['Chorlied', 'Berichte/Beiträge'].includes(x.kat)) || n > 20, 'live ' + n);
   for (const x of [k('Gebet/Abschluss', '', 'Vermeldung'), k('Gebet/Abschluss', '', 'Bekanntmachungen'), k('Begrüßung/Einleitung', 'Grußwort'), k('Orchester'), k('Kinderchor'), k('Gruppenlied'), k('Weitere Lieder'), k('Berichte/Beiträge', 'Missionsbericht')]) { const l = [P('Lukas 1'), G('GL 1: A'), B(), x, B('Schlussgebet'), G('GL 2: B')]; a.deepEqual(kurz(l), [['Predigt', 0, 2], ['Abschluss', 4, 5]], x.art); }
   a.deepEqual(kurz([]), []); a.deepEqual(kurz([G('')]), []);
+  // Ab 2027 gehören Lied und Gebet direkt vor der ersten Predigt zur Predigt, ältere Gottesdienste bleiben, wie sie sind
+  const ps = k('Psalm/Lesung', 'Psalm 8'), cr = B('Glaubensbekenntnis'), am = (d, l) => K.gruppen(l, d).map(g => [g.art, g.von, g.bis]), neu = [ps, B(), cr, G('GB 1: A'), G('GB 2: B (Str. 1)'), B(), P('Lukas 2'), G('GB 2: B (Str. 4)'), k('Chorlied', 'C')];
+  a.deepEqual(am('2026-12-31', neu), [['Einleitung', 0, 5]]); a.deepEqual(am('2027-01-01', neu), [['Einleitung', 0, 3], ['Predigt', 4, 7]]);
+  a.deepEqual(am('2027-01-01', [ps, G('GB 1: A'), cr, P('Lukas 2')]), [['Einleitung', 0, 2]], 'Glaubensbekenntnis bleibt in der Einleitung'); a.deepEqual(am('2027-01-01', [ps, B(), P('Lukas 2')]), [['Einleitung', 0, 1]], 'nur Gebet ohne Lied bleibt');
+  for (let n = 1; n < 7; n++) a.deepEqual(am('2027-01-01', neu.slice(0, n)).filter(g => g[0] !== 'Gemeinsamer Gesang'), [], 'live ' + n);
 });
 test('Ähnliche Treffer: falsch erkannte Wörter, Zahlen genau, kleine Wörter zählen wenig', () => {
   const v = { titel: 'Klosterkirche Hennef Gottesdienst', datum: '2023-04-02' }, w = (q, titel) => K.aehnlich(q, v, { art: 'Chorlied', kat: 'Chorlied', titel, notiz: '' });

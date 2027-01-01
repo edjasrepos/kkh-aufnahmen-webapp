@@ -209,7 +209,7 @@ const bilder = process.env.BILDER;
     await stand(6); await e.goto(url + '#e=' + code); await e.waitForSelector('.gruppenzeile'); 
     await zeigt([G, 'Psalm 85', 'Gebet', 'Glaubensbekenntnis', 'GB 87: L (Str. 1)']);
     await neu(7); await zeigt([G, 'Einleitung', 'Lukas 1']);
-    await e.evaluate(() => { window.ordnen = 0; const f = Kern.gruppen; Kern.gruppen = x => { window.ordnen++; return f(x); }; });
+    await e.evaluate(() => { window.ordnen = 0; const f = Kern.gruppen; Kern.gruppen = (...x) => { window.ordnen++; return f(...x); }; });
     await neu(9); await zeigt([G, 'Einleitung', 'Predigt 1: Lukas 1', '- Lukas 1', '- GB 87: L (Str. 6)', '- Gebet']); a.equal(await e.evaluate(() => window.ordnen), 1, 'nur der geänderte Gottesdienst');
     await s.locator('.gruppenzeile .eintrag').nth(1).click(); const E = ['Einleitung', '- Psalm 85', '- Gebet', '- Glaubensbekenntnis', '- GB 87: L (Str. 1)'];
     await neu(12); await zeigt([G, ...E, 'Predigt 1: Lukas 1', 'Stern', 'GB 3: M', 'Gebet']);

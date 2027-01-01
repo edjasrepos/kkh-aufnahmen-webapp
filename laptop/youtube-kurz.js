@@ -3,7 +3,7 @@
 const fs = require('node:fs'), K = require('../kern.js'), youtube = require('./youtube.js');
 const datei = process.argv[2], g = JSON.parse(fs.readFileSync(datei, 'utf8').replace(/^\uFEFF/, '')).gottesdienste[0];
 let p = 0; for (const k of g.kapitel) if (k.kat === 'Predigt') { if (!/\(Fortsetzung\)/.test(k.titel || '')) p++; k.nr = Math.max(1, p); } // über den ganzen Gottesdienst zählen, auch Predigten außerhalb einer Gruppe
-const l = g.kapitel.map(k => ({ ...k, art: k.kat, titel: k.titel || '' })), gr = K.gruppen(l), kapitel = [], namen = new Map();
+const l = g.kapitel.map(k => ({ ...k, art: k.kat, titel: k.titel || '' })), gr = K.gruppen(l, g.datum), kapitel = [], namen = new Map();
 for (let i = 0; i < l.length; i++) {
   const x = gr.find(y => y.von === i); if (!x) { kapitel.push(g.kapitel[i]); continue; }
   const teil = l.slice(x.von, x.bis + 1), nr = teil.map(k => (/^G[BL] \d+/.exec(k.titel) || [])[0]).filter(Boolean);
