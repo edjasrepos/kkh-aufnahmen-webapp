@@ -298,8 +298,9 @@
       const a = j % 19, b = Math.floor(j / 100), c = j % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), x = h + l - 7 * m + 114;
       const ostern = d(Math.floor(x / 31), x % 31 + 1), ab = (ms, tag) => ms + (tag - new Date(ms).getUTCDay() + 7) % 7 * T; // erster Wochentag ab einem Datum
       const advent = ab(d(11, 27), 0); // 1. Advent
+      const gebet = ab(d(1, 7), 0); // Gebetswoche: 1. Sonntag nach Epiphanias (6. Januar) bis zum Sonntag danach (2027: 10. bis 17.)
       // Spätere Einträge gewinnen, wenn zwei auf denselben Tag fallen
-      for (const [ms, n] of [[d(1, 6), 'Epiphanias'], [ab(d(5, 8), 0), 'Muttertag'], [d(5, 1), 'Tag der Arbeit'], [d(10, 3), 'Tag der Deutschen Einheit'], [d(10, 31), 'Reformationstag'], [ab(d(10, 1), 0) - T, 'Erntedank'], [ab(d(10, 1), 0), 'Erntedank'], // in der Gemeinde auch am Samstag davor
+      for (const [ms, n] of [[d(1, 6), 'Epiphanias'], ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => [gebet + i * T, 'Gebetswoche']), [ab(d(5, 8), 0), 'Muttertag'], [d(5, 1), 'Tag der Arbeit'], [d(10, 3), 'Tag der Deutschen Einheit'], [d(10, 31), 'Reformationstag'], [ab(d(10, 1), 0) - T, 'Erntedank'], [ab(d(10, 1), 0), 'Erntedank'], // in der Gemeinde auch am Samstag davor
        
         [advent - 11 * T, 'Buß- und Bettag'], [advent - 7 * T, 'Totensonntag'], ...[0, 1, 2, 3].map(i => [advent + i * 7 * T, (i + 1) + '. Advent']),
         [ostern - 7 * T, 'Palmsonntag'], [ostern - 3 * T, 'Gründonnerstag'], [ostern - 2 * T, 'Karfreitag'], [ostern - T, 'Karsamstag'], [ostern, 'Ostersonntag'], [ostern + T, 'Ostermontag'], [ostern + 39 * T, 'Christi Himmelfahrt'], [ostern + 49 * T, 'Pfingstsonntag'], [ostern + 50 * T, 'Pfingstmontag'],
@@ -308,20 +309,24 @@
     }
     return festtage.get(j)[iso] || '';
   }
-  // Kurze Angabe hinter dem Datum: Feiertag, sonst was der Videotitel außer Gemeinde, Datum und „Gottesdienst“ noch sagt („Rainer Wagner“, „Jugendgottesdienst“), sonst der Wochentag
+  // Angabe hinter dem Datum: immer der Wochentag, dann der Feiertag, dann was der Videotitel außer Gemeinde, Datum und „Gottesdienst“ noch sagt („Rainer Wagner“, „Jugendgottesdienst“), dann Taufe und Missionsbericht aus den Kapiteln: „Do., Christi Himmelfahrt, Rainer Wagner“
   const MONATE = 'Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember', TAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-  const FLOSKEL = new RegExp('^((live|gottesdienst|livestream|stream|aufnahme|übertragung|uhr|hennef|klosterkirche|kkh|der|vom|am|um|in|im|aus|' + TAGE.join('|') + ')([\\s-]+|$))*$', 'i');
+  const FLOSKEL = new RegExp('^((live|gottesdienst|livestream|stream|aufnahme|übertragung|uhr|hennef|klosterkirche|kkh|der|vom|am|um|in|im|aus|' + TAGE.join('|') + '|(so|mo|di|mi|do|fr|sa)\\.?)([\\s-]+|$))*$', 'i');
   function anlass(v) {
-    if (!/^\d{4}-\d\d-\d\d$/.test(v.datum || '')) return ''; const fest = feiertag(v.datum); if (fest) return fest;
+    if (!/^\d{4}-\d\d-\d\d$/.test(v.datum || '')) return ''; const fest = feiertag(v.datum), tag = TAGE[new Date(v.datum + 'T12:00:00Z').getUTCDay()].slice(0, 2) + '.';
     const teile = (v.titel || '').normalize('NFC').replace(/klosterkirche(\s+in)?\s+hennef/gi, '|').replace(new RegExp('\\d{1,2}\\.\\s?(\\d{1,2}\\.|(' + MONATE + ')(?![a-zäöü]))\\s?(\\d{4}|\\d\\d(?!\\d))?|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}[:.]\\d\\d\\s*Uhr', 'gi'), '|')
       .split(/[|,;•·()]|\s[-–—:]+\s|\s*:\s+/).map(x => x.trim().replace(/^[-–—:\s]+|[-–—:\s]+$/g, '').replace(/(\s+(vom|am|um|in|im|aus|der|den|dem))+$/i, '').replace(/\s+/g, ' ')).filter(x => !FLOSKEL.test(x));
-    return [...new Set(teile)].join(', ') || TAGE[new Date(v.datum + 'T12:00:00Z').getUTCDay()];
+    const nr = teile.find(x => /^\d$/.test(x)), name = fest && festRegel(fest); // „(2)“: zweiter Gottesdienst am selben Tag
+    const rest = teile.filter(x => !/^\d$/.test(x)).map(x => (name ? x.replace(name, '$1') : x).replace(/^Gottesdienst\s+((mit|zur|zum|und)\s+)?/i, '').trim()).filter(x => !FLOSKEL.test(x));
+    for (const k of v.kapitel || []) { const t = (k.art === k.kat ? '' : k.art) + ' ' + k.titel, n = k.kat === 'Abendmahl/Taufe/Segnung' && /\btaufe/i.test(t) ? 'Taufe' : k.kat === 'Berichte/Beiträge' && /mission/i.test(t) ? 'Missionsbericht' : ''; if (n && !rest.some(x => x.toLowerCase().includes(n.slice(0, 7).toLowerCase()))) rest.push(n); }
+    return [tag, fest, ...new Set(rest)].filter(Boolean).join(', ') + (nr ? ' (' + nr + ')' : '');
   }
   // Zeile unter dem Datum: Feiertag und was der Titel über Ort und Datum hinaus sagt. Nennt der Titel denselben Feiertag noch einmal („Erntedankfest“, „Weihnachten“), fällt er dort weg
-  const FESTNAMEN = [[/Weihnachtstag$/, '(?:\\d\\.\\s*)?Weihnacht(?:en|stag|sfest)'], [/^Heiligabend$/, 'Heiligabend|Heiliger Abend|Weihnachten'], [/^Erntedank$/, 'Erntedank(?:fest)?'], [/Himmelfahrt$/, '(?:Christi\\s*)?Himmelfahrt'], [/^Pfingst/, 'Pfingst(?:en|sonntag|montag|fest)'], [/^Oster/, 'Oster(?:n|sonntag|montag|fest)']];
+  const FESTNAMEN = [[/Weihnachtstag$/, '(?:\\d\\.\\s*)?Weihnacht(?:en|stag|sfest)'], [/^Heiligabend$/, 'Heiligabend|Heiliger Abend|Weihnachten'], [/^Erntedank$/, 'Erntedank(?:fest)?'], [/Himmelfahrt$/, '(?:Christi\\s*)?Himmelfahrt'], [/^Pfingst/, 'Pfingst(?:en|sonntag|montag|fest)'], [/^Oster/, 'Oster(?:n|sonntag|montag|fest)'], [/^Gebetswoche$/, '(?:Allianz)?Gebetswoche']];
+  const festRegel = fest => new RegExp('(^|[^\\p{L}\\d])(?:' + (FESTNAMEN.find(([r]) => r.test(fest)) || [0, fest.replace(/\./g, '\\.')])[1] + ')(?!\\p{L})', 'giu');
   function unterzeile(v) {
     const sauber = t => t.replace(/\s+/g, ' ').replace(/^[\s,|:–-]+|[\s,|:–-]+$/g, ''), fest = feiertag(v.datum || ''), t = sauber((v.titel || '').normalize('NFC').replace(/(Klosterkirche )?Hennef/i, '').replace(/\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/g, '')) || 'Gottesdienst'; if (!fest) return t;
-    const name = (FESTNAMEN.find(([r]) => r.test(fest)) || [0, fest.replace(/\./g, '\\.')])[1], ohne = sauber(t.replace(new RegExp('(^|[^\\p{L}\\d])(?:' + name + ')(?!\\p{L})', 'giu'), '$1').replace(/\(\s*\)/g, '')), rest = sauber(ohne.replace(/^Gottesdienst(?=\s*(?:\(\d\))?$)/, ''));
+    const ohne = sauber(t.replace(festRegel(fest), '$1').replace(/\(\s*\)/g, '')), rest = sauber(ohne.replace(/^Gottesdienst(?=\s*(?:\(\d\))?$)/, ''));
     return fest + (rest ? (/^\(\d\)$/.test(rest) ? ' ' : ', ') + rest : '');
   }
   // auch unter dem Namen des ganzen Festes zu finden; ohne Zahl, sonst träfe „Mt 3“ den 3. Advent
