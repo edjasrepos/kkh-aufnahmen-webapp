@@ -8,7 +8,7 @@ test('Regeln von YouTube und Hinweise', () => {
   const { text, hinweise } = youtube(g(GANZ)), z = text.split('\n'), t = z.map(x => K.sekunden(x.split(' ')[0])); a.equal(z[0], '0:00 Gemeinsamer Gesang'); a.ok(t.every((x, i) => !i || x - t[i - 1] >= 10)); a.ok(!/[<>]/.test(text));
   a.ok(z.includes('18:32 Predigt 1: Matthäus 2, 1-12') && z.includes('31:05 Predigt 1: Matthäus 2, 1-12 (Fortsetzung)') && z.includes('50:00 Predigt 2: Römer 7, 7-25') && z.includes('4:28 GL 377: Mich verlangt nicht'), text);
   a.ok(hinweise.some(h => /Ausgelassen.*12:08 Begrüßung/.test(h)) && hinweise.some(h => /Unsicher.*13:18/.test(h)) && hinweise.some(h => /Titel fehlt: 43:00/.test(h)));
-  a.match(youtube(g([{ von: '2:00', kat: 'Predigt', titel: 'X' }])).text, /^0:00 Beginn der Übertragung\n2:00 Predigt: X$/); a.ok(youtube(g([{ von: '2:00', kat: 'Predigt' }])).hinweise.some(h => /Weniger als drei/.test(h)));
+  a.match(youtube(g([{ von: '2:00', kat: 'Predigt', titel: 'X' }])).text, /^0:00 Beginn der Übertragung\n2:00 Predigt 1: X$/); a.ok(youtube(g([{ von: '2:00', kat: 'Predigt' }])).hinweise.some(h => /Weniger als drei/.test(h)));
 });
 test('Die App liest dieselben Arten und legt beim Abgleich nichts doppelt an', () => {
   const zurueck = K.kapitelAus(youtube(g(GANZ)).text); for (const k of zurueck) { const o = GANZ.find(x => Math.abs(K.sekunden(x.von) - k.t) < 30 && K.sekunden(x.von) >= k.t); a.equal(k.kat, o.kat, k.art + ' | ' + k.titel); }

@@ -113,7 +113,8 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 
 **Predigt**
 - Beginnt mit der Lesung des Predigttextes. Das Gebet davor ist ein eigener Eintrag (Gebet/Abschluss).
-- Titel ist nur die Bibelstelle, zum Beispiel „Johannes 3, 16-18“, ohne „Predigt 1:“.
+- Predigten immer durchnummerieren, auch wenn es nur eine gibt: Die Nummer steht in der Bezeichnung (`art`), „Predigt 1“, „Predigt 2“ und so weiter, in der Reihenfolge im Gottesdienst. Die Kategorie (`kat`) bleibt genau „Predigt“. Eine Fortsetzung behält die Nummer ihrer Predigt. Beispiel: `{"von":"19:39","bis":"31:38","kat":"Predigt","art":"Predigt 1","titel":"Johannes 3, 16-18"}`
+- Der Titel ist nur die Bibelstelle, zum Beispiel „Johannes 3, 16-18“. Die Nummer nicht noch einmal hineinschreiben, App und YouTube-Text setzen sie davor.
 - Wird sie durch eine Strophe oder ein Gebet unterbrochen, heißt der nächste Teil „Bibelstelle (Fortsetzung)“.
 
 **Übriges**

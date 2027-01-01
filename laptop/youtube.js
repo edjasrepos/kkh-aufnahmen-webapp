@@ -13,7 +13,7 @@ function zeile(k, predigt) {
 }
 function youtube(g) {
   const hinweise = [], l = g.kapitel.map(k => ({ ...k, t: K.sekunden(k.von) })), n = new Set(l.filter(k => k.kat === 'Predigt' && !/\(Fortsetzung\)/.test(k.titel || ''))); let nr = 0;
-  const alle = l.map(k => { if (n.has(k)) nr++; return { ...k, text: zeile(k, n.size > 1 ? 'Predigt ' + Math.max(1, nr) : 'Predigt') }; }), raus = k => { alle.splice(alle.indexOf(k), 1); hinweise.push('Ausgelassen, für YouTube zu kurz: ' + K.zeit(k.t) + ' ' + k.text); };
+  const alle = l.map(k => { if (n.has(k)) nr++; return { ...k, text: zeile(k, 'Predigt ' + (k.nr || Math.max(1, nr))) }; }), raus = k => { alle.splice(alle.indexOf(k), 1); hinweise.push('Ausgelassen, für YouTube zu kurz: ' + K.zeit(k.t) + ' ' + k.text); };
   for (let i = 0; i < alle.length - 1;) { const [x, y] = [alle[i], alle[i + 1]]; if (y.t - x.t >= 10) i++; else raus(y.titel || !x.titel ? x : y); if (i && alle[i] && alle[i].t - alle[i - 1].t < 10) i--; }
   if (alle.length && alle[0].t > 0) { if (alle[0].t < 60) alle[0].t = 0; else alle.unshift({ t: 0, text: 'Beginn der Übertragung' }); } // erstes Kapitel muss bei 0:00 stehen
   if (alle.length > 1 && g.dauer && g.dauer - alle[alle.length - 1].t < 10) raus(alle[alle.length - 1]);
