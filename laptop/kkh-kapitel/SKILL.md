@@ -114,12 +114,12 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 
 **Übriges**
 - Gebete: Die Kategorie (`kat`) bleibt genau „Gebet/Abschluss“. Nicht in „Gebet“ ändern, sonst verwirft die App den Eintrag. Dazu als Bezeichnung (`art`) immer „Gebet“ eintragen, nie „Gebet/Abschluss“ und nie leer. Beispiel: `{"von":"15:52","bis":"16:52","kat":"Gebet/Abschluss","art":"Gebet","titel":""}`
-- Glaubensbekenntnis: Gebet/Abschluss, Titel „Glaubensbekenntnis“, `unsicher`.
+- Glaubensbekenntnis: Gebet/Abschluss, Titel „Glaubensbekenntnis“. Nicht `unsicher`, wenn es angesagt, eingeblendet oder am Wortlaut klar zu erkennen ist, sonst `unsicher`.
 - Am Schluss: Gebet/Abschluss „Schlussgebet, Vaterunser und Segen“, ein einziger Eintrag, ab dem hörbaren Beginn des Gebets.
   - Der gesungene Dank „Tausend, tausendmal sei dir“ nach dem Segen und das folgende „In Jesu Namen, Amen“ gehören dazu. Dafür nie einen eigenen Eintrag anlegen, auch nicht als Gemeinsamer Gesang.
   - Das „Amen“ direkt nach dem Segen ist noch nicht das Ende. Live erst weiterhören: Folgt der Dank, endet der Eintrag nach dem letzten Amen danach. Folgt kein Dank, endet er nach dem Amen des Segens.
   - Der Schlussvers danach (zum Beispiel GB 20, GB 21 oder GB 9) bleibt ein eigener Eintrag. Seine Ansage und die Stille davor gehören nicht zum Gebet.
-- „Grüße und Bekanntmachungen“: Berichte/Beiträge, `unsicher`.
+- „Grüße und Bekanntmachungen“: Berichte/Beiträge. Nicht `unsicher`, wenn klar zu hören ist, dass Grüße oder Bekanntmachungen kommen, sonst `unsicher`.
 - Lesung oder Psalm: Psalm/Lesung mit Bibelstelle. Mehrere Gedichte: „Gedicht (1. Gedicht)“, „Gedicht (2. Gedicht)“.
 - Taufe ist ein Eintrag. Abendmahl: „Beichte und Absolution“, „Abendmahl: Einsetzungsworte“, die Lieder dazwischen einzeln.
 
