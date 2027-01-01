@@ -31,7 +31,7 @@ Datei, Datum oder „nächster“ ist der Startschuss. Nicht nachfragen, bis zum
 5. Predigten: nur Beginn, Ende und auffällige Stellen (Pause, Folienwechsel, plötzlich gleichmäßiger Pegel) prüfen.
 
 **Vorsicht mit dem Text:** Die Erkennung erfindet bei Musik und Stille ganze Sätze („Untertitel …“, „Vielen Dank“, ständige Wiederholungen). So etwas nie verwenden. Bei Gesang nur nehmen, was sinnvoll klingt oder zweimal gleich erkannt wurde, dann `unsicher`.
-**Folien:** Sie sind auf etwa 5 Sekunden genau und oft zu früh oder zu spät. Ganz am Anfang kann noch die Folie vom letzten Mal stehen.
+**Folien:** Sie sind auf etwa 5 Sekunden genau und oft zu früh oder zu spät. Ganz am Anfang kann noch die Folie vom letzten Mal stehen. Auch später kann eine vergessen worden sein (Regel „Vergessene Folie“ in Abschnitt 6 von KKH Live): bei Verdacht mit `O KENNUNG bild ZEIT` mitten im Lied und kurz vor dem Ende nachsehen, ob sie umgestellt wurde, sonst mit `O KENNUNG hoere VON BIS` nachhören, auch wenn die Folie einen Titel zeigt.
 Bei der ersten Aufnahme an einer Rede und einem Lied prüfen, ob die Pegelwerte aus Abschnitt 6 passen. Liegen alle gleichmäßig höher oder tiefer, zählt der Unterschied, nicht der feste Wert.
 
 Zwischenstände nicht senden: Die Aufnahme ist alt, eine fertige Tabelle genügt. Nach jeder Gruppe `stand\KENNUNG.json` und eine Zeile in `KENNUNG.md` sichern.
