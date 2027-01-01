@@ -153,18 +153,18 @@ const Spieler = (() => {
   function naechstes(z) { const t = liste[nr + 1].t, pause = t - z > 1; if (pause) { zeit = t; gemeldet = Date.now(); sprung = gemeldet + 1500; befehl('seekTo', t, true); } wechsle(nr + 1); }
   let sprung = 0, gemeldet = 0, spielt = false; // Zeitpunkt der letzten Zeitangabe; Player meldet ausdrücklich „spielt“
   // Live hängt YouTube oft, wenn die App im Hintergrund war: Es meldet „lädt“ oder „spielt“, aber es kommt nichts mehr, und nur neu laden hilft.
-  // Nach dem Zurückkommen und nach „Weiter“ deshalb 20 Sekunden hinsehen: Steht die Zeit 6 Sekunden still, Player einmal neu laden. Live mithören geht dann am aktuellen Punkt weiter, ein Kapitel an derselben Stelle.
+  // Nach dem Zurückkommen und nach „Weiter“ deshalb 12 Sekunden hinsehen: Steht die Zeit 2 Sekunden still (nach „Weiter“ 3, da lädt YouTube erst nach), Player einmal neu laden. Live mithören geht dann am aktuellen Punkt weiter, ein Kapitel an derselben Stelle.
   let wache = 0, zuletzt = 0, bewegt = 0, gemeldeterStand;
   function wacheEnde() { clearInterval(wache); wache = 0; }
   function bewache(soll) { // soll: gerade auf „Weiter“ getippt, also gilt auch ein Player, der gar nicht antwortet
     wacheEnde(); if (!rahmen || rahmen === ton || !steht || fertig || !(liste[nr].live || liste[nr].jetzt)) return; // jetzt: „Live mithören“, live: ein Kapitel daraus
-    let rest = 20; bewegt = Date.now(); gemeldeterStand = undefined;
+    let rest = 48; bewegt = Date.now(); gemeldeterStand = undefined;
     wache = setInterval(() => {
       if (!navigator.onLine) { bewegt = Date.now(); return; } // ohne Netz hilft neu laden nicht
       if (--rest < 0) return wacheEnde();
-      if (Date.now() - bewegt < 6000 || gemeldeterStand === 2 || !(soll || laeuft)) return;
+      if (Date.now() - bewegt < (soll ? 3000 : 2000) || gemeldeterStand === 2 || !(soll || laeuft)) return;
       const ab = dran ? zeit : beginn; rahmen.remove(); rahmen = null; starte(nr, ab);
-    }, 1000);
+    }, 250);
   }
   // Das Ende überwacht die App selbst: YouTube beachtet eine mitgegebene Endzeit nicht zuverlässig.
   function stand(zustand, neu) {
