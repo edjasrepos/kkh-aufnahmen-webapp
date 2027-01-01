@@ -99,7 +99,7 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 - Gemeinsame Lieder nur trennen, wenn dazwischen eine neue Nummer angesagt oder eingeblendet wird.
 - Titel: „GL 12: Titel“ oder „GB 34: Titel (Str. 1-3)“. GL und GB sind zwei Bücher, nie vertauschen. Titel zur Nummer im Verzeichnis nachschlagen: Ist die Nummer gut erkannt (eingeblendet oder klar angesagt), gilt der Titel von dort, auch wenn der gehörte Text nicht dazu passt; das ist dann meist Refrain oder letzter Vers. Ist die Nummer nur undeutlich gehört und passt der Text nicht, die gehörten Worte im Verzeichnis suchen: Zahlen werden verwechselt (682 statt 622). Nur gehört oder ohne Nummer: `unsicher`.
 - Russische Lieder sind fast immer Gemeinsamer Gesang: „Песнь возрождения 12: Titel“. Titel zur Nummer (1–3300) steht ebenfalls im Verzeichnis, genau so übernehmen, auch ohne Satzzeichen; suchen mit „Песнь возрождения 12:“.
-- Chor- und Gruppenlieder: nur der Titel, ohne „Chorlied:“ davor. Orchester ohne bekannten Titel bleibt leer. Lied von Jungschar oder Kindern: Kinderchor.
+- Chor- und Gruppenlieder: nur der Titel, ohne „Chorlied:“ davor. Orchester ohne bekannten Titel bleibt leer und ist deshalb nicht `unsicher`. Lied von Jungschar oder Kindern: Kinderchor.
 - Gruppenlied, Chorlied oder Kinderchor **ohne angesagten oder eingeblendeten Titel**: die Anfangsworte der ersten Strophe nehmen, höchstens eine Zeile. Sind sie nicht zu verstehen, Titel oder Anfangsworte aus dem Refrain, bei den Wiederholungen noch einmal hinhören. Nicht `unsicher` nur, wenn die Worte klar zu verstehen sind und sich gleich wiederholen oder Ansage, Verzeichnis oder Suche sie bestätigen, sonst `unsicher`. Die Spracherkennung versteht Gesang schlecht: Nur nehmen, was sinnvoll klingt oder zweimal gleich gehört wurde, sonst leer lassen und den Grund in `ID.md` und in der Schlussmeldung nennen.
   **Live:** Das Kapitel sofort mit leerem Titel senden und den Titel nachreichen. B hört diese Lieder ganz mit, der nächste Übergang geht aber vor. Fehlt der Titel am Ende noch, in Abschnitt 4 nachhören.
 - **Titel ohne Nummer nachschlagen:** Bei jedem Chor-, Gruppen-, Kinder- und Orchesterstück, dessen Titel nicht auf der Folie steht, in `VERZEICHNIS-LIEDER.md` nach zwei oder drei markanten gehörten Worten suchen, einzeln und ohne Groß- und Kleinschreibung, immer in **allen** Gruppen: Dasselbe Lied singt mal der Chor, mal eine Gruppe. Die Art des Eintrags kommt trotzdem aus Ton und Bild. Nie die ganze Liste lesen.
@@ -114,6 +114,14 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
   - Nennt die Zeile keinen Titel, hilft nur die Art. Zeilen wie „Kinder, Jungschar“ können mehrere Einträge sein. „1. Predigt“ ist kein Titel, dort gilt die Bibelstelle.
   In der Schlussmeldung kurz nennen, welche Zeilen des Ablaufs nicht vorkamen.
 - Schlussvers als eigener Eintrag: „GB 20: Nun Gott Lob, es ist vollbracht (letzter Vers: Unsern Ausgang segne Gott)“ oder „GB 21: Höchster Gott, wir danken dir (letzter Vers: Gib uns, eh wir gehn nach Haus)“. Nicht `unsicher`, wenn die Nummer angesagt oder eingeblendet wurde oder der Vers am Wortlaut klar zu erkennen ist, sonst `unsicher`. „GB 9: Lass mich dein sein und bleiben“ ist sicher.
+  Ein Schlussvers dauert meist 40 bis 50 Sekunden. Ist er länger als 53 Sekunden, den Anfang noch einmal anhören: Oft steckt noch „In Jesu Namen, Amen“ vom Schlussgebet darin.
+- **Feste Lieder ohne Ansage:** Diese Stücke werden oft ohne Nummer angestimmt. Sind die Worte klar zu erkennen, so eintragen, nicht `unsicher`:
+  - Kurzes Lied am Ende „Lob und Dank …“: „GL 649: Lob und Dank, Lob und Dank“.
+  - Kurzes Lied am Ende „Lass mich dein sein und bleiben“: „GB 9: Laß mich dein sein und bleiben“.
+  - Kurzes Lied am Ende „Danket dem Herrn, denn er ist freundlich“: „GL 21: Danket dem Herrn! Wir danken dem Herrn“.
+  - Einzelne Strophe „Den Anfang muss nun Jesus machen“ vor der Predigt: nur dieser Titel, ohne Nummer. Sie gehört nicht zu GB 575.
+  - Bei Beichte und Abendmahl „Wir knien hier zu deinen Füßen“: nur dieser Titel, ohne Nummer. Nicht GB 639 („Wir liegen hier …“) daraus machen.
+  - Bei Beichte und Abendmahl die erste Strophe „Christi Blut und Gerechtigkeit“: „GL 590 / GB 329: Christi Blut und Gerechtigkeit (Str. 1)“. Sie ist in beiden Büchern dieselbe. Wurde eine Nummer angesagt oder eingeblendet, gilt nur diese.
 
 **Predigt**
 - Beginnt mit der Lesung des Predigttextes. Das Gebet davor ist ein eigener Eintrag (Gebet/Abschluss).
