@@ -210,13 +210,13 @@ const bilder = process.env.BILDER;
     await zeigt([G, 'Psalm 85', 'Gebet', 'Glaubensbekenntnis', 'GB 87: L (Str. 1)']);
     await neu(7); await zeigt([G, 'Einleitung', 'Lukas 1']);
     await e.evaluate(() => { window.ordnen = 0; const f = Kern.gruppen; Kern.gruppen = x => { window.ordnen++; return f(x); }; });
-    await neu(9); await zeigt([G, 'Einleitung', 'Predigt: Lukas 1', '- Lukas 1', '- GB 87: L (Str. 6)', '- Gebet']); a.equal(await e.evaluate(() => window.ordnen), 1, 'nur der geänderte Gottesdienst');
+    await neu(9); await zeigt([G, 'Einleitung', 'Predigt 1: Lukas 1', '- Lukas 1', '- GB 87: L (Str. 6)', '- Gebet']); a.equal(await e.evaluate(() => window.ordnen), 1, 'nur der geänderte Gottesdienst');
     await s.locator('.gruppenzeile .eintrag').nth(1).click(); const E = ['Einleitung', '- Psalm 85', '- Gebet', '- Glaubensbekenntnis', '- GB 87: L (Str. 1)'];
-    await neu(12); await zeigt([G, ...E, 'Predigt: Lukas 1', 'Stern', 'GB 3: M', 'Gebet']);
-    await neu(13); await zeigt([G, ...E, '1. Predigt: Lukas 1', 'Stern', '2. Predigt: Markus 1', '- GB 3: M', '- Gebet', '- Markus 1']);
-    await neu(17); await zeigt([G, ...E, '1. Predigt: Lukas 1', 'Stern', '2. Predigt: Markus 1', 'Licht', 'Grüße', 'Abschluss', '- GL 5: Z', '- Schlussgebet, Vaterunser und Segen']);
-    await neu(17, 4700); await zeigt([G, ...E, '1. Predigt: Lukas 1', 'Stern', '2. Predigt: Markus 1', 'Licht', 'Grüße', 'Abschluss']);
-    const vorher = await e.evaluate(() => window.ordnen); await e.fill('#q', 'Markus 1'); await zeigt(['Markus 1']); await e.fill('#q', ''); await zeigt([G, ...E, '1. Predigt: Lukas 1', 'Stern', '2. Predigt: Markus 1', 'Licht', 'Grüße', 'Abschluss']); a.equal(await e.evaluate(() => window.ordnen), vorher, 'Suchen ordnet nicht neu');
+    await neu(12); await zeigt([G, ...E, 'Predigt 1: Lukas 1', 'Stern', 'GB 3: M', 'Gebet']);
+    await neu(13); await zeigt([G, ...E, 'Predigt 1: Lukas 1', 'Stern', 'Predigt 2: Markus 1', '- GB 3: M', '- Gebet', '- Markus 1']);
+    await neu(17); await zeigt([G, ...E, 'Predigt 1: Lukas 1', 'Stern', 'Predigt 2: Markus 1', 'Licht', 'Grüße', 'Abschluss', '- GL 5: Z', '- Schlussgebet, Vaterunser und Segen']);
+    await neu(17, 4700); await zeigt([G, ...E, 'Predigt 1: Lukas 1', 'Stern', 'Predigt 2: Markus 1', 'Licht', 'Grüße', 'Abschluss']);
+    const vorher = await e.evaluate(() => window.ordnen); await e.fill('#q', 'Markus 1'); await zeigt(['Markus 1']); await e.fill('#q', ''); await zeigt([G, ...E, 'Predigt 1: Lukas 1', 'Stern', 'Predigt 2: Markus 1', 'Licht', 'Grüße', 'Abschluss']); a.equal(await e.evaluate(() => window.ordnen), vorher, 'Suchen ordnet nicht neu');
     await e.click('#fText'); await e.click('#fNichts'); await e.click('#kats >> text=Predigt'); await zeigt(['Lukas 1', 'Markus 1']); await e.close(); datei = merk; }
   // Play in der Kopfzeile: ganzer Gottesdienst am Stück, auch eingeklappt; live ohne Startzeit, nach dem Ende ab 0:00
   { const K = require('../kern.js'), d = await K.entschluessle(datei, code), merk = datei, jetzt = Math.floor(Date.now() / 1000), lege = async dauer => { datei = await K.verschluessle({ ...d, videos: [...d.videos, { id: 'JJJJJJJJJJJ', titel: 'Hennef', datum: K.tagHier(jetzt), dauer, seit: jetzt - 60, chat: true, kapitel: K.kapitelAus('0:00 GB 1\n10:00 Chorlied: Alpha') }] }, code); };

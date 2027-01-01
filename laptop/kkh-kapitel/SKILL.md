@@ -113,9 +113,8 @@ Erst „EINGETRAGEN“ heißt, dass es in der App steht. „NICHT GESENDET“ ne
 
 **Predigt**
 - Beginnt mit der Lesung des Predigttextes. Das Gebet davor ist ein eigener Eintrag (Gebet/Abschluss).
-- Predigten immer durchnummerieren, auch wenn es nur eine gibt: Die Nummer steht in der Bezeichnung (`art`), „Predigt 1“, „Predigt 2“ und so weiter, in der Reihenfolge im Gottesdienst. Die Kategorie (`kat`) bleibt genau „Predigt“. Eine Fortsetzung behält die Nummer ihrer Predigt. Beispiel: `{"von":"19:39","bis":"31:38","kat":"Predigt","art":"Predigt 1","titel":"Johannes 3, 16-18"}`
-- Der Titel ist nur die Bibelstelle, zum Beispiel „Johannes 3, 16-18“. Die Nummer nicht noch einmal hineinschreiben, App und YouTube-Text setzen sie davor.
-- Wird sie durch eine Strophe oder ein Gebet unterbrochen, heißt der nächste Teil „Bibelstelle (Fortsetzung)“.
+- Der Titel beginnt immer mit der Nummer, dann folgt die Bibelstelle: „Predigt 1: Johannes 3, 16-18“, „Predigt 2: …“ und so weiter, in der Reihenfolge im Gottesdienst, auch wenn es nur eine Predigt gibt. Ist die Bibelstelle noch nicht bekannt, steht dort nur „Predigt 1“. Die Kategorie (`kat`) bleibt genau „Predigt“.
+- Wird sie durch eine Strophe oder ein Gebet unterbrochen, behält der nächste Teil die Nummer: „Predigt 1: Bibelstelle (Fortsetzung)“.
 
 **Übriges**
 - Gebete: Die Kategorie (`kat`) bleibt genau „Gebet/Abschluss“. Nicht in „Gebet“ ändern, sonst verwirft die App den Eintrag. Dazu als Bezeichnung (`art`) immer „Gebet“ eintragen, nie „Gebet/Abschluss“ und nie leer. Beispiel: `{"von":"15:52","bis":"16:52","kat":"Gebet/Abschluss","art":"Gebet","titel":""}`. Der leere Titel ist hier richtig und kein Grund für `unsicher`; nur wenn unklar ist, ob es überhaupt ein Gebet ist.

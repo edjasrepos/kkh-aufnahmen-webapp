@@ -6,7 +6,7 @@ const fs = require('node:fs'), K = require('../kern.js');
 const NAME = { 'Weitere Lieder': 'Lied', 'Psalm/Lesung': 'Lesung', 'Begrüßung/Einleitung': 'Begrüßung', 'Gebet/Abschluss': 'Gebet', 'Gedichte/Anspiele': 'Gedicht', 'Abendmahl/Taufe/Segnung': 'Abendmahl' };
 // Kurz schreiben, aber so, dass die App beim Abgleich dieselbe Art wiedererkennt
 function zeile(k, predigt) {
-  const name = k.kat === 'Predigt' ? predigt : NAME[k.kat] || k.kat, titel = String(k.titel || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(); if (!titel || titel === name) return name;
+  const name = k.kat === 'Predigt' ? predigt : NAME[k.kat] || k.kat, titel = (k.kat === 'Predigt' ? K.ohneNummer : String)(k.titel || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(); if (!titel || titel === name) return name;
   const passt = s => { const x = K.erkenne(s); return K.kategorie(x.art) === k.kat; };
   if (k.kat === 'Predigt' || (K.MUSIK.includes(k.kat) && !/^G[BL] \d/.test(titel))) return name + ': ' + titel;
   return passt(titel) ? titel : name + ': ' + titel;

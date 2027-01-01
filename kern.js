@@ -448,6 +448,7 @@
   const KURZ_ART = { 'Gemeinsamer Gesang': 'g', Predigt: 'P', 'Psalm/Lesung': 'p', 'Gedichte/Anspiele': 'd', 'Begrüßung/Einleitung': 'b', 'Gebet/Abschluss': 'a', 'Abendmahl/Taufe/Segnung': 'T' };
   const NEUIGKEIT = /gruß|grüße|bekanntmach|vermeldung|ansage|hinweis|bericht|einladung/i; // steckt auch unter „Gebet/Abschluss“ oder „Begrüßung“
   const liedName = k => { const m = /^(GB|GL)\s?(\d+)/.exec(k.titel); return m ? m[1] + m[2] : k.titel.replace(/\s*\(.*/, '').toLowerCase(); };
+  const ohneNummer = s => String(s || '').replace(/^(?:\d+\. Predigt|Predigt \d+)\s*:\s*/, ''); // die Nummer steht im Titel, hier zählt nur die Bibelstelle
   function gruppen(l) {
     const worte = k => k.art + ' | ' + k.titel, s = l.map(k => k.kat !== GESANG && k.kat !== 'Predigt' && NEUIGKEIT.test(worte(k)) ? 'x' : KURZ_ART[k.kat] || 'x').join(''), n = l.length, belegt = Array(n).fill(false), erg = [];
     const frei = (i, arten) => i >= 0 && i < n && !belegt[i] && arten.includes(s[i]);
@@ -466,7 +467,7 @@
       for (let j = e + 1; j < r; j++) if (s[j] === 'g') lieder++; else if (lieder <= 2) b = j;
       const davor = l.slice(Math.max(0, a - 1), i).filter(k => k.kat === GESANG && k.titel).map(liedName);
       if (b === e && r > e + 1 && s[e + 1] === 'g' && davor.includes(liedName(l[e + 1]))) b++; // letzte Strophen desselben Liedes
-      setze('Predigt', a, b, { nr: nr + 1, mehrere: bloecke.length > 1, stelle: l[i].titel });
+      setze('Predigt', a, b, { nr: nr + 1, mehrere: bloecke.length > 1, stelle: ohneNummer(l[i].titel) });
     });
     // Abendmahl oder Beichte mit den gemeinsamen Liedern dazu
     for (let i = 0; i < n; i++) if (frei(i, 'T') && /abendmahl|beichte/i.test(worte(l[i]))) { let a = i, b = i; while (frei(a - 1, 'gaT')) a--; while (frei(b + 1, 'gaT')) b++; setze(l.slice(a, b + 1).some(k => /abendmahl/i.test(worte(k))) ? 'Abendmahl' : 'Beichte', a, b); }
@@ -475,6 +476,6 @@
     return erg.sort((x, y) => x.von - y.von);
   }
 
-  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushFertig, pushOffen, gruppen, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, wann, unterzeile, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushFertig, pushOffen, gruppen, ohneNummer, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, wann, unterzeile, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);

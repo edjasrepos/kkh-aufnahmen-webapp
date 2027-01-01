@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.35'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.36'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -404,7 +404,7 @@
   }
   const kurzArt = k => k.kat === K.GESANG ? 'Lied' : /glaubensbekenntnis/i.test(k.titel) ? 'Glaubensbekenntnis' : k.kat === 'Psalm/Lesung' ? (/psalm/i.test(k.art + k.titel) ? 'Psalm' : 'Lesung') : k.kat === 'Gebet/Abschluss' ? (/schlussgebet/i.test(k.art + ' ' + k.titel) ? 'Schlussgebet' : 'Gebet') : k.kat === 'Begrüßung/Einleitung' ? 'Begrüßung' : k.kat === 'Abendmahl/Taufe/Segnung' ? k.titel.replace(/^Abendmahl: /, '') || k.art : k.kat;
   function gruppe(v, g, teil, zeilen, alle) {
-    const art = g.art === 'Predigt' ? (g.mehrere ? g.nr + '. ' : '') + 'Predigt' + (g.stelle ? ': ' + g.stelle : '') : g.art, anzahl = MEHRERE[g.art] ? teil.length + ' ' + MEHRERE[g.art] : [...new Set(teil.map(kurzArt))].join(', '), id = v.id + g.art + (g.nr || (MEHRERE[g.art] ? teil[0].id : '')), li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
+    const art = g.art === 'Predigt' ? 'Predigt ' + g.nr + (g.stelle ? ': ' + g.stelle : '') : g.art, anzahl = MEHRERE[g.art] ? teil.length + ' ' + MEHRERE[g.art] : [...new Set(teil.map(kurzArt))].join(', '), id = v.id + g.art + (g.nr || (MEHRERE[g.art] ? teil[0].id : '')), li = el('li', null, 'kapitel gruppenzeile'), a = el('button', null, 'eintrag'), d = el('span'), kn = el('div', null, 'knoepfe'), lieder = teil.map(k => stueck(v, k, alle)), ende = lieder[lieder.length - 1].ende;
     const laeuft = istLive(v) && g.bis === alle.length - 1, istAuf = () => umgeschaltet.has(id) ? umgeschaltet.get(id) : laeuft; // was live gerade läuft, bleibt offen
     const klappe = () => { const auf = istAuf(); a.setAttribute('aria-expanded', auf); for (const z of zeilen) z.hidden = !auf; };
     for (const z of zeilen) { z.classList.add('ingruppe'); z.classList.toggle('gleich', !!MEHRERE[g.art]); z.gruppe = li; } klappe(); li.gid = id; li.klappe = auf => { umgeschaltet.set(id, auf); klappe(); };
