@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.34'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.35'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -10,8 +10,8 @@
   const el = (n, text, klasse) => { const e = document.createElement(n); if (text != null) e.textContent = text; if (klasse) e.className = klasse; return e; };
   const fehler = (text, art) => Object.assign(new Error(text), { art });
   // „25.12.2026“ -> „25.12.2026, 1. Weihnachtstag“; alles andere bleibt
-  const wann = v => [v.datum.split('-').reverse().join('.'), K.anlass(v)].filter(Boolean).join(', ');
-  const mitAnlass = t => { const m = /^(\d\d)\.(\d\d)\.(\d{4})(?:, (.*))?$/.exec(t); return m ? wann({ datum: m[3] + '-' + m[2] + '-' + m[1], titel: m[4] || '' }) : t; };
+  const wann = K.wann;
+  const mitAnlass = t => { const m = /^(?:[A-Z][a-z]\. )?(\d\d)\.(\d\d)\.(\d{4})(?:(?:,| ·) (.*))?$/.exec(t); return m ? wann({ datum: m[3] + '-' + m[2] + '-' + m[1], titel: m[4] || '' }) : t; };
   const LEER = () => ({ v: 1, videos: [], ohne: [] });
   const verwaltet = () => !!lies('pat');
   const SEITE = 25; // so viele ausgeklappte Gottesdienste auf einmal zeichnen; eingeklappt alle, denn teuer sind nur die Inhalte
@@ -275,7 +275,7 @@
   }
   function teileTon(s) {
     const v = daten.videos.find(x => x.id === s.video), k = v && v.kapitel.find(x => x.id === s.kid); if (s.kid === 'ganz') return teileVideo(sichtbare().find(x => x.id === s.video)); if (!k) return melde('Dieser Eintrag lässt sich erst teilen, wenn er freigegeben ist.');
-    const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', '), x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join('\n'); tonLink = appLink(tonText, v.id, k.id); if (!K.darfTeilen(v.id, k)) return teileNurLink(x.titel, [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '), tonLink); zeigeYt(false); $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(', '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
+    const x = stueck(v, k, [...v.kapitel].sort((a, b) => a.t - b.t)); tonText = [x.titel, [x.art, 'Gottesdienst vom ' + x.info].filter(Boolean).join(', '), x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join('\n'); tonLink = appLink(tonText, v.id, k.id); if (!K.darfTeilen(v.id, k)) return teileNurLink(x.titel, [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(' · '), tonLink); zeigeYt(false); $('toTitel').textContent = x.titel; $('toInfo').textContent = [x.info, x.ende > x.t && dauer(x.t, x.ende)].filter(Boolean).join(' · '); $('toNochmal').onclick = () => bereiteDatei(v, x); if (!$('dTon').open) $('dTon').showModal(); bereiteDatei(v, x);
   }
   async function bereiteDatei(v, x) {
     if (tonAuftrag) tonAuftrag.abort(); const a = tonAuftrag = new AbortController(), zeige = (text, ...knoepfe) => { $('toStand').textContent = text; for (const b of ['toSenden', 'toLaden', 'toNochmal']) $(b).hidden = !knoepfe.includes(b); $('toLink').hidden = $('toLinkInfo').hidden = !knoepfe.length; /* erst zeigen, wenn auch die Audiodatei fertig ist */ $('toText').hidden = !knoepfe.includes('toSenden'); $('toText').textContent = 'Bei der Audiodatei zeigt WhatsApp Titel und Datum nicht an. Sie werden beim Senden kopiert: Füge sie danach im Chat ein.'; }; tonDatei = null; zeige('Wird vorbereitet …'); let neu = false;
@@ -295,7 +295,7 @@
   const eigen = s => { const v = s.ganz && daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid); return k ? stueck(v, k, alle) : v ? ganzStueck(v) : s; }; // Kapitel aus dem ganzen Gottesdienst mit seinen eigenen Zeiten
   const teileStueck = s => {
     if (K.nurTon(s.video)) return teileTon(s); const lang = s.ende > s.t ? dauer(s.t, s.ende) : 'ab ' + K.zeit(s.t), text = [s.titel, [s.art, s.info && 'Gottesdienst vom ' + s.info].filter(Boolean).join(', '), lang].filter(Boolean).join('\n'), v = daten.videos.find(x => x.id === s.video);
-    const ganz = s.kid === 'ganz', da = ganz ? sichtbare().some(x => x.id === s.video) : v && v.kapitel.some(x => x.id === s.kid); teileYt(s.titel, [s.info, lang].filter(Boolean).join(', '), text, kurzlink(s.video, s.t), da ? appLink(text, s.video, ganz ? '' : s.kid) : '');
+    const ganz = s.kid === 'ganz', da = ganz ? sichtbare().some(x => x.id === s.video) : v && v.kapitel.some(x => x.id === s.kid); teileYt(s.titel, [s.info, lang].filter(Boolean).join(' · '), text, kurzlink(s.video, s.t), da ? appLink(text, s.video, ganz ? '' : s.kid) : '');
   };
   const teileVideo = v => { const titel = v.datum ? 'Gottesdienst vom ' + wann(v) : v.titel, text = titel + '\nKlosterkirche Hennef'; if (K.nurTon(v.id)) teileNurLink(titel, 'Klosterkirche Hennef', appLink(text, v.id)); else teileYt(titel, 'Klosterkirche Hennef', text, kurzlink(v.id, 0), appLink(text, v.id)); };
   let gefunden = [], uebrige = []; // gefunden: was der große Play-Knopf und Zufall spielen, nur VORTRAG; uebrige Musik nur, wenn davon nichts in der Liste ist
@@ -311,7 +311,7 @@
   { const b = punkte('', '', () => []); b.id = 'sMehr'; b.title = 'Mehr'; b.setAttribute('aria-label', 'Mehr zum Eintrag im Player'); const d = el('div'); d.id = 'sSeite'; d.append(b); $('sText').after(d);
     b.onclick = () => {
       const s = Spieler.gezeigt(); if (!s) return; const v = daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid), extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, s.video, s.t);
-      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(', '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle, extern) : [!K.nurTon(s.video) && [extern], ['Teilen', () => teileStueck(s)]])]);
+      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(' · '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle, extern) : [!K.nurTon(s.video) && [extern], ['Teilen', () => teileStueck(s)]])]);
     }; }
   let gesucht = ''; // dieser Gottesdienst steht vollständig in der Liste, auch wenn Suche oder Filter ihn sonst ausblenden
   function zeigeGottesdienst(s) {
@@ -884,7 +884,7 @@
     ladePlayer = (pl, stelle) => { try {
       const p = JSON.parse(pl), [nr, zeit, weg] = JSON.parse(stelle), zahl = x => Number.isInteger(x) && x >= 0;
       const gut = p.b.length && p.b.every(s => K.ID.test(s.video) && typeof s.kid === 'string' && zahl(s.t) && zahl(s.ende) && typeof s.titel === 'string') && p.o.length === p.b.length && new Set(p.o).size === p.b.length && p.o.every(i => p.b[i]) && p.b[p.o[nr]] && zahl(zeit);
-      if (gut) p.b.forEach(s => { s.info = mitAnlass(s.info); }); // früher ohne Wochentag oder Feiertag gemerkt
+      if (gut) p.b.forEach(s => { s.info = mitAnlass(s.info); }); // früher anders oder ohne Feiertag gemerkt
       if (gut) Spieler.stelleHer({ basis: p.b, liste: p.o.some((x, i) => x !== i) ? p.o.map(i => p.b[i]) : p.b, nr, zeit, reihe: !!p.r, weg: Array.isArray(weg) ? weg.map(i => p.b[i]).filter(Boolean) : [] });
     } catch (e) { /* nichts gemerkt */ } };
     if (lies('code') || verwaltet()) ladePlayer(lies('playerliste'), lies('player'));
