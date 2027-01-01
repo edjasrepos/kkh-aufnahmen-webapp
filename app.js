@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.38'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.39'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -398,8 +398,8 @@
   // Gruppen zum Aufklappen (Regeln: K.gruppen). Neu geordnet wird ein Gottesdienst nur, wenn sich seine Einträge geändert haben.
   const umgeschaltet = new Map(), geordnet = new Map(), MEHRERE = { [K.GESANG]: 'Lieder', 'Gedichte/Anspiele': 'Beiträge' };
   function ordnung(v, alle) {
-    const stand = JSON.stringify([v.datum, ...alle.map(k => [k.id, k.kat, k.art, k.titel])]); let x = geordnet.get(v.id);
-    if (!x || x.stand !== stand) geordnet.set(v.id, x = { stand, gruppen: K.gruppen(alle, v.datum) });
+    const stand = JSON.stringify(alle.map(k => [k.id, k.kat, k.art, k.titel])); let x = geordnet.get(v.id);
+    if (!x || x.stand !== stand) geordnet.set(v.id, x = { stand, gruppen: K.gruppen(alle) });
     return x.gruppen;
   }
   const kurzArt = k => k.kat === K.GESANG ? 'Lied' : /glaubensbekenntnis/i.test(k.titel) ? 'Glaubensbekenntnis' : k.kat === 'Psalm/Lesung' ? (/psalm/i.test(k.art + k.titel) ? 'Psalm' : 'Lesung') : k.kat === 'Gebet/Abschluss' ? (/schlussgebet/i.test(k.art + ' ' + k.titel) ? 'Schlussgebet' : 'Gebet') : k.kat === 'Begrüßung/Einleitung' ? 'Begrüßung' : k.kat === 'Abendmahl/Taufe/Segnung' ? k.titel.replace(/^Abendmahl: /, '') || k.art : k.kat;
