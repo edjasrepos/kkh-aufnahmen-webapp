@@ -169,6 +169,7 @@ const Spieler = (() => {
   // Das Ende überwacht die App selbst: YouTube beachtet eine mitgegebene Endzeit nicht zuverlässig.
   function stand(zustand, neu) {
     const s = liste[nr]; let l = laeuft;
+    if (neu !== undefined && offen() && Date.now() - seit > 1200) { const x = neu - Date.now() / 1000; if (spitzeVideo !== s.video || x > spitze) { spitze = x; spitzeVideo = s.video; } } // davor noch Nachzügler des vorigen Videos
     if (neu !== undefined) { if (neu > zuletzt) bewegt = Date.now(); zuletzt = neu; } if (zustand !== undefined) gemeldeterStand = zustand;
     if (neu !== undefined && Date.now() < sprung && Math.abs(neu - zeit) > 5) neu = undefined; // Nachzügler von vor dem Sprung
     // Eine laufende Übertragung öffnet YouTube oft am aktuellen Punkt statt am gewünschten Beginn: dann dorthin springen
@@ -192,17 +193,22 @@ const Spieler = (() => {
   const dauer = x => { x = Math.max(0, Math.floor(x)); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), z = String(x % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + z : m + ':' + z; };
   // Fortschrittsbalken: Stelle im Lied, nicht im ganzen Video. gesamt: Videolänge laut Player, falls das Ende unbekannt ist
   let gesamt = 0, zieht = false;
-  const laenge = () => { const s = liste[nr]; return Math.max(0, Math.floor((s.ende || gesamt) - s.t)); };
+  // Live steht das Ende noch nicht fest: YouTube meldet als Länge mal das bisher Gesendete, mal eine Stunde mehr. Deshalb zählt die App selbst: weiteste gehörte Stelle plus die Zeit seitdem.
+  let spitze = 0, spitzeVideo = ''; // Abstand der weitesten Stelle zur Uhr, in Sekunden
+  const offen = () => { const s = liste[nr]; return !!(s.jetzt || s.live) && !s.ende; };
+  const rand = () => dran ? Math.max(zeit, spitzeVideo === liste[nr].video ? spitze + Date.now() / 1000 : 0) : 0;
+  const amRand = stelle => !!liste[nr].jetzt && dran && rand() - liste[nr].t - stelle < 20; // wirklich live, nicht zurückgespult
+  const laenge = () => { const s = liste[nr]; return Math.max(0, Math.floor((offen() ? rand() : s.ende || gesamt) - s.t)); };
   function balken(stelle) {
     const b = $('sBalken'), l = laenge(), x = Math.min(Math.max(0, Math.floor(stelle)), l); b.disabled = !rahmen || !dran || !l; b.max = l || 1; b.value = x;
-    b.style.setProperty('--weit', (l ? x / l * 100 : 0) + '%'); b.setAttribute('aria-valuetext', dauer(x) + (l ? ' von ' + dauer(l) : ''));
+    b.style.setProperty('--weit', (l ? x / l * 100 : 0) + '%'); b.setAttribute('aria-valuetext', dauer(x) + (offen() ? amRand(x) ? ', live' : '' : l ? ' von ' + dauer(l) : ''));
   }
-  const text = stelle => { const l = laenge(); $('sZeit').textContent = dauer(stelle) + (l ? ' / ' + dauer(l) : ''); };
+  const text = stelle => { const l = laenge(); $('sZeit').textContent = dauer(stelle) + (offen() ? amRand(stelle) ? ' · Live' : '' : l ? ' / ' + dauer(l) : ''); };
   function uhrzeit() { if (zieht) return; if (dran) text(zeit - liste[nr].t); else $('sZeit').textContent = ''; balken(dran ? zeit - liste[nr].t : 0); }
   $('sBalken').oninput = () => { zieht = true; const x = +$('sBalken').value; text(x); balken(x); }; // beim Ziehen nur zeigen, erst beim Loslassen springen
   $('sBalken').onchange = () => { const x = +$('sBalken').value; zieht = false; geheZu(liste[nr].t + x); };
   // Bleiben Zeitangaben aus, obwohl das Lied spielt, zählt die eigene Uhr weiter
-  setInterval(() => { const s = liste[nr]; const z = zeit + (Date.now() - gemeldet) / 1000 * tempo; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && z >= s.ende) { if (amStueck() && nr < liste.length - 1) naechstes(z); else weiter(); } }, 500);
+  setInterval(() => { const s = liste[nr]; if (rahmen && dran && !laeuft && offen()) uhrzeit(); /* angehalten läuft die Übertragung weiter */ const z = zeit + (Date.now() - gemeldet) / 1000 * tempo; if (rahmen && dran && spielt && s.ende && Date.now() - gemeldet > 2500 && z >= s.ende) { if (amStueck() && nr < liste.length - 1) naechstes(z); else weiter(); } }, 500);
   let zeit;
   // Geschwindigkeit: bleibt beim nächsten Lied, nach dem Neustart der App wieder 1. YouTube setzt sie bei jedem neuen Video zurück, deshalb wird sie neu gesetzt, sobald das Lied läuft.
   // Meldet YouTube später etwas anderes (im Player selbst umgestellt oder live am aktuellen Punkt), gilt das.
@@ -255,7 +261,7 @@ const Spieler = (() => {
     if (amStueck()) { const e = liste[liste.length - 1].ende || gesamt; ziel = Math.max(0, e ? Math.min(ziel, e - 2) : ziel); let n = bei(ziel); const f = liste[n + 1], p = liste[n].ende;
       if (f && p && ziel > p) { if (ziel > zeit) ziel = f.t, n++; else ziel = p - Math.max(2, f.t - ziel); } // in der Pause gelandet: vorwärts zum nächsten Kapitel, zurück vor das Ende des vorigen
       if (n !== nr) { zeit = ziel; wechsle(n); } } // auch über Kapitelgrenzen
-    const s = liste[nr], e = s.ende || gesamt;
+    const s = liste[nr], e = s.jetzt && offen() ? rand() : s.ende || gesamt; if (s.jetzt && offen() && ziel > zeit && zeit > e - 3) return; // weiter als live geht nicht
     zeit = Math.max(s.t, Math.min(ziel, e ? Math.max(s.t, e - 2) : Infinity)); gemeldet = Date.now(); sprung = gemeldet + 1500; befehl('seekTo', zeit, true); uhrzeit();
   }
   $('sMinus').onclick = () => springe(-10); $('sPlus').onclick = () => springe(10);
