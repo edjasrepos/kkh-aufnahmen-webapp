@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.41'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.42'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -294,12 +294,12 @@
     const b = el('button', null, 'punkte'); b.type = 'button'; b.setAttribute('aria-label', 'Mehr: ' + titel); b.append(symbol('M12 3.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 16.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4'));
     b.onclick = () => zeigeMenue(titel, info, eintraege()); return b;
   }
-  const aktionen = (v, k, alle) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], ['Teilen', () => teileStueck(stueck(v, k, alle))]];
+  const aktionen = (v, k, alle) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], verwaltet() && ['Fehler merken', () => oeffneFehler(stueck(v, k, alle))], ['Teilen', () => teileStueck(stueck(v, k, alle))]];
   // Drei Punkte im großen Player: dasselbe Menü wie in der Liste und der Weg zum Gottesdienst
   { const b = punkte('', '', () => []); b.id = 'sMehr'; b.title = 'Mehr'; b.setAttribute('aria-label', 'Mehr zum Eintrag im Player'); const d = el('div'); d.id = 'sSeite'; d.append(b); $('sText').after(d);
     b.onclick = () => {
       const s = Spieler.gezeigt(); if (!s) return; const v = daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid);
-      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(' · '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle) : [['Teilen', () => teileStueck(s)]])]);
+      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(' · '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle) : [verwaltet() && ['Fehler merken', () => oeffneFehler(s)], ['Teilen', () => teileStueck(s)]])]);
     }; }
   let gesucht = ''; // dieser Gottesdienst steht vollständig in der Liste, auch wenn Suche oder Filter ihn sonst ausblenden
   function zeigeGottesdienst(s) {
@@ -340,9 +340,11 @@
   { const b = el('button'); b.type = 'button'; b.id = 'sTeilen'; b.title = 'Teilen'; b.setAttribute('aria-label', 'Teilen'); b.append(symbol('M15.700 6.300 8.300 10.700M8.300 13.300l7.400 4.400M20.500 5a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M8.500 12a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M20.500 19a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0'));
     b.onclick = () => { const s = Spieler.gezeigt(); if (s) teileStueck(eigen(s)); }; $('sSeite').append(b); }
   // Plus in der Auto-Ansicht: merkt das laufende Lied. Ohne eigenes Kapitel (ganze Übertragung) gibt es nichts zu merken
+  // Fähnchen: Fehler merken, im großen Player und im Auto, nur für Creator
+  { const b = el('button'); b.type = 'button'; b.id = 'sFehler'; b.title = 'Fehler merken'; b.setAttribute('aria-label', 'Fehler merken'); b.append(symbol('M6 21V4h12l-3 4.500 3 4.500H6')); b.onclick = () => { const s = Spieler.gezeigt(); if (s) oeffneFehler(s); }; $('sSeite').append(b); }
   const gezeigtes = () => { const s = Spieler.gezeigt(), v = s && daten.videos.find(x => x.id === s.video), k = v && sicht(v).find(x => x.id === s.kid); return k ? [v, k] : null; };
   { const b = plus('laufendes Lied', () => { const x = gezeigtes(); if (x) oeffneMerken(...x); }); b.id = 'sMerken'; b.className = ''; $('sSeite').prepend(b); }
-  function spielknoepfe() { $('sMerken').hidden = !gezeigtes(); /* auch nach dem Laden: Der Player steht schon vor den Aufnahmen da */ const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : passt(s, b.dataset.kid)), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
+  function spielknoepfe() { $('sMerken').hidden = !gezeigtes(); $('sFehler').hidden = !verwaltet() || !Spieler.gezeigt(); /* auch nach dem Laden: Der Player steht schon vor den Aufnahmen da */ const s = Spieler.aktuell(); for (const b of document.querySelectorAll('.pille')) { const x = spieltListe(b.liste()), an = !!x && x.laeuft; b.classList.toggle('an', an); b.setAttribute('aria-label', (an ? 'Pause: ' : '') + b.dataset.name); } for (const b of document.querySelectorAll('.spielknopf')) { const da = !!s && s.video === b.dataset.video && (b.gruppe ? b.gruppe.includes(s.kid) : passt(s, b.dataset.kid)), an = da && s.laeuft; b.classList.toggle('an', an); b.closest('li, .vkopf').classList.toggle('aktiv', da); b.setAttribute('aria-label', (an ? 'Pause: ' : 'Abspielen: ') + b.dataset.name); } }
   document.addEventListener('spieler', () => { const s = Spieler.gezeigt(); $('sTeilen').hidden = !s; spielknoepfe(); folge(); });
   // Playlist der Reihe nach: Kommt ein anderer Titel dran oder geht die Playlist neu auf, springt die Liste zu ihm; darüber steht der Kopf der Playlist (.oben).
   // Scrollt man selbst, läuft alles normal mit, bis der nächste Titel kommt. Wird gerade gescrollt, wartet der Sprung, bis eine Sekunde Ruhe ist
@@ -527,7 +529,7 @@
     { const z = Spieler.zustand(); if (z && !Spieler.aktuell().geladen && z.basis.length === 1 && z.basis[0].kid === 'ganz') { // noch als ein Stück gemerkt (vor Version 4.7 oder live gehört): an derselben Stelle auf Kapitel umstellen
       const v = daten.videos.find(x => x.id === z.basis[0].video), l = v ? ganzeListe(v) : []; if (l.length && l[0].ganz) { const n = l.findIndex(s => !s.ende || s.ende - 1 > z.zeit); Spieler.stelleHer({ basis: l, liste: l, nr: n < 0 ? l.length - 1 : n, zeit: z.zeit, reihe: true }); } } }
     if (!$('dListen').hidden) zeigeListen();
-    sendeleiste(); spielknoepfe(); if ($('dListen').hidden) folge(); gezeichnet = lage();
+    sendeleiste(); if (!$('dEinst').hidden) zeigeFehler(); spielknoepfe(); if ($('dListen').hidden) folge(); gezeichnet = lage();
   }
 
   // ---------- Eintrag ändern oder vorschlagen ----------
@@ -632,6 +634,40 @@
   }
 
 
+  // ---------- Fehler merken (nur Creator, nur auf diesem Gerät) ----------
+  // Beim Hören festhalten, was nicht stimmt; berichtigt wird später über „Eintrag ändern“ oder mit der kopierten Liste
+  const FEHLER = ['Nur Stelle merken', 'Titel falsch', 'Filter falsch', 'Zeitmarke falsch'];
+  let gemerkt = []; try { gemerkt = JSON.parse(lies('fehler') || '[]').filter(x => x && typeof x.v === 'string' && typeof x.k === 'string'); } catch (e) { /* leer lassen */ }
+  let fehlerBei = null;
+  // Die Zeitmarke gibt es nur, wenn genau dieser Eintrag gerade im Player steht
+  function oeffneFehler(s) {
+    const g = Spieler.gezeigt(), z = g && g.video === s.video && g.kid === s.kid && Spieler.zustand();
+    fehlerBei = { v: s.video, k: s.kid, titel: s.titel, info: s.info, ...(z && { zeit: Math.floor(z.zeit) }) };
+    $('feInfo').textContent = [s.titel, s.info, z && 'bei ' + K.zeit(fehlerBei.zeit)].filter(Boolean).join(' · '); $('feText').value = ''; $('feFehler').textContent = ''; $('dFehler').showModal();
+  }
+  const merkeFehler = l => { if (!schreib('fehler', l.length ? JSON.stringify(l) : '')) return false; gemerkt = l; zeigeFehler(); return true; };
+  function sichereFehler(was) {
+    const text = $('feText').value.trim().slice(0, 500); if (!was && !text) { $('feFehler').textContent = 'Bitte oben etwas auswählen oder einen eigenen Text eintragen.'; $('feText').focus(); return; }
+    if (!merkeFehler([...gemerkt, { ...fehlerBei, was, text }])) { $('feFehler').textContent = 'Dieser Browser erlaubt kein Speichern.'; return; }
+    $('dFehler').close(); melde('Fehler gemerkt. Die Liste steht in den Einstellungen.');
+  }
+  $('feWahl').append(...FEHLER.map(x => { const b = el('button', x); b.type = 'button'; b.onclick = () => sichereFehler(x === FEHLER[0] ? 'Stelle gemerkt' : x); return b; }));
+  $('fFehler').onsubmit = e => { e.preventDefault(); sichereFehler(''); };
+  function zeigeFehler() {
+    $('gFehler').hidden = !verwaltet(); $('feZahl').textContent = gemerkt.length ? ' (' + gemerkt.length + ')' : ''; $('feLeer').hidden = !!gemerkt.length; $('feKopieren').hidden = !gemerkt.length;
+    $('feListe').replaceChildren(...gemerkt.map(x => {
+      const li = el('li'), r = el('div', null, 'reihe'), v = daten.videos.find(y => y.id === x.v), alle = v ? sicht(v) : [], k = alle.find(y => y.id === x.k), s = k ? stueck(v, k, alle) : x.k === 'ganz' && v ? ganzStueck(v) : null;
+      const knopf = (name, tun) => { const b = el('button', name); b.type = 'button'; b.onclick = tun; r.append(b); };
+      // 10 Sekunden vor der gemerkten Stelle beginnen, aber nie vor dem Eintrag
+      if (s) knopf('Nachhören', () => Spieler.spiele([{ ...s, t: Math.max(s.t, (x.zeit || 0) - 10) }], 0, melde)); if (k) knopf('Eintrag ändern', () => oeffneKapitel(v, k)); knopf('Erledigt', () => merkeFehler(gemerkt.filter(y => y !== x)));
+      li.append(el('strong', s ? s.titel : x.titel), el('span', [x.info, x.zeit !== undefined && 'bei ' + K.zeit(x.zeit), !s && 'nicht mehr vorhanden'].filter(Boolean).join(' · '), 'leise'), el('span', [x.was, x.text].filter(Boolean).join(': ')), r); return li;
+    }));
+  }
+  $('feKopieren').onclick = async () => {
+    const t = 'Gemerkte Fehler in KKH Aufnahmen:\n\n' + gemerkt.map((x, i) => [(i + 1) + '. ' + x.titel + (x.info ? ', ' + x.info : ''), 'Fehler: ' + [x.was, x.text].filter(Boolean).join(': '), x.zeit !== undefined && 'Gemerkt bei ' + K.zeit(x.zeit), heim() + '#g=' + x.v + (x.k === 'ganz' ? '' : '.' + x.k)].filter(Boolean).join('\n')).join('\n\n');
+    $('feKopieren').textContent = await kopiere(t) ? 'Kopiert' : 'Kopieren nicht möglich'; setTimeout(() => { $('feKopieren').textContent = 'Liste kopieren'; }, 2500);
+  };
+
   // ---------- Vorschläge ----------
   const merke = () => schreib('vorschlaege', vorschlaege.length ? JSON.stringify(vorschlaege) : '');
   function raeumeVorschlaege() { // übernommene verschwinden von selbst
@@ -708,7 +744,7 @@
     verdecke(); for (const s of SCHLUESSEL) s.reihe.hidden = !verwaltet() || !lies(s.n);
     for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
-    $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
+    zeigeFehler(); $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
     $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt'); zeigePush();
   }
   const zeigeHinweis = an => { $('lHinweis').hidden = !an; $('lInfo').setAttribute('aria-expanded', an); }; $('lInfo').onclick = () => zeigeHinweis($('lHinweis').hidden);
