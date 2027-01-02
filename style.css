@@ -187,5 +187,5 @@ header { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px;
 #suchTeil > #filterZeile.steht { position: sticky; top: var(--suche, 60px); z-index: 2; background: var(--grund); } #filterZeile .klappfeld { top: 100%; } #qFeld, #filterZeile.steht { box-shadow: -16px 0 var(--grund), 16px 0 var(--grund); } /* deckt auch den Rand neben der Leiste ab */ body:has(.klapp[open]) .sprung { opacity: 0; visibility: hidden; }
 #feWahl { display: grid; gap: 8px; } #feWahl button { min-height: 48px; } #dEinst #feListe { margin: 0; padding: 0; list-style: none; } #feListe button { padding: 6px 10px; font-size: 15px; min-height: 44px; } #feListe li { padding: 12px 0; border-top: 1px solid var(--linie); } #feListe li > * { display: block; overflow-wrap: anywhere; } #feListe li > .reihe { display: flex; gap: 8px; margin-top: 8px; }
 #sFehler svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .auto #feWahl button { min-height: 64px; font-size: 20px; }
-/* Im Auto ist neben der Zeit nur für einen Knopf Platz: beim Creator das Fähnchen statt Teilen */
-#spieler.auto #sSeite #sFehler { margin-left: auto; } #spieler.auto #sSeite:has(#sFehler:not([hidden])) #sTeilen { display: none; }
+/* Im Auto ist neben der Zeit nur für einen Knopf Platz: links beim Creator das Fähnchen statt Plus */
+#spieler.auto #sSeite #sFehler { order: -1; } #spieler.auto #sSeite:has(#sFehler:not([hidden])) #sMerken { display: none; }
