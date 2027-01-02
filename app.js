@@ -768,10 +768,10 @@
     const reg = await Promise.race([navigator.serviceWorker.ready, pause(15000).then(() => { throw fehler('Die App ist noch nicht bereit. Bitte neu laden und noch einmal versuchen.'); })]);
     let s = await reg.pushManager.getSubscription(); if (s && s.options && s.options.applicationServerKey && zu64(s.options.applicationServerKey) !== push.oeffentlich) { await s.unsubscribe(); s = null; }
     if (!s) try { s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: push.oeffentlich }); } catch (e) { throw fehler('Dieser Browser lässt keine Benachrichtigungen zu. Am besten klappt es mit Chrome oder der installierten App.'); }
-    const alt = pushStand(), creator = verwaltet(); if (alt.wahl === wahl && !!alt.creator === creator && alt.endpoint === s.endpoint && Date.now() - alt.zeit < 14 * 864e5) return;
-    const { endpoint, keys } = s.toJSON(), a = await legeDatei(GERAETE + 'geraete/' + eigenesGeraet() + '.json', push.token, () => JSON.stringify({ wahl, ...(creator && { creator }), sub: { endpoint, keys } }));
+    const alt = pushStand(); if (alt.wahl === wahl && alt.endpoint === s.endpoint && Date.now() - alt.zeit < 14 * 864e5) return;
+    const { endpoint, keys } = s.toJSON(), a = await legeDatei(GERAETE + 'geraete/' + eigenesGeraet() + '.json', push.token, () => JSON.stringify({ wahl, sub: { endpoint, keys } }));
     if (!a.ok) throw fehler('Die Anmeldung hat nicht geklappt (Fehler ' + a.status + '). Bitte sag einem Creator Bescheid.');
-    schreib('push', JSON.stringify({ wahl, ...(creator && { creator }), endpoint, zeit: Date.now() }));
+    schreib('push', JSON.stringify({ wahl, endpoint, zeit: Date.now() }));
   }
   async function meldeAb() {
     const war = pushStand(); if (war.endpoint) {

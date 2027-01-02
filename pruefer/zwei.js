@@ -7,7 +7,7 @@
 // Nennt das Zeichen .zwei einen YouTube-Gottesdienst der App ({ app }), wird nur verglichen: Beide Durchläufe folgen gleich aufeinander, in die App kommt nichts, die Unterschiede liegen in arbeit/ID/vergleich.json
 // Das Protokoll ist öffentlich: nur Zahlen. Der Stand liegt im Eingang: arbeit/ID/lauf1.json, frei.json, eingetragen.json, gültig nur, wenn jünger als video/ID.zwei
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), K = require('../kern.js'), U = require('./umschlag.js'), S = require('./schnell.js'), R = require('./gruendlich.js'), O = require('./offline.js'), C = require('./kapitel.js'), N = require('./nachricht.js'), OFF = require('../laptop/offline.js');
+const fs = require('node:fs'), path = require('node:path'), K = require('../kern.js'), U = require('./umschlag.js'), S = require('./schnell.js'), R = require('./gruendlich.js'), O = require('./offline.js'), C = require('./kapitel.js'), OFF = require('../laptop/offline.js');
 // Eine Stelle, die sich nicht hören lässt, wird übersprungen: Deswegen bricht kein Durchlauf ab, das Kapitel bleibt unsicher
 const versuche = async (...a) => { try { return await OFF.erkenne(...a); } catch (e) { console.log('::warning::Eine Stelle ließ sich nicht hören, sie wird übersprungen.'); return []; } };
 // Angesagt wurde nur die Nummer, und es gibt sie in beiden Büchern. Aus 5000 Gemeindeliedern: vor der Begrüßung 9 von 10 aus dem Liederschatz, zwischen Begrüßung und erster Predigt und gleich nach der letzten 97 von 100 aus dem Gesangbuch. Einzelne Strophen werden fast nur aus dem Gesangbuch gesungen
@@ -96,7 +96,6 @@ async function lauf1() {
   if ((await zeichen(id)).app) { await lege(weg(id) + 'lauf1.json', tabelle(id, g, alles)); await lege(weg(id) + 'frei.json', { aendern: [] }); return console.log('Durchlauf 1 fertig nach ' + sekunden(uhr) + '. Nur Vergleich, nichts eingetragen.'); }
   const t = tabelle(id, g, alles), ist = await C.inDieApp(id, t); await lege(weg(id) + 'lauf1.json', t); console.log('In der App: ' + ist.length + ' Einträge, davon unsicher: ' + ist.filter(k => k.unsicher).length + ', nach ' + sekunden(uhr) + '. Durchlauf 2 folgt.');
   await lege(weg(id) + 'frei.json', { aendern: [] }); // keine Freigabe mehr nötig
-  await N.meldeAlt({ id, datum: g.datum, kapitel: ist }); // Creator können prüfen; für Gottesdienste vom selben Tag hat tabelle.js schon alle benachrichtigt
 }
 
 // Edjas Berichtigungen gehen vor: Überschneidendes fällt weg, Gelöschtes kommt nicht wieder
@@ -191,10 +190,5 @@ async function mitAuftrag(was) {
   if (a.id ? !da.includes(a.id) : da.length !== 1) throw panne(a.id ? 'Dieser Gottesdienst wartet nicht auf eine Freigabe.' : 'Es warten ' + da.length + ' Gottesdienste auf die Freigabe.'); const l = Array.isArray(a.aendern) ? a.aendern : []; berichtige([], l); for (const x of l) if (!x.weg && !K.KATEGORIEN.includes(x.kat)) throw panne('Eine Berichtigung nennt eine unbekannte Art.');
   await lege(weg(a.id || da[0]) + 'frei.json', { aendern: l }); console.log('Durchlauf 2 ist freigegeben, Berichtigungen: ' + l.length);
 }
-// Letzter Schritt im Ablauf, nur nach einem Fehler oder Abbruch: Creator benachrichtigen. Welcher Gottesdienst es war, darf offen bleiben
-async function fehler() {
-  let id = ''; try { id = e.AUFTRAG ? U.oeffne(e.AUFTRAG, e.ZUGANGSCODE || '').id : stand(await C.liste('kkh-eingang'), 'lauf2').pop(); } catch (x) { /* ohne Datum */ }
-  const m = K.nurTon(id || '') && /^ton(\d{4})(\d\d)(\d\d)/.exec(id); await N.meldeFehler(m ? { id, datum: m.slice(1).join('-') } : null);
-}
 module.exports = { schlusslied, zahlwort, nummernIn, nachStelle, ansagenHoeren, versuche, vorlaeufig, erstes, passt, erfunden, vielleichtRussisch, nurGehoert, kyrillisch, anfangFehlt, besser, russisch, reicher, nachschlagen, stand, berichtige, versatz };
-if (require.main === module) ({ nachsehen, lauf1, lauf2, fehler, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });
+if (require.main === module) ({ nachsehen, lauf1, lauf2, freigeben: () => mitAuftrag('freigeben'), zeigen: () => mitAuftrag('zeigen') }[process.argv[2]] || (async () => { throw panne('Unbekannter Schritt.'); }))().catch(x => { console.log('FEHLER: ' + (x.offen ? x.message : 'unerwartet')); process.exitCode = 1; });

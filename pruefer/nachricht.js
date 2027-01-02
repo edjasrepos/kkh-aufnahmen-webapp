@@ -67,19 +67,18 @@ async function vorbei(l) {
   if (!l.length || !YT_KEY) return []; const r = await netz('https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=' + l.slice(0, 50).map(v => v.id).join(',') + '&key=' + encodeURIComponent(YT_KEY)); if (!r || !r.ok) return [];
   const fertig = ((await r.json()).items || []).filter(x => (x.snippet || {}).liveBroadcastContent === 'none' && K.ausYoutube(x).dauer > 0).map(x => x.id); return l.filter(v => fertig.includes(v.id));
 }
-// alt: ein älterer Gottesdienst, den Durchlauf 1 gerade eingetragen hat. Davon erfahren nur Creator, zum Kontrollieren
-async function melde(d, nachfragen, jetzt = Math.floor(Date.now() / 1000), alt = null) {
-  if (!PUSH_SCHLUESSEL) return; const l = alt ? [alt] : K.pushFertig(d, jetzt), offen = nachfragen ? K.pushOffen(d, jetzt) : []; if (!l.length && !offen.length) return;
+async function melde(d, nachfragen, jetzt = Math.floor(Date.now() / 1000)) {
+  if (!PUSH_SCHLUESSEL) return; const l = K.pushFertig(d, jetzt), offen = nachfragen ? K.pushOffen(d, jetzt) : []; if (!l.length && !offen.length) return;
   const e = await einstellung(); if (!e) return; let neue = null, da = null;
   for (let n = 0; ; n++) { // erst merken, dann senden: so kommt nie eine Nachricht doppelt
     if (n > 5) throw panne('Es wurde ständig gleichzeitig gespeichert.');
     const s = await api(GITHUB_TOKEN, REPO, 'tabellen/gemeldet.txt'); let schon = []; if (s.status === 200) try { schon = await K.entschluessle(s.text, ZUGANGSCODE); } catch (x) { /* anderer Zugangscode: neu beginnen */ }
     if (!n) l.push(...await vorbei(offen.filter(v => !schon.includes(v.id)))); neue = l.filter(v => !schon.includes(v.id)); if (!neue.length) return;
-    if (!da) da = (await geraete(e.token)).filter(g => !alt || g.creator === true || !e.frei); // im Testbetrieb sind nur Geräte von Creatorn angemeldet
+    if (!da) da = await geraete(e.token);
     if (!da.length) return console.log('Benachrichtigung: noch kein Gerät angemeldet.');
     if ((await api(GITHUB_TOKEN, REPO, 'tabellen/gemeldet.txt', 'PUT', { content: b64(await K.verschluessle([...schon, ...neue.map(v => v.id)].slice(-200), ZUGANGSCODE)), ...(s.sha && { sha: s.sha }) })).status === 200) break; await warte(PAUSE * (n + 1));
   }
-  for (const v of neue) { const an = da.filter(g => K.pushTag(g.wahl, v.datum)); console.log('Benachrichtigung: ' + await anAlle(e.token, an, alt ? K.pushPruefen(v) : K.pushText(v)) + ' von ' + an.length + ' Geräten erreicht.'); }
+  for (const v of neue) { const an = da.filter(g => K.pushTag(g.wahl, v.datum)); console.log('Benachrichtigung: ' + await anAlle(e.token, an, K.pushText(v)) + ' von ' + an.length + ' Geräten erreicht.'); }
 }
 // für die anderen Programme: Eine Panne hier darf das Eintragen nie scheitern lassen
 const meldeSicher = async (...a) => { try { await melde(...a); } catch (e) { console.log('::warning::Benachrichtigung: ' + (e.eigen ? e.message : 'Unerwarteter Fehler.')); } };
@@ -92,13 +91,5 @@ async function probe() {
   if (!await anAlle(e.token, [g], { ...t, titel: 'Test: ' + t.titel, id: v.id })) throw panne('Der Push-Dienst hat die Testnachricht nicht angenommen.');
   await api(GITHUB_TOKEN, REPO, 'tabellen/probe.txt', 'DELETE', { sha: s.sha }); console.log('Testnachricht verschickt.'); // daran erkennt die App, dass es geklappt hat
 }
-const meldeAlt = v => meldeSicher(null, false, undefined, v);
-// Ein Lauf ist gescheitert: an alle Creator, auch donnerstags. v: { id, datum } oder null, wenn unklar ist, welcher Gottesdienst es war
-async function meldeFehler(v) {
-  try {
-    if (!PUSH_SCHLUESSEL) return; const e = await einstellung(); if (!e) return; const an = (await geraete(e.token)).filter(g => g.creator === true || !e.frei); if (!an.length) return console.log('Benachrichtigung: noch kein Gerät angemeldet.');
-    console.log('Benachrichtigung: ' + await anAlle(e.token, an, K.pushFehler(v)) + ' von ' + an.length + ' Geräten erreicht.');
-  } catch (x) { console.log('::warning::Benachrichtigung: ' + (x.eigen ? x.message : 'Unerwarteter Fehler.')); }
-}
-module.exports = { melde, meldeSicher, meldeAlt, meldeFehler, verschluessle, ausweis, paar, gutesGeraet };
+module.exports = { melde, meldeSicher, verschluessle, ausweis, paar, gutesGeraet };
 if (require.main === module) probe().catch(e => { console.log('::error::' + (e.eigen ? e.message : 'Unerwarteter Fehler.')); process.exit(1); });

@@ -38,10 +38,10 @@ async function haus() {
     const j = JSON.parse(roh); if ((x || {}).sha !== j.sha) return gib(409); if (q.method === 'DELETE') f.delete(k); else lege(k, Buffer.from(j.content, 'base64').toString()); gib(200, { content: {} });
   }); }).listen(0);
   const vorn = "const f=fetch;globalThis.fetch=(u,o)=>f(String(u).replace(/^https:\\/\\/[^/]+/,'http://localhost:" + srv.address().port + "'),o)";
-  const lauf = async (was, env = {}) => { const p = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(vorn), ...(was[0] === '-e' ? was : [path.join(__dirname, '../pruefer', was[0]), ...was.slice(1)])], { env: { PATH: process.env.PATH, REPO: 'x/y', GITHUB_TOKEN: 't', ZUGANGSCODE: code, YT_KEY: 'k', PAUSE_MS: '5', PUSH_SCHLUESSEL: vapid.getPrivateKey('base64url'), ...env } }); let aus = ''; p.stdout.on('data', x => aus += x); p.stderr.on('data', x => aus += x); const ende = await new Promise(g => p.on('close', g)); a.ok(!/GEHEIM|[A-D]{11}|20\d\d-\d\d|googleapis|geraeteschl/.test(aus) && !aus.includes(code), 'nichts Vertrauliches: ' + aus); return { aus, ende, post: post.splice(0) }; };
+  const lauf = async (was, env = {}) => { const p = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(vorn), path.join(__dirname, '../pruefer', was[0]), ...was.slice(1)], { env: { PATH: process.env.PATH, REPO: 'x/y', GITHUB_TOKEN: 't', ZUGANGSCODE: code, YT_KEY: 'k', PAUSE_MS: '5', PUSH_SCHLUESSEL: vapid.getPrivateKey('base64url'), ...env } }); let aus = ''; p.stdout.on('data', x => aus += x); p.stderr.on('data', x => aus += x); const ende = await new Promise(g => p.on('close', g)); a.ok(!/GEHEIM|[A-D]{11}|20\d\d-\d\d|googleapis|geraeteschl/.test(aus) && !aus.includes(code), 'nichts Vertrauliches: ' + aus); return { aus, ende, post: post.splice(0) }; };
   const daten = async d => lege(D + 'daten.txt', await K.verschluessle(K.sauberDaten(d), code)), geraet = (g, name) => lege(G + 'geraete/' + name.padEnd(22, 'x') + '.json', JSON.stringify({ wahl: g.wahl, sub: g.sub }));
   lege(D + 'benachrichtigung.txt', await K.verschluessle({ token: 'geraeteschluessel', oeffentlich: vapid.getPublicKey('base64url'), frei: false }, code));
-  return { code, oeffentlich: vapid.getPublicKey('base64url'), f, D, G, lege, lauf, daten, geraet, status, live: x => { laeuft = x; }, zu: () => srv.close(), tabelle: t => { lege(D + 'tabellen/eingang.txt', U.verschliesse(t, U.adresse(code))); return lauf(['tabelle.js']); } };
+  return { code, f, D, G, lege, lauf, daten, geraet, status, live: x => { laeuft = x; }, zu: () => srv.close(), tabelle: t => { lege(D + 'tabellen/eingang.txt', U.verschliesse(t, U.adresse(code))); return lauf(['tabelle.js']); } };
 }
 const tab = (id, datum, dauer) => ({ kkhTabelle: 1, gottesdienste: [{ id, neu: true, name: 'GEHEIM', datum, ...(dauer && { dauer }), kapitel: [{ von: '0:25', bis: '4:43', kat: 'Chorlied', titel: 'GEHEIM' }] }] });
 test('Letzte Tabelle vom Laptop: genau eine Nachricht, und zwar erst am Ende', async () => {
@@ -53,26 +53,6 @@ test('Letzte Tabelle vom Laptop: genau eine Nachricht, und zwar erst am Ende', a
     const an = r.post.map(p => p[0]).sort(); a.deepEqual(an, K.pushTag('tage', heute) ? ['eins', 'weg', 'zwei'] : ['eins', 'weg']); const p = r.post.find(p => p[0] === 'eins'), n = eins.lies(p[1]); a.equal(n.titel, 'Gottesdienst ist fertig'); a.match(n.text, / · 1 Eintrag$/); a.equal(n.id, 'AAAAAAAAAAA'); a.equal(p[2]['content-encoding'], 'aes128gcm'); a.equal(p[2].ttl, '86400');
     a.ok(![...h.f.keys()].some(k => /geraete\/weg/.test(k)), 'abgemeldetes Gerät gelöscht'); r = await h.tabelle(tab('AAAAAAAAAAA', heute, 6001)); a.equal(r.post.length, 0, 'nicht doppelt');
     r = await h.tabelle(tab('BBBBBBBBBBB', vor(5), 6000)); a.equal(r.post.length, 0, 'ältere Aufnahme'); r = await h.lauf(['pruefe.js', 'taeglich']); a.equal(r.post.length, 0, r.aus);
-  } finally { h.zu(); }
-});
-test('Älterer Gottesdienst nach Durchlauf 1: nur Creator, genau einmal', async () => {
-  const h = await haus(), eins = handy('alle', 'eins'), zwei = handy('alle', 'zwei'), don = handy('tage', 'don'), alt = d => ['-e', 'require(' + JSON.stringify(path.join(__dirname, '../pruefer/nachricht.js')) + ').meldeAlt(' + JSON.stringify({ id: 'ton' + d.replace(/-/g, ''), datum: d, kapitel: [{ unsicher: true }, {}, {}] }) + ')'];
-  const einst = async frei => h.lege(h.D + 'benachrichtigung.txt', await K.verschluessle({ ...JSON.parse(JSON.stringify(await K.entschluessle(h.f.get(h.D + 'benachrichtigung.txt').t, h.code))), frei }, h.code));
-  try {
-    let r = await h.lauf(alt('2022-10-02')); a.match(r.aus, /noch kein Gerät/); h.geraet(zwei, 'zwei'); await einst(true); r = await h.lauf(alt('2022-10-02')); a.equal(r.post.length, 0, 'freigeschaltet: Nutzer erfahren nichts'); a.match(r.aus, /noch kein Gerät/);
-    h.lege(h.G + 'geraete/' + 'eins'.padEnd(22, 'x') + '.json', JSON.stringify({ wahl: 'alle', creator: true, sub: eins.sub })); h.lege(h.G + 'geraete/' + 'don'.padEnd(22, 'x') + '.json', JSON.stringify({ wahl: 'tage', creator: true, sub: don.sub }));
-    r = await h.lauf(alt('2022-10-02')); a.deepEqual(r.post.map(p => p[0]).sort(), ['don', 'eins']); a.deepEqual(eins.lies(r.post.find(p => p[0] === 'eins')[1]), { titel: 'Neuer Gottesdienst zum Prüfen', text: 'Erntedank, 02.10.2022 · 3 Kapitel, 1 unsicher', id: 'ton20221002' });
-    r = await h.lauf(alt('2022-10-02')); a.equal(r.post.length, 0, 'nicht doppelt'); r = await h.lauf(alt('2022-10-06')); a.deepEqual(r.post.map(p => p[0]), ['eins'], 'Donnerstag nur bei „Alle“');
-    await einst(false); r = await h.lauf(alt('2022-09-25')); a.deepEqual(r.post.map(p => p[0]).sort(), ['don', 'eins', 'zwei'], 'Testbetrieb: alle Geräte gehören Creatorn');
-  } finally { h.zu(); }
-});
-test('Gescheiterter Lauf: alle Creator, auch donnerstags, sonst niemand', async () => {
-  const h = await haus(), eins = handy('alle', 'eins'), don = handy('tage', 'don'), zwei = handy('alle', 'zwei'), leg = (g, n, creator) => h.lege(h.G + 'geraete/' + n.padEnd(22, 'x') + '.json', JSON.stringify({ wahl: g.wahl, ...(creator && { creator }), sub: g.sub }));
-  try {
-    h.lege(h.D + 'benachrichtigung.txt', await K.verschluessle({ token: 'geraeteschluessel', oeffentlich: h.oeffentlich, frei: true }, h.code)); leg(eins, 'eins', true); leg(don, 'don', true); leg(zwei, 'zwei');
-    const env = { AUFTRAG: U.verschliesse({ id: 'ton20221006' }, U.adresse(h.code)) }; let r = await h.lauf(['zwei.js', 'fehler'], env); a.equal(r.ende, 0, r.aus); a.deepEqual(r.post.map(p => p[0]).sort(), ['don', 'eins']);
-    a.deepEqual(eins.lies(r.post.find(p => p[0] === 'eins')[1]), { titel: 'Auswertung gescheitert', text: 'Donnerstag, 06.10.2022. Sag bitte Claude Bescheid.', id: 'fehlerton20221006' });
-    r = await h.lauf(['zwei.js', 'fehler'], { AUFTRAG: 'kaputt' }); a.equal(r.post.length, 2); a.equal(don.lies(r.post.find(p => p[0] === 'don')[1]).text, 'Sag bitte Claude Bescheid.');
   } finally { h.zu(); }
 });
 test('Pannen lassen das Eintragen nie scheitern', async () => {

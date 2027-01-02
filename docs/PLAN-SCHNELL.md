@@ -108,8 +108,7 @@ Nicht nötig: Folien grau machen, dort sieht Claude das Bild selbst. Ohne Claude
 3. Altbestand, der noch nicht in der App ist, einspielen (nur Ton).
 4. Ein Creator prüft mit Hilfe von Claude, vor allem die unsicheren Kapitel.
 5. Danach neue Gottesdienste: Link in der App für die Liveübertragung, nach dem Hochladen der Videodatei Kapitel aus Durchlauf 1 und Benachrichtigung, Durchlauf 2 berichtigt.
-6. Benachrichtigung nach Durchlauf 1 auch für ältere Gottesdienste, nur an Creator (`meldeAlt`). Sind Benachrichtigungen für alle freigeschaltet, braucht es das Kennzeichen `creator` am Gerät aus der neuen App-Version. Bisher galt nur der Gottesdienst vom selben Tag.
-   Creator bekommen nur eine Nachricht nach Durchlauf 1 und bei einem Fehler (`zwei.js fehler`, letzter Schritt im Ablauf), nicht nach Durchlauf 2 oder bei Änderungen von Hand.
+6. Keine eigenen Nachrichten an Creator. Alle bekommen dieselben, nur für aktuelle Gottesdienste.
 
 Das erste Gemeindelied (Beginn in der ersten Minute) bleibt immer „unsicher“, weil die Übertragung oft mitten im Lied beginnt. Es kommt nicht auf die Prüfliste und wird in Durchlauf 2 nicht nachgehört.
 
