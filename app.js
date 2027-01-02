@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.39'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.40'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -788,14 +788,14 @@
   async function traegtEin(wahl) {
     const reg = await Promise.race([navigator.serviceWorker.ready, pause(15000).then(() => { throw fehler('Die App ist noch nicht bereit. Bitte neu laden und noch einmal versuchen.'); })]);
     let s = await reg.pushManager.getSubscription(); if (s && s.options && s.options.applicationServerKey && zu64(s.options.applicationServerKey) !== push.oeffentlich) { await s.unsubscribe(); s = null; }
-    const alt = pushStand(), url = GERAETE + 'geraete/' + eigenesGeraet() + '.json', bekannt = !!s && alt.endpoint === s.endpoint; let neu = false;
+    const alt = pushStand(), url = GERAETE + 'geraete/' + eigenesGeraet() + '.json', bekannt = !!s && alt.endpoint === s.endpoint, creator = verwaltet(); let neu = false; // creator: bekommt auch Nachrichten über eingespielte ältere Gottesdienste
     if (bekannt) {
       const a = await hole(url, { headers: { Authorization: 'Bearer ' + push.token, Accept: 'application/vnd.github+json' } }); if (!a.ok && a.status !== 404) throw fehler('Die Anmeldung ließ sich nicht prüfen (Fehler ' + a.status + '). Bitte später noch einmal versuchen.');
       if (!a.ok) { await s.unsubscribe(); s = null; neu = true; }
-      else { let g = null; try { g = json(atob(json(a.text).content.replace(/\s/g, ''))); } catch (e) { /* unlesbar: neu eintragen */ } if (g && g.wahl === wahl && g.sub && g.sub.endpoint === s.endpoint && alt.wahl === wahl && Date.now() - alt.zeit < 14 * 864e5) return false; }
+      else { let g = null; try { g = json(atob(json(a.text).content.replace(/\s/g, ''))); } catch (e) { /* unlesbar: neu eintragen */ } if (g && g.wahl === wahl && !!g.creator === creator && g.sub && g.sub.endpoint === s.endpoint && alt.wahl === wahl && Date.now() - alt.zeit < 14 * 864e5) return false; }
     }
     if (!s) try { s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: push.oeffentlich }); } catch (e) { throw fehler('Dieser Browser lässt keine Benachrichtigungen zu. Am besten klappt es mit Chrome oder der installierten App.'); }
-    const { endpoint, keys } = s.toJSON(), a = await legeDatei(url, push.token, () => JSON.stringify({ wahl, sub: { endpoint, keys } }));
+    const { endpoint, keys } = s.toJSON(), a = await legeDatei(url, push.token, () => JSON.stringify({ wahl, ...(creator && { creator }), sub: { endpoint, keys } }));
     if (!a.ok) throw fehler('Die Anmeldung hat nicht geklappt (Fehler ' + a.status + '). Bitte sag einem Creator Bescheid.');
     schreib('push', JSON.stringify({ wahl, endpoint, zeit: Date.now() })); return neu;
   }
