@@ -105,6 +105,10 @@
     <div class="reihe"><button type="button" id="kopieren">Einladungslink kopieren</button></div>
     <p class="leise">Soll ein alter Link nicht mehr gelten, ändere den Zugangscode. Danach brauchen alle einen neuen Link.</p>
     <div class="reihe"><button type="button" id="neuerCode" class="gefahr">Zugangscode ändern</button></div></details>
+  <details class="gruppe" id="gFehler" hidden><summary>Gemerkte Fehler<span id="feZahl"></span></summary>
+    <p class="leise">Nur für Creator und nur auf diesem Gerät. Neue merkst du mit dem Fähnchen im Player, auch im Auto, oder bei einem Eintrag im Menü ⋮ mit „Fehler merken“.</p>
+    <p id="feLeer">Noch keine Fehler gemerkt.</p><ol id="feListe"></ol>
+    <div class="reihe"><button type="button" id="feKopieren" hidden>Liste kopieren</button></div></details>
   <details class="gruppe" id="pruefen" hidden><summary>Schreibfehler finden</summary>
     <p class="leise">Kopiert eine Liste aller Bezeichnungen und auffälligen Titel. So findest du Tippfehler und falsch einsortierte Einträge. In der App ändert sich dadurch nichts.</p>
     <div class="reihe"><button type="button" id="pKopieren">Liste kopieren</button></div><textarea id="pText" rows="8" readonly hidden aria-label="Liste zum Prüfen"></textarea></details>
@@ -143,6 +147,12 @@
 <dialog id="dMerken" aria-labelledby="mTitel"><form id="fMerken"><h2 id="mTitel"></h2><div id="mListen"></div>
   <label for="mName">Neue Playlist</label><input id="mName" maxlength="60" autocomplete="off" placeholder="z. B. Chorlieder"><p class="fehler" id="mFehler" role="alert"></p>
   <div class="reihe"><button class="haupt">Speichern</button><button type="button" data-zu>Abbrechen</button></div></form></dialog>
+
+<dialog id="dFehler" aria-labelledby="feTitel"><form id="fFehler"><h2 id="feTitel">Fehler merken</h2><p id="feInfo" class="leise"></p>
+  <div id="feWahl" role="group" aria-label="Was stimmt nicht?"></div>
+  <label for="feText">Eigener Text</label><textarea id="feText" rows="2" maxlength="500"></textarea><p class="leise">Er geht auch mit, wenn du danach oben tippst.</p>
+  <p class="fehler" id="feFehler" role="alert"></p>
+  <div class="reihe"><button class="haupt">Eigenen Text merken</button><button type="button" data-zu>Abbrechen</button></div></form></dialog>
 
 <dialog id="dTempo" aria-labelledby="teTitel"><h2 id="teTitel">Geschwindigkeit</h2><div id="teListe"></div></dialog>
 <dialog id="dMenue" aria-labelledby="meTitel"><h2 id="meTitel"></h2><p id="meInfo" class="leise"></p><div id="mePunkte"></div><button type="button" data-zu>Abbrechen</button></dialog>
