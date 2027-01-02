@@ -67,8 +67,9 @@ async function vorbei(l) {
   if (!l.length || !YT_KEY) return []; const r = await netz('https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=' + l.slice(0, 50).map(v => v.id).join(',') + '&key=' + encodeURIComponent(YT_KEY)); if (!r || !r.ok) return [];
   const fertig = ((await r.json()).items || []).filter(x => (x.snippet || {}).liveBroadcastContent === 'none' && K.ausYoutube(x).dauer > 0).map(x => x.id); return l.filter(v => fertig.includes(v.id));
 }
-async function melde(d, nachfragen, jetzt = Math.floor(Date.now() / 1000)) {
-  if (!PUSH_SCHLUESSEL) return; const l = K.pushFertig(d, jetzt), offen = nachfragen ? K.pushOffen(d, jetzt) : []; if (!l.length && !offen.length) return;
+// vorher: Stand vor einer Tabelle. Ältere Gottesdienste, die damit neu sind, erfahren nur Creator, dafür auch donnerstags
+async function melde(d, nachfragen, vorher = [], jetzt = Math.floor(Date.now() / 1000)) {
+  if (!PUSH_SCHLUESSEL) return; const alte = K.pushAlt(d, vorher, jetzt), l = [...K.pushFertig(d, jetzt), ...alte], offen = nachfragen ? K.pushOffen(d, jetzt) : []; if (!l.length && !offen.length) return;
   const e = await einstellung(); if (!e) return; let neue = null, da = null;
   for (let n = 0; ; n++) { // erst merken, dann senden: so kommt nie eine Nachricht doppelt
     if (n > 5) throw panne('Es wurde ständig gleichzeitig gespeichert.');
@@ -78,7 +79,7 @@ async function melde(d, nachfragen, jetzt = Math.floor(Date.now() / 1000)) {
     if (!da.length) return console.log('Benachrichtigung: noch kein Gerät angemeldet.');
     if ((await api(GITHUB_TOKEN, REPO, 'tabellen/gemeldet.txt', 'PUT', { content: b64(await K.verschluessle([...schon, ...neue.map(v => v.id)].slice(-200), ZUGANGSCODE)), ...(s.sha && { sha: s.sha }) })).status === 200) break; await warte(PAUSE * (n + 1));
   }
-  for (const v of neue) { const an = da.filter(g => K.pushTag(g.wahl, v.datum)); console.log('Benachrichtigung: ' + await anAlle(e.token, an, K.pushText(v)) + ' von ' + an.length + ' Geräten erreicht.'); }
+  for (const v of neue) { const an = da.filter(g => alte.includes(v) ? g.creator === true || !e.frei : K.pushTag(g.wahl, v.datum)) /* im Testbetrieb sind nur Creator angemeldet */; console.log('Benachrichtigung: ' + await anAlle(e.token, an, K.pushText(v)) + ' von ' + an.length + ' Geräten erreicht.'); }
 }
 // für die anderen Programme: Eine Panne hier darf das Eintragen nie scheitern lassen
 const meldeSicher = async (...a) => { try { await melde(...a); } catch (e) { console.log('::warning::Benachrichtigung: ' + (e.eigen ? e.message : 'Unerwarteter Fehler.')); } };

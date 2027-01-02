@@ -39,8 +39,8 @@ async function haus() {
   }); }).listen(0);
   const vorn = "const f=fetch;globalThis.fetch=(u,o)=>f(String(u).replace(/^https:\\/\\/[^/]+/,'http://localhost:" + srv.address().port + "'),o)";
   const lauf = async (was, env = {}) => { const p = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(vorn), path.join(__dirname, '../pruefer', was[0]), ...was.slice(1)], { env: { PATH: process.env.PATH, REPO: 'x/y', GITHUB_TOKEN: 't', ZUGANGSCODE: code, YT_KEY: 'k', PAUSE_MS: '5', PUSH_SCHLUESSEL: vapid.getPrivateKey('base64url'), ...env } }); let aus = ''; p.stdout.on('data', x => aus += x); p.stderr.on('data', x => aus += x); const ende = await new Promise(g => p.on('close', g)); a.ok(!/GEHEIM|[A-D]{11}|20\d\d-\d\d|googleapis|geraeteschl/.test(aus) && !aus.includes(code), 'nichts Vertrauliches: ' + aus); return { aus, ende, post: post.splice(0) }; };
-  const daten = async d => lege(D + 'daten.txt', await K.verschluessle(K.sauberDaten(d), code)), geraet = (g, name) => lege(G + 'geraete/' + name.padEnd(22, 'x') + '.json', JSON.stringify({ wahl: g.wahl, sub: g.sub }));
-  lege(D + 'benachrichtigung.txt', await K.verschluessle({ token: 'geraeteschluessel', oeffentlich: vapid.getPublicKey('base64url'), frei: false }, code));
+  const daten = async d => lege(D + 'daten.txt', await K.verschluessle(K.sauberDaten(d), code)), geraet = (g, name) => lege(G + 'geraete/' + name.padEnd(22, 'x') + '.json', JSON.stringify({ wahl: g.wahl, ...(g.creator && { creator: true }), sub: g.sub }));
+  lege(D + 'benachrichtigung.txt', await K.verschluessle({ token: 'geraeteschluessel', oeffentlich: vapid.getPublicKey('base64url'), frei: true }, code)); // freigeschaltet: Geräte ohne Zeichen gehören Hörern
   return { code, f, D, G, lege, lauf, daten, geraet, status, live: x => { laeuft = x; }, zu: () => srv.close(), tabelle: t => { lege(D + 'tabellen/eingang.txt', U.verschliesse(t, U.adresse(code))); return lauf(['tabelle.js']); } };
 }
 const tab = (id, datum, dauer) => ({ kkhTabelle: 1, gottesdienste: [{ id, neu: true, name: 'GEHEIM', datum, ...(dauer && { dauer }), kapitel: [{ von: '0:25', bis: '4:43', kat: 'Chorlied', titel: 'GEHEIM' }] }] });
@@ -53,6 +53,17 @@ test('Letzte Tabelle vom Laptop: genau eine Nachricht, und zwar erst am Ende', a
     const an = r.post.map(p => p[0]).sort(); a.deepEqual(an, K.pushTag('tage', heute) ? ['eins', 'weg', 'zwei'] : ['eins', 'weg']); const p = r.post.find(p => p[0] === 'eins'), n = eins.lies(p[1]); a.equal(n.titel, 'Gottesdienst ist fertig'); a.match(n.text, / · 1 Eintrag$/); a.equal(n.id, 'AAAAAAAAAAA'); a.equal(p[2]['content-encoding'], 'aes128gcm'); a.equal(p[2].ttl, '86400');
     a.ok(![...h.f.keys()].some(k => /geraete\/weg/.test(k)), 'abgemeldetes Gerät gelöscht'); r = await h.tabelle(tab('AAAAAAAAAAA', heute, 6001)); a.equal(r.post.length, 0, 'nicht doppelt');
     r = await h.tabelle(tab('BBBBBBBBBBB', vor(5), 6000)); a.equal(r.post.length, 0, 'ältere Aufnahme'); r = await h.lauf(['pruefe.js', 'taeglich']); a.equal(r.post.length, 0, r.aus);
+  } finally { h.zu(); }
+});
+test('Älterer Gottesdienst neu in der App: genau eine Nachricht, nur an Creator', async () => {
+  const h = await haus(), cr = { ...handy('tage', 'creator'), creator: true }, alt = '2022-10-06', an = async t => { const r = await h.tabelle(t); a.equal(r.ende, 0, r.aus); return r.post.map(p => p[0] + ': ' + cr.lies(p[1]).text); }; // ein gewöhnlicher Donnerstag
+  const ohneNeu = id => { const t = tab(id, alt); delete t.gottesdienste[0].neu; return t; }, eine = ['creator: Donnerstag, 06.10.2022 · 1 Eintrag'];
+  try {
+    h.geraet(handy('alle', 'hoerer'), 'hoerer'); h.geraet(cr, 'creator'); await h.daten({ videos: [{ id: 'DDDDDDDDDDD', titel: 'GEHEIM', datum: alt, kapitel: K.kapitelAus('0:00 Orchester') }], ohne: [{ id: 'CCCCCCCCCCC', titel: 'GEHEIM', datum: alt }] });
+    a.deepEqual(await an(tab('AAAAAAAAAAA', alt, 6000)), eine, 'auf einmal'); a.deepEqual(await an(tab('AAAAAAAAAAA', alt, 6001)), [], 'nicht doppelt');
+    a.deepEqual(await an(tab('BBBBBBBBBBB', alt)), [], 'noch nicht fertig'); a.deepEqual(await an(tab('BBBBBBBBBBB', alt, 6000)), eine, 'nach und nach');
+    a.deepEqual(await an(ohneNeu('CCCCCCCCCCC')), eine, 'stand schon ohne Kapitel in der Liste'); a.deepEqual(await an(ohneNeu('DDDDDDDDDDD')), [], 'hatte schon Kapitel: nur berichtigt');
+    const r = await h.tabelle(tab('ABCDABCDABC', heute, 6000)); a.ok(r.post.some(p => p[0] === 'hoerer'), 'aktuelle weiter an alle');
   } finally { h.zu(); }
 });
 test('Pannen lassen das Eintragen nie scheitern', async () => {
