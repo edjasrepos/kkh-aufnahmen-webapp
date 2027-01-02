@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.42'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.43'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -294,12 +294,22 @@
     const b = el('button', null, 'punkte'); b.type = 'button'; b.setAttribute('aria-label', 'Mehr: ' + titel); b.append(symbol('M12 3.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 16.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4'));
     b.onclick = () => zeigeMenue(titel, info, eintraege()); return b;
   }
-  const aktionen = (v, k, alle) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], verwaltet() && ['Fehler merken', () => oeffneFehler(stueck(v, k, alle))], ['Teilen', () => teileStueck(stueck(v, k, alle))]];
-  // Drei Punkte im großen Player: dasselbe Menü wie in der Liste und der Weg zum Gottesdienst
+  // Ein Menü für jeden Eintrag, gleich unter Aufnahmen, in Playlists und im Player. s: das Stück; gibt es den Eintrag nicht mehr, bleibt nur, was ohne ihn geht
+  const menueInfo = s => [s.info, K.zeit(s.t)].filter(Boolean).join(' · ');
+  function aktionen(s) {
+    const v = daten.videos.find(x => x.id === s.video), k = v && sicht(v).find(x => x.id === s.kid);
+    return [
+      sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)],
+      k && ['Zu Playlist hinzufügen', () => oeffneMerken(v, k)],
+      k && [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)],
+      k && verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)],
+      verwaltet() && ['Fehler merken', () => oeffneFehler(s)],
+      ['Teilen', () => teileStueck(s)]];
+  }
+  // Drei Punkte im großen Player
   { const b = punkte('', '', () => []); b.id = 'sMehr'; b.title = 'Mehr'; b.setAttribute('aria-label', 'Mehr zum Eintrag im Player'); const d = el('div'); d.id = 'sSeite'; d.append(b); $('sText').after(d);
     b.onclick = () => {
-      const s = Spieler.gezeigt(); if (!s) return; const v = daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid);
-      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(' · '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle) : [verwaltet() && ['Fehler merken', () => oeffneFehler(s)], ['Teilen', () => teileStueck(s)]])]);
+      const s = Spieler.gezeigt(); if (s) zeigeMenue(s.titel, menueInfo(s), aktionen(s));
     }; }
   let gesucht = ''; // dieser Gottesdienst steht vollständig in der Liste, auch wenn Suche oder Filter ihn sonst ausblenden
   function zeigeGottesdienst(s) {
@@ -482,7 +492,7 @@
       }; const pk = ganzKnopf(v, l); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
       kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && !K.nurTon(v.id) && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
-        const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
+        const i = alle.findIndex(x => x.id === k.id), st = stueck(v, k, alle), { t: start, ende } = st, li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
         const kopf = el('strong', k.titel || anzeige(k.art) || 'Ohne Bezeichnung'); d.append(kopf);
         if (suche && k.titel) kopf.replaceChildren(...K.abweichend(suche, k.titel).map(([t, ab]) => ab ? el('span', t, 'anders') : t));
@@ -493,7 +503,7 @@
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
         kn.append(plus(name, () => oeffneMerken(v, k)));
-        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => aktionen(v, k, alle)));
+        kn.append(p, punkte(name, menueInfo(st), () => aktionen(st)));
         li.append(a, kn); return li;
       };
       b.fuelle = () => {
@@ -617,9 +627,10 @@
         const li = el('li'), k = st[i], name = k ? k.titel : 'Nicht mehr vorhanden', t = el('button', null, 'lied'), kn = el('div', null, 'knoepfe'), schiebe = j => { l.lieder.splice(j, 0, ...l.lieder.splice(i, 1)); neu(); };
         t.append(el('strong', name), el('span', k ? k.info : '', 'leise')); t.type = 'button'; t.disabled = !k;
         if (k) { const p = spielknopf(k.video, k.kid, name, () => Spieler.spiele(da, da.indexOf(k), melde)); t.onclick = () => p.click(); kn.append(p); }
-        kn.append(punkte(name, l.name, () => {
-          if (l.fest) return [['Zu Playlist hinzufügen', () => zeigeMerken([{ ...s }], name)], ['Teilen', () => teileStueck(k)]];
-          return [i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)], k && ['Teilen', () => teileStueck(k)], ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']]; }));
+        // In eigenen Playlists kommt unten dazu, was nur diese Playlist betrifft
+        kn.append(punkte(name, k ? menueInfo(k) : l.name, () => [...(k ? aktionen(k) : []), ...(l.fest ? [] : [
+          i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)],
+          ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']])]));
         li.append(t, kn); return li;
       };
       const fuelle = bis => {
