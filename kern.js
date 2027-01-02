@@ -13,10 +13,6 @@
     return [...new Set([...String(text).matchAll(r)].map(m => m[1]))];
   }
   const ytLink = (id, t) => 'https://www.youtube.com/watch?v=' + id + (t ? '&t=' + t + 's' : '');
-  // Android: Paket gezielt starten; fehlt es, öffnet der Browser die Ausweichadresse
-  // YouTube über das eigene Schema: https-Links bekommt die App nur, wenn sie in Android dafür freigegeben ist
-  const YT_APP = 'com.google.android.youtube';
-  const intent = (id, t, paket, ausweich) => 'intent://' + ytLink(id, t).slice(8) + '#Intent;scheme=' + (paket === YT_APP ? 'vnd.youtube' : 'https') + ';action=android.intent.action.VIEW;package=' + paket + ';S.browser_fallback_url=' + encodeURIComponent(ausweich) + ';end';
 
   // ---------- Zeit und Datum ----------
   const zeit = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), z = x => String(x).padStart(2, '0'); return h ? h + ':' + z(m) + ':' + z(s % 60) : m + ':' + z(s % 60); };
@@ -480,6 +476,6 @@
     return erg.sort((x, y) => x.von - y.von);
   }
 
-  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushFertig, pushAlt, pushOffen, gruppen, ohneNummer, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, wann, unterzeile, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushFertig, pushAlt, pushOffen, gruppen, ohneNummer, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, erkenne, zeit, sekunden, datumAus, feiertag, anlass, wann, unterzeile, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);

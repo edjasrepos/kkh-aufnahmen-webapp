@@ -1,7 +1,7 @@
 // Oberfläche, Laden und Speichern. Die Daten liegen verschlüsselt im öffentlichen Repo; lesbar nur mit Zugangscode.
 'use strict';
 (() => {
-  const VERSION = '4.40'; // bei jeder Änderung hochzählen, zusammen mit sw.js
+  const VERSION = '4.41'; // bei jeder Änderung hochzählen, zusammen mit sw.js
   const K = Kern, REPO = 'edjasrepos/kkh-aufnahmen-daten', DATEI = 'daten.txt';
   const API = 'https://api.github.com/repos/' + REPO + '/contents/' + DATEI, ROH = 'https://raw.githubusercontent.com/' + REPO + '/main/' + DATEI, TONROH = 'https://raw.githubusercontent.com/' + REPO + '/main/ton/zugang.txt';
   const $ = id => document.getElementById(id);
@@ -205,19 +205,7 @@
     return [a, b, a && b ? (a === b ? kurz(a) : kurz(a) + ' bis ' + kurz(b)) : a ? 'ab ' + kurz(a) : 'bis ' + kurz(b)];
   }
 
-  // ---------- Öffnen ----------
-  const android = /Android/i.test(navigator.userAgent);
   const heim = () => location.origin + location.pathname;
-  const ziel = { yt: (id, t) => K.intent(id, t, K.YT_APP, K.ytLink(id, t)), brave: (id, t) => K.intent(id, t, 'com.brave.browser', heim() + '#o=' + id + '.' + t) };
-  function setzeLink(a, id, t, wie) {
-    const w = wie || lies('oeffnen');
-    if (android && ziel[w]) { a.href = ziel[w](id, t); return a; }
-    a.href = K.ytLink(id, t); a.target = '_blank'; a.rel = 'noopener';
-    if (android && !wie) a.onclick = e => { e.preventDefault(); setTimeout(() => waehle(id, t)); }; // erst ein offenes Menü schließen lassen
-    return a;
-  }
-  // Eigene Auswahl, weil die von Android die YouTube-App nicht immer anbietet
-  const waehle = (id, t, info) => zeigeMenue('Öffnen mit', info || 'Fest einstellen kannst du das in den Einstellungen.', [['YouTube-App', 'yt'], ['Brave', 'brave'], ['Browser', 'web']].map(([name, w]) => [setzeLink(el('a', name), id, t, w)]));
 
   // ---------- Anzeige ----------
   if (verwaltet()) vorschlaege = []; // Verwalter speichern direkt
@@ -306,12 +294,12 @@
     const b = el('button', null, 'punkte'); b.type = 'button'; b.setAttribute('aria-label', 'Mehr: ' + titel); b.append(symbol('M12 3.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4M12 16.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4'));
     b.onclick = () => zeigeMenue(titel, info, eintraege()); return b;
   }
-  const aktionen = (v, k, alle, extern) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], !K.nurTon(v.id) && [extern], ['Teilen', () => teileStueck(stueck(v, k, alle))]];
+  const aktionen = (v, k, alle) => [['In Playlist merken', () => oeffneMerken(v, k)], [verwaltet() ? 'Eintrag ändern' : 'Änderung vorschlagen', () => oeffneKapitel(v, k)], verwaltet() && k.unsicher && ['Stimmt so', () => bestaetige(v, k)], ['Teilen', () => teileStueck(stueck(v, k, alle))]];
   // Drei Punkte im großen Player: dasselbe Menü wie in der Liste und der Weg zum Gottesdienst
   { const b = punkte('', '', () => []); b.id = 'sMehr'; b.title = 'Mehr'; b.setAttribute('aria-label', 'Mehr zum Eintrag im Player'); const d = el('div'); d.id = 'sSeite'; d.append(b); $('sText').after(d);
     b.onclick = () => {
-      const s = Spieler.gezeigt(); if (!s) return; const v = daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid), extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, s.video, s.t);
-      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(' · '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle, extern) : [!K.nurTon(s.video) && [extern], ['Teilen', () => teileStueck(s)]])]);
+      const s = Spieler.gezeigt(); if (!s) return; const v = daten.videos.find(x => x.id === s.video), alle = v && sicht(v), k = alle && alle.find(x => x.id === s.kid);
+      zeigeMenue(s.titel, [s.info, K.zeit(s.t)].filter(Boolean).join(' · '), [sichtbare().some(x => x.id === s.video) && ['Gottesdienst anzeigen', () => zeigeGottesdienst(s)], ...(k ? aktionen(v, k, alle) : [['Teilen', () => teileStueck(s)]])]);
     }; }
   let gesucht = ''; // dieser Gottesdienst steht vollständig in der Liste, auch wenn Suche oder Filter ihn sonst ausblenden
   function zeigeGottesdienst(s) {
@@ -326,7 +314,7 @@
   function plus(name, tun) { const b = el('button', null, 'plus'); b.type = 'button'; b.title = 'Zur Playlist'; b.setAttribute('aria-label', 'Zur Playlist: ' + name); b.append(symbol('M12 5v14M5 12h14')); b.onclick = tun; return b; }
   function zeigeMenue(titel, info, eintraege) {
       $('meTitel').textContent = titel; $('meInfo').textContent = info;
-      $('mePunkte').replaceChildren(...eintraege.filter(Boolean).map(([was, tun, klasse]) => { if (!tun) { was.className = 'knopf'; was.addEventListener('click', () => $('dMenue').close()); return was; } const x = el('button', was, klasse); x.type = 'button'; x.onclick = () => { $('dMenue').close(); tun(); }; return x; }));
+      $('mePunkte').replaceChildren(...eintraege.filter(Boolean).map(([was, tun, klasse]) => { const x = el('button', was, klasse); x.type = 'button'; x.onclick = () => { $('dMenue').close(); tun(); }; return x; }));
       $('dMenue').showModal();
   }
   const PLAY = 'M8 4.500v15L20 12z';
@@ -490,7 +478,7 @@
         klappe().einzeln.set(v.id, !istZu(v.id)); zeigeKlappen(); spielknoepfe(); folge();
         const hoch = b.getBoundingClientRect().top - leisteUnten(); if (istZu(v.id) && hoch < 0) scrollBy(0, hoch); // mitten drin zugeklappt: bei diesem Gottesdienst bleiben
       }; const pk = ganzKnopf(v, l); if (istLive(v)) { pk.classList.add('live'); pk.append(el('span', 'Live')); } kopfz.append(pfeil, t, pk);
-      kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && !K.nurTon(v.id) && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], v.wartet && !K.nurTon(v.id) && [setzeLink(el('a', 'In YouTube oder Brave öffnen'), v.id, 0)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
+      kopfz.append(punkte(tag(v.datum), v.titel, () => [verwaltet() && !K.nurTon(v.id) && ['Mit YouTube abgleichen', () => aktualisiere([v.id])], !v.wartet && [verwaltet() ? 'Eintrag ergänzen' : 'Eintrag vorschlagen', () => oeffneKapitel(v, null)], ['Teilen', () => teileVideo(v)], verwaltet() && ['Aufnahme entfernen', () => entferne(v), 'gefahr']]));
       const zeile = k => {
         const i = alle.findIndex(x => x.id === k.id), { t: start, ende } = stueck(v, k, alle), li = el('li', null, 'kapitel'), a = el('button', null, 'eintrag'), d = el('span'), z = el('time', vonBis(start, ende));
         a.type = 'button'; a.onclick = () => p.click(); // Tippen auf die Zeile spielt ab oder pausiert
@@ -502,9 +490,8 @@
         a.append(d); const name = k.titel || anzeige(k.art), kn = el('div', null, 'knoepfe');
         // Lieder: danach geht es mit den nächsten gefundenen weiter; anderes einzeln
         const p = spielknopf(v.id, k.id, name, () => { const ab = gefunden.findIndex(x => x.video === v.id && x.kid === k.id); if (ab >= 0) Spieler.spiele(gefunden, ab, melde); else Spieler.spiele([stueck(v, k, alle)], 0, melde); });
-        const extern = el('a', 'In YouTube oder Brave öffnen'); setzeLink(extern, v.id, start);
         kn.append(plus(name, () => oeffneMerken(v, k)));
-        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => aktionen(v, k, alle, extern)));
+        kn.append(p, punkte(name, tag(v.datum) + ', ' + K.zeit(start), () => aktionen(v, k, alle)));
         li.append(a, kn); return li;
       };
       b.fuelle = () => {
@@ -628,9 +615,9 @@
         const li = el('li'), k = st[i], name = k ? k.titel : 'Nicht mehr vorhanden', t = el('button', null, 'lied'), kn = el('div', null, 'knoepfe'), schiebe = j => { l.lieder.splice(j, 0, ...l.lieder.splice(i, 1)); neu(); };
         t.append(el('strong', name), el('span', k ? k.info : '', 'leise')); t.type = 'button'; t.disabled = !k;
         if (k) { const p = spielknopf(k.video, k.kid, name, () => Spieler.spiele(da, da.indexOf(k), melde)); t.onclick = () => p.click(); kn.append(p); }
-        kn.append(punkte(name, l.name, () => { const extern = el('a', 'In YouTube oder Brave öffnen'); if (k) setzeLink(extern, k.video, k.t);
-          if (l.fest) return [['Zu Playlist hinzufügen', () => zeigeMerken([{ ...s }], name)], !K.nurTon(k.video) && [extern], ['Teilen', () => teileStueck(k)]];
-          return [i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)], k && !K.nurTon(k.video) && [extern], k && ['Teilen', () => teileStueck(k)], ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']]; }));
+        kn.append(punkte(name, l.name, () => {
+          if (l.fest) return [['Zu Playlist hinzufügen', () => zeigeMerken([{ ...s }], name)], ['Teilen', () => teileStueck(k)]];
+          return [i > 0 && ['Nach oben', () => schiebe(i - 1)], i < l.lieder.length - 1 && ['Nach unten', () => schiebe(i + 1)], i > 1 && ['Ganz nach oben', () => schiebe(0)], k && ['Teilen', () => teileStueck(k)], ['Aus Playlist entfernen', () => { l.lieder.splice(i, 1); neu(); }, 'gefahr']]; }));
         li.append(t, kn); return li;
       };
       const fuelle = bis => {
@@ -719,7 +706,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) verdecke(); }); $('verwalten').addEventListener('toggle', verdecke);
   function zeigeEinst() {
     verdecke(); for (const s of SCHLUESSEL) s.reihe.hidden = !verwaltet() || !lies(s.n);
-    $('eOeffnen').value = ziel[lies('oeffnen')] ? lies('oeffnen') : 'fragen'; for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
+    for (const i of ['ePat', 'eYt', 'eCode', 'eFehler']) $(i).value !== undefined ? $(i).value = '' : $(i).textContent = '';
     $('patStand').textContent = lies('pat') ? '(gespeichert)' : ''; $('ytStand').textContent = lies('yt') ? '(gespeichert)' : ''; $('codeStand').textContent = lies('code') ? '(gespeichert)' : '';
     $('pruefen').hidden = !verwaltet() || !daten.videos.length; $('pText').hidden = true;
     $('einladung').hidden = !verwaltet() || !lies('code'); $('abmelden').hidden = !lies('pat') && !lies('yt'); zeigePush();
@@ -740,7 +727,6 @@
     if ($('ePat').value.trim() || c) { if (verwaltet()) { const s = await holeStand(); if (!s.sha && !lies('code')) await speichere(d => d); } }
     zeigeEinst(); zeichne(); zeigeTab('liste'); await lade();
   }); };
-  $('eOeffnen').onchange = () => { const w = $('eOeffnen').value; schreib('oeffnen', w === 'fragen' ? '' : w); zeichne(); };
   $('pKopieren').onclick = async () => {
     const t = K.pruefliste(daten);
     try { await navigator.clipboard.writeText(t); $('pKopieren').textContent = 'Kopiert'; setTimeout(() => { $('pKopieren').textContent = 'Liste kopieren'; }, 2500); }
@@ -932,12 +918,11 @@
 
   // ---------- Start ----------
   async function anker() {
-    const h = location.hash; if (!h) return; const e = /^#e=([\w-]{43})$/.exec(h), v = /^#v=([\w.-]+)$/.exec(h), o = /^#o=([\w-]{11})\.(\d{1,6})$/.exec(h), g = /^#g=([\w-]{11})(?:\.([\w-]{1,40}))?$/.exec(h);
+    const h = location.hash; if (!h) return; const e = /^#e=([\w-]{43})$/.exec(h), v = /^#v=([\w.-]+)$/.exec(h), g = /^#g=([\w-]{11})(?:\.([\w-]{1,40}))?$/.exec(h);
     history.replaceState(null, '', location.pathname); // Code nicht in der Adresse stehen lassen
     if (e) { if (verwaltet() && lies('code') && lies('code') !== e[1]) melde('Dieser Einladungslink passt nicht zu deinem Zugang und wurde ignoriert.'); else { schreib('code', e[1]); return true; } }
     if (v) try { eingang = K.sauberVorschlaege(await K.entschluessle(v[1], lies('code'))); } catch (x) { melde('Die Vorschläge lassen sich nicht lesen. Vielleicht wurde der Zugangscode geändert.'); }
     if (g) gewuenscht = { video: g[1], kid: g[2] }; // aus einer Benachrichtigung oder einem geteilten Link zu einem Eintrag
-    if (o) waehle(o[1], +o[2], 'Brave wurde nicht gefunden.');
   }
   const setzeAus = l => { aus = l; neuerFilter(); schreib('filter', JSON.stringify(aus)); schreib('filterOhne', '1'); gesucht = ''; zeigen = SEITE; zeichne(); };
   $('fAlle').onclick = () => setzeAus([]); $('fNichts').onclick = () => setzeAus([...INHALTE]); $('fLieder').onclick = () => setzeAus(INHALTE.filter(x => !K.MUSIK.includes(x) || x === K.GESANG));
