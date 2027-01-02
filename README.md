@@ -6,7 +6,7 @@ Web-App zum Durchsuchen von Gottesdienst-Aufnahmen nach Kapiteln. Die Daten lieg
 
 `laptop/` teilt Liveübertragungen vom Laptop aus in Kapitel ein und schickt sie in die App: [laptop/README.md](laptop/README.md)
 
-`pruefer/nachricht.js` verschickt Benachrichtigungen, sobald ein Gottesdienst fertig ist: nach der letzten Tabelle vom Laptop (mit `dauer`), sonst bei der Prüfung um 21 Uhr. Die Geräte melden sich selbst im privaten Repo `kkh-aufnahmen-geraete` an. Eingerichtet und freigeschaltet wird in der App unter Einstellungen, Benachrichtigungen; dazu gehört das Secret `PUSH_SCHLUESSEL` im Daten-Repo.
+`pruefer/nachricht.js` verschickt Benachrichtigungen, sobald ein Gottesdienst fertig ist: nach der letzten Tabelle vom Laptop (mit `dauer`), sonst bei der Prüfung um 21 Uhr. Kommt ein älterer mit einer Tabelle neu in die App, erfahren das nur Creator. Die Geräte melden sich selbst im privaten Repo `kkh-aufnahmen-geraete` an. Eingerichtet und freigeschaltet wird in der App unter Einstellungen, Benachrichtigungen; dazu gehört das Secret `PUSH_SCHLUESSEL` im Daten-Repo.
 
 Tests: `node --test tests/nachricht.test.js`, `node tests/push.test.js`, `node --test tests/kern.test.js` , `node --test tests/pruefer.test.js` und `node tests/app.test.js` (braucht Playwright). Für das Laptop-Programm: `node tests/live.test.js test.webm` (braucht Playwright und ein Testvideo, Erzeugen siehe [laptop/README.md](laptop/README.md)).
 

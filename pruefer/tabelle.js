@@ -48,5 +48,5 @@ const wieder = async f => { for (let n = 0; n < 5; n++) { if (await f()) return;
   await wieder(async () => { const x = await api('tabellen/eingang.txt'); return x.status === 404 || x.sha !== ein.sha || (await api('tabellen/eingang.txt', 'DELETE', { sha: x.sha })).status === 200; }); // eine neuere Tabelle bleibt liegen
   if (offen) { const text = U.verschliesse(liste, offen); await wieder(async () => lege('tabellen/offen.txt', text, (await api('tabellen/offen.txt')).sha)); meldung += (t.alles === true ? ' Ganzer Stand: ' : Array.isArray(t.zeige) ? ' Nachgesehen: ' : t.mitKapiteln === true ? ' Gottesdienste mit Kapiteln: ' : ' Offene Gottesdienste: ') + (liste.videos || liste).length + '.'; }
   console.log(meldung.trim());
-  if (tab) await N.meldeSicher(fertig); // zuletzt: Ist ein Gottesdienst damit fertig, geht die Benachrichtigung raus
+  if (tab) await N.meldeSicher(fertig, false, vorher); // zuletzt: Ist ein Gottesdienst damit fertig, geht die Benachrichtigung raus
 })().catch(e => { console.log('::error::' + (e.eigen ? e.message : 'Unerwarteter Fehler.')); process.exit(1); });

@@ -342,6 +342,8 @@
   // Nur vom selben Tag; bis 6 Uhr zählt noch der Vortag, falls ein Gottesdienst erst nach Mitternacht fertig wird (Silvester). Die Dauer steht erst nach dem Ende fest
   const frisch = (v, jetzt) => v.datum === tagHier(jetzt) || v.datum === tagHier(jetzt - 6 * 3600);
   const pushFertig = (d, jetzt) => d.videos.filter(v => v.dauer && v.kapitel.length && frisch(v, jetzt));
+  // Ältere, die mit einer Tabelle neu in die App gekommen sind: nur für Creator. vorher: Stand vor der Tabelle. Kommen die Kapitel nach und nach (chat), steht die Dauer erst am Ende fest
+  const pushAlt = (d, vorher, jetzt) => d.videos.filter(v => { const a = v.kapitel.length && !frisch(v, jetzt) && vorher.find(x => x.id === v.id); return !!a && ((a.kapitel || []).length ? !!v.chat && !a.dauer && !!v.dauer : !v.chat || !!v.dauer); });
   // Noch nicht fertig: abends bei YouTube nachfragen. Dem Laptop bleiben 4 Stunden
   const pushOffen = (d, jetzt) => [...d.ohne, ...d.videos].filter(v => frisch(v, jetzt) && !(v.dauer && v.kapitel.length) && !(v.chat && v.seit && jetzt - v.seit < 4 * 3600));
 
@@ -478,6 +480,6 @@
     return erg.sort((x, y) => x.von - y.von);
   }
 
-  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushFertig, pushOffen, gruppen, ohneNummer, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, wann, unterzeile, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
+  const K = { nurTon, tonId, tonDatei, dateiname, signiere, pushTag, pushText, pushFertig, pushAlt, pushOffen, gruppen, ohneNummer, liesTabelle, wendeTabelleAn, berichtige, trageTitelNach, nimmZurueck, KATEGORIEN, MUSIK, GESANG, istMusik, darfTeilen, ID, videoIds, ytLink, YT_APP, intent, erkenne, zeit, sekunden, datumAus, feiertag, anlass, wann, unterzeile, kategorie, kapitelAus, titelFehlt, pruefliste, sauberKapitel, sauberVideo, sauberDaten, sauberVorschlaege, ausYoutube, alsYt, mische, wendeAn, schnellFaellig, taeglichFaellig, tagHier, wartetNoch, passt, aehnlich, abweichend, woerter, neuerCode, codeGueltig, verschluessle, entschluessle };
   if (typeof module !== 'undefined') module.exports = K; else ziel.Kern = K;
 })(typeof self !== 'undefined' ? self : this);
